@@ -1,0 +1,68 @@
+# Third-party notices
+
+Vault Trade Journal is licensed under **GPL-3.0-only** (see [LICENSE](LICENSE)).
+It is built with the open-source components below. Each component remains under
+its own license; the licenses do not change the GPL-3.0-only terms of Vault Trade
+Journal's own code.
+
+The full license texts are in [`licenses/`](licenses) and in every packaged
+Windows build under `resources/licenses/`.
+
+## Bundled at runtime
+
+| Component | Version | License | Copyright |
+| --- | --- | --- | --- |
+| [Electron](https://www.electronjs.org/) | 33.4.11 | MIT | Copyright (c) Electron contributors; Copyright (c) 2013-2020 GitHub Inc. |
+| [React](https://react.dev/) | 18.3.1 | MIT | Copyright (c) Facebook, Inc. and its affiliates. |
+| [React DOM](https://react.dev/) | 18.3.1 | MIT | Copyright (c) Facebook, Inc. and its affiliates. |
+| [scheduler](https://www.npmjs.com/package/scheduler) | 0.23.2 | MIT | Copyright (c) Facebook, Inc. and its affiliates. |
+| [lucide-react](https://lucide.dev/) | 0.468.0 | ISC | Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022. |
+
+License texts:
+
+- [`licenses/Electron-MIT.txt`](licenses/Electron-MIT.txt)
+- [`licenses/React-MIT.txt`](licenses/React-MIT.txt)
+- [`licenses/React-DOM-MIT.txt`](licenses/React-DOM-MIT.txt)
+- [`licenses/Scheduler-MIT.txt`](licenses/Scheduler-MIT.txt)
+- [`licenses/Lucide-ISC.txt`](licenses/Lucide-ISC.txt)
+
+Electron bundles Chromium and Node.js. Their license files are included in every
+packaged build as `resources/LICENSE.electron.txt` and
+`resources/LICENSES.chromium.html`.
+
+## Build and development tools
+
+These packages are used only to build, typecheck or package the app. They are
+not part of the application interface; their license texts are distributed in
+their respective npm packages.
+
+| Tool | Version | License |
+| --- | --- | --- |
+| [Vite](https://vite.dev/) | 6.4.6 | MIT |
+| [TypeScript](https://www.typescriptlang.org/) | 5.9.3 | Apache-2.0 |
+| [electron-builder](https://www.electron.build/) | 25.1.8 | MIT |
+| [@vitejs/plugin-react](https://www.npmjs.com/package/@vitejs/plugin-react) | 4.7.0 | MIT |
+| [concurrently](https://www.npmjs.com/package/concurrently) | 9.2.5 | MIT |
+| [cross-env](https://www.npmjs.com/package/cross-env) | 7.0.3 | MIT |
+| [wait-on](https://www.npmjs.com/package/wait-on) | 8.0.5 | MIT |
+| [@types/node](https://www.npmjs.com/package/@types/node) | 22.20.5 | MIT |
+| [@types/react](https://www.npmjs.com/package/@types/react) | 18.3.31 | MIT |
+| [@types/react-dom](https://www.npmjs.com/package/@types/react-dom) | 18.3.7 | MIT |
+
+The TypeScript license text is included at
+[`licenses/TypeScript-Apache-2.0.txt`](licenses/TypeScript-Apache-2.0.txt).
+
+Versions match `package-lock.json` for release 2.0.0.
+
+## Images, icons and fonts
+
+The Vault Trade monogram, application icon and favicon are original artwork made
+for Vault Trade Journal and are licensed with the project under GPL-3.0-only.
+The interface uses the operating system's system font stack and bundles no web
+fonts. Icons rendered through `lucide-react` are covered by Lucide's license
+above.
+
+## No warranty
+
+The third-party components are provided "as is", without warranty of any kind,
+as described in their respective licenses.

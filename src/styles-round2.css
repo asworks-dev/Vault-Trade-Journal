@@ -1,0 +1,923 @@
+/*
+ * Vault Trade Journal — local-first trading journal.
+ * Copyright (c) 2026 AS Works.
+ * Licensed under the GNU General Public License v3.0 only. See LICENSE.
+ * Made by AS Works.
+ *
+ * Round-two surfaces: RR plan box, scroll time picker, drop overlay, trade
+ * detail and the journal import dialog. Imported after styles.css so these
+ * rules win over the earlier journal styles.
+ */
+
+/* ── Risk / reward plan box ─────────────────────────────────────────────── */
+.trade-form {
+  position: relative;
+}
+
+.rr-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background:
+    radial-gradient(130% 180% at 0% 0%, var(--accent-soft), transparent 58%),
+    var(--panel);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.03);
+}
+
+.rr-strip-copy {
+  display: flex;
+  flex: 1 1 150px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 140px;
+}
+
+.rr-strip-copy .eyebrow {
+  font-size: 9px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.rr-strip-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.rr-strip-copy .fineprint {
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.rr-fields {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.rr-side {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.rr-side > span {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.rr-input {
+  width: 74px;
+  height: 46px;
+  padding: 0 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 11px;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--mono);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-align: center;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background 0.15s ease;
+}
+
+.rr-input::placeholder {
+  color: var(--faint);
+  font-weight: 400;
+}
+
+.rr-input:hover {
+  border-color: var(--accent);
+}
+
+.rr-input:focus {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--bg-elev);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.rr-separator {
+  padding-bottom: 10px;
+  font-size: 21px;
+  font-weight: 600;
+  color: var(--accent);
+}
+
+.rr-clear {
+  height: 30px;
+  margin-bottom: 7px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+
+.rr-clear:hover {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.rr-strip > .field-hint {
+  flex: 1 1 100%;
+  margin: 0;
+  font-size: 10.5px;
+  line-height: 1.5;
+  color: var(--muted);
+}
+
+/* ── Scroll time picker ─────────────────────────────────────────────────── */
+.time-field {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.time-trigger {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, color 0.15s ease;
+}
+
+.time-trigger.has-value {
+  color: var(--text);
+}
+
+.time-trigger:hover,
+.time-trigger.is-open {
+  border-color: var(--accent);
+}
+
+.time-trigger.is-open {
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.time-trigger-value {
+  flex: 1;
+  letter-spacing: 0.08em;
+}
+
+.time-chevron {
+  color: var(--faint);
+  transition: transform 0.16s ease;
+}
+
+.time-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+.time-pop {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  z-index: 40;
+  width: 248px;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: 14px;
+  background: var(--bg-elev);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.42);
+}
+
+.time-pop-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 2px 2px 10px;
+  border-bottom: 1px solid var(--border);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.time-pop-display {
+  font-family: var(--mono);
+  font-size: 19px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+}
+
+.time-pop-display em {
+  margin: 0 2px;
+  font-style: normal;
+  opacity: 0.55;
+}
+
+.time-pop-body {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 10px 0;
+}
+
+.time-col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+
+.time-col-label {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.time-wheel-shell {
+  position: relative;
+  height: 160px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.time-wheel-shell::before,
+.time-wheel-shell::after {
+  position: absolute;
+  right: 0;
+  left: 0;
+  z-index: 3;
+  height: 52px;
+  content: '';
+  pointer-events: none;
+}
+
+.time-wheel-shell::before {
+  top: 0;
+  background: linear-gradient(var(--bg) 12%, transparent);
+}
+
+.time-wheel-shell::after {
+  bottom: 0;
+  background: linear-gradient(transparent, var(--bg) 88%);
+}
+
+.time-wheel-band {
+  position: absolute;
+  top: 64px;
+  right: 4px;
+  left: 4px;
+  z-index: 0;
+  height: 32px;
+  border-top: 1px solid var(--accent);
+  border-bottom: 1px solid var(--accent);
+  border-radius: 6px;
+  background: var(--accent-soft);
+  pointer-events: none;
+}
+
+.time-wheel {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  padding-block: 64px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+
+.time-wheel::-webkit-scrollbar {
+  display: none;
+}
+
+.time-option {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 13px;
+  scroll-snap-align: center;
+  cursor: pointer;
+  transition: color 0.12s ease, font-size 0.12s ease;
+}
+
+.time-option:hover {
+  color: var(--text);
+}
+
+.time-option.is-active {
+  color: var(--accent);
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.time-pop-foot {
+  display: flex;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--border);
+}
+
+.time-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 28px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: transparent;
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.time-action:hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--border-strong);
+}
+
+.time-action:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.time-action.is-primary {
+  margin-left: auto;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+  color: var(--text);
+}
+
+.screenshot-field {
+  position: relative;
+}
+
+/* ── Trade detail ───────────────────────────────────────────────────────── */
+.trade-detail-edit {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: var(--panel);
+  color: var(--text);
+  font-size: 10.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.trade-detail-edit:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.trade-detail-stats {
+  grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
+}
+
+.trade-detail-shot {
+  width: 100%;
+}
+
+.trade-detail-shot img {
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  background: var(--bg);
+}
+
+/* ── Journal transfer and import dialog ─────────────────────────────────── */
+.transfer-simple {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 0 18px 18px;
+}
+
+.transfer-simple .btn {
+  min-width: 148px;
+  justify-content: center;
+}
+
+.import-modal .modal-body {
+  padding: 18px;
+}
+
+.import-dropzone {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  padding: 28px 18px;
+  border: 1px dashed var(--border-strong);
+  border-radius: 12px;
+  background: var(--bg);
+  color: var(--muted);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.import-dropzone:hover,
+.import-dropzone:focus-visible {
+  outline: none;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.import-dropzone.is-dragging {
+  border-style: solid;
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.import-dropzone.is-busy {
+  opacity: 0.65;
+  pointer-events: none;
+}
+
+.import-dropzone-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 38px;
+  height: 38px;
+  margin-bottom: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: 11px;
+  background: var(--panel);
+  color: var(--accent);
+}
+
+.import-dropzone strong {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.import-dropzone span {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.import-modal-foot {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+}
+
+@media (max-width: 640px) {
+  .rr-strip {
+    padding: 14px;
+  }
+
+  .rr-input {
+    width: 64px;
+    height: 42px;
+    font-size: 17px;
+  }
+
+  .time-pop {
+    width: min(248px, calc(100vw - 48px));
+  }
+
+  .transfer-simple .btn {
+    flex: 1 1 140px;
+  }
+}
+
+/* ── Multiple screenshots ───────────────────────────────────────────────── */
+.screenshot-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(86px, 1fr));
+  gap: 7px;
+}
+
+.screenshot-tile {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+
+.screenshot-tile-open {
+  display: block;
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  cursor: zoom-in;
+}
+
+.screenshot-tile-open img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.screenshot-tile-index,
+.screenshot-tile-new {
+  position: absolute;
+  padding: 2px 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  font-family: var(--mono);
+  font-size: 8px;
+  line-height: 1.25;
+  color: var(--text-dim);
+  pointer-events: none;
+}
+
+.screenshot-tile-index {
+  left: 5px;
+  top: 5px;
+}
+
+.screenshot-tile-new {
+  left: 5px;
+  bottom: 5px;
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--border));
+  background: color-mix(in srgb, var(--accent) 18%, var(--bg));
+  color: var(--accent-text);
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+}
+
+.screenshot-tile-remove {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 5px;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  color: var(--text-dim);
+  cursor: pointer;
+}
+
+.screenshot-tile-remove:hover {
+  border-color: var(--negative);
+  color: var(--negative);
+}
+
+.screenshot-add {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  min-height: 60px;
+  padding: 8px;
+  border: 1px dashed color-mix(in srgb, var(--border-strong) 80%, transparent);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--faint);
+  font-size: 9px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color 0.16s ease, background 0.16s ease, color 0.16s ease;
+}
+
+.screenshot-add:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 7%, var(--bg));
+  color: var(--accent-text);
+}
+
+.screenshot-add svg {
+  color: var(--accent-text);
+}
+
+.screenshot-note {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 9.5px;
+  color: var(--faint);
+}
+
+.trade-shot-block {
+  margin-top: 9px;
+}
+
+.trade-shot-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 5px;
+  font-size: 8.5px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.trade-shot-strip {
+  display: flex;
+  gap: 7px;
+  overflow-x: auto;
+  padding-bottom: 3px;
+  scrollbar-width: thin;
+}
+
+.trade-shot-strip .trade-shot {
+  flex: 0 0 auto;
+  width: 150px;
+  margin-top: 0;
+}
+
+.trade-detail-shots-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 7px;
+}
+
+.trade-detail-shots {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(142px, 1fr));
+  gap: 8px;
+}
+
+.trade-detail-shots .trade-detail-shot {
+  position: relative;
+  display: block;
+  width: 100%;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+  cursor: zoom-in;
+}
+
+.trade-detail-shots .trade-detail-shot:hover {
+  border-color: var(--border-strong);
+}
+
+.trade-detail-shots .trade-detail-shot img {
+  display: block;
+  width: 100%;
+  height: 128px;
+  max-height: none;
+  object-fit: cover;
+  object-position: top;
+  background: var(--bg);
+}
+
+.trade-detail-shots.is-single {
+  grid-template-columns: 1fr;
+}
+
+.trade-detail-shots.is-single .trade-detail-shot img {
+  height: auto;
+  max-height: 220px;
+  object-fit: contain;
+}
+
+.trade-detail-shot-index {
+  position: absolute;
+  left: 6px;
+  top: 6px;
+  padding: 2px 5px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  font-family: var(--mono);
+  font-size: 8px;
+  color: var(--text-dim);
+}
+
+/* ── Full-screen screenshot viewer ──────────────────────────────────────── */
+.shot-viewer {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.shot-viewer-stage {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 220px;
+  padding: 0 44px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg);
+}
+
+.shot-viewer-stage .trade-shot-full {
+  max-height: 62vh;
+  border: 0;
+}
+
+.shot-viewer-arrow {
+  position: absolute;
+  top: 50%;
+  z-index: 2;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  transform: translateY(-50%);
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 88%, transparent);
+  color: var(--text);
+  box-shadow: 0 6px 18px rgb(0 0 0 / 22%);
+  backdrop-filter: blur(8px);
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.shot-viewer-arrow:hover {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.shot-viewer-arrow.is-prev {
+  left: 8px;
+}
+
+.shot-viewer-arrow.is-next {
+  right: 8px;
+}
+
+.shot-viewer-count {
+  position: absolute;
+  right: 10px;
+  bottom: 8px;
+  padding: 3px 7px;
+  border: 1px solid var(--border-strong);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--panel) 86%, transparent);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  color: var(--text-dim);
+}
+
+.shot-viewer-thumbs {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: thin;
+}
+
+.shot-viewer-thumb {
+  position: relative;
+  flex: 0 0 auto;
+  width: 64px;
+  height: 44px;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  opacity: 0.62;
+  cursor: pointer;
+  transition: opacity 0.15s ease, border-color 0.15s ease;
+}
+
+.shot-viewer-thumb img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.shot-viewer-thumb span {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  padding: 0 3px;
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--bg) 84%, transparent);
+  font-family: var(--mono);
+  font-size: 7.5px;
+  color: var(--text-dim);
+}
+
+.shot-viewer-thumb:hover {
+  opacity: 0.86;
+}
+
+.shot-viewer-thumb.is-active {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+  opacity: 1;
+}
+
+.shot-viewer-hint {
+  text-align: center;
+  font-size: 9.5px;
+  color: var(--faint);
+}
+
+@media (max-width: 720px) {
+  .shot-viewer-stage {
+    padding: 0 34px;
+  }
+
+  .shot-viewer-arrow {
+    width: 28px;
+    height: 28px;
+  }
+}
+
+/* The drop target stays visible once images exist and glows on every add. */
+.screenshot-drop.is-compact {
+  flex-direction: row;
+  justify-content: center;
+  gap: 10px;
+  padding: 11px 14px;
+  text-align: left;
+}
+
+.screenshot-drop.is-compact > span {
+  align-items: flex-start;
+}
+
+.screenshot-drop.is-compact strong {
+  font-size: 10.5px;
+}
+
+.screenshot-drop.is-compact small {
+  font-size: 9px;
+}
+
+.screenshot-drop.is-flashing {
+  animation: screenshot-drop-flash 900ms ease both;
+}
+
+@keyframes screenshot-drop-flash {
+  0% {
+    border-color: var(--accent);
+    background: var(--accent-soft);
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--accent) 42%, transparent);
+  }
+
+  45% {
+    box-shadow: 0 0 0 5px color-mix(in srgb, var(--accent) 10%, transparent);
+  }
+
+  100% {
+    border-color: color-mix(in srgb, var(--border-strong) 80%, transparent);
+    background: var(--bg);
+    box-shadow: 0 0 0 5px transparent;
+  }
+}

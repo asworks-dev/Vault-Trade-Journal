@@ -1,0 +1,1059 @@
+#!/usr/bin/env node
+/**
+ * Vault Trade Journal — local-first trading journal.
+ * Copyright (c) 2026 AS Works.
+ * Licensed under the GNU General Public License v3.0 only. See LICENSE.
+ * Made by AS Works.
+ *
+ * Release verification gates for Vault Trade Journal 2.0.0.
+ *
+ * Usage:
+ *   node scripts/verify-release.mjs source
+ *   node scripts/verify-release.mjs docs
+ *   node scripts/verify-release.mjs build
+ *   node scripts/verify-release.mjs assets
+ *   node scripts/verify-release.mjs runtime
+ *   node scripts/verify-release.mjs live-data
+ */
+import { spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import net from 'node:net';
+import os from 'node:os';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const VERSION = '2.0.0';
+const INSTALLER = `Vault-Trade-Journal-Setup-${VERSION}.exe`;
+const MSI = `Vault-Trade-Journal-${VERSION}-win-x64.msi`;
+const PORTABLE = `Vault-Trade-Journal-${VERSION}-win-x64.zip`;
+const SOURCE_TAR = `Vault-Trade-Journal-${VERSION}-source.tar.gz`;
+const SUMS = 'SHA256SUMS.txt';
+const RELEASE_ASSETS = [INSTALLER, MSI, PORTABLE, SOURCE_TAR];
+const SCREENSHOTS = [
+  'journal-light.png',
+  'journal-dark.png',
+  'consistency-light.png',
+  'consistency-dark.png',
+  'settings-light.png',
+  'settings-dark.png',
+];
+const EXCLUDED_DIRS = new Set([
+  'node_modules',
+  'dist',
+  'dist-electron',
+  'release',
+  '.git',
+  '.scratch',
+  '.tooling',
+]);
+const SUCCESS = {
+  source: 'source verification passed',
+  docs: 'documentation verification passed',
+  build: 'build verification passed',
+  assets: 'release asset verification passed',
+  runtime: 'desktop runtime verification passed',
+  'live-data': 'live data verification passed',
+};
+
+const errors = [];
+const notes = [];
+
+function check(condition, message) {
+  if (!condition) errors.push(message);
+  return Boolean(condition);
+}
+
+function abs(relative) {
+  return path.join(ROOT, relative);
+}
+
+function exists(relative) {
+  return fs.existsSync(abs(relative));
+}
+
+function read(relative) {
+  return fs.readFileSync(abs(relative), 'utf8');
+}
+
+function rel(file) {
+  return path.relative(ROOT, file).split(path.sep).join('/');
+}
+
+function sha256File(file) {
+  return crypto.createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+}
+
+function walk(dir, { skipDirs = EXCLUDED_DIRS } = {}) {
+  const out = [];
+  if (!fs.existsSync(dir)) return out;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    if (entry.isDirectory()) {
+      if (skipDirs.has(entry.name)) continue;
+      out.push(...walk(path.join(dir, entry.name), { skipDirs }));
+    } else if (entry.isFile()) {
+      out.push(path.join(dir, entry.name));
+    }
+  }
+  return out;
+}
+
+const RUNTIME_FORBIDDEN = [
+  ['Gumroad reference', /gumroad/i],
+  ['license gate', /license[\s_-]?gate/i],
+  ['license key', /licen[cs]e[\s_-]?key/i],
+  ['license config', /licen[cs]econfig/i],
+  ['license activation', /(?:activate|activation|deactivate)[\s_-]*licen[cs]e|licen[cs]e[\s_-]*(?:activate|activation|deactivate)/i],
+  ['license IPC channel', /vt:licen[cs]e/i],
+  ['license data file', /licen[cs]e\.json/i],
+  ['Gumroad API endpoint', /api\.gumroad\.com/i],
+  ['proprietary notice', /proprietary software|all rights reserved|unauthorised copying/i],
+  ['British licence spelling', /licence/i],
+  ['locked license UI class', /is-locked/i],
+];
+
+const BUILD_FORBIDDEN = [
+  ['Gumroad reference', /gumroad/i],
+  ['license gate', /license[\s_-]?gate/i],
+  ['license key', /licen[cs]e[\s_-]?key/i],
+  ['license config', /licen[cs]econfig/i],
+  ['license IPC channel', /vt:licen[cs]e/i],
+  ['license data file', /licen[cs]e\.json/i],
+  ['proprietary notice', /proprietary software|all rights reserved|unauthorised copying/i],
+  ['locked license UI class', /is-locked/i],
+];
+
+const OWN_FORBIDDEN = [
+  ['Gumroad reference', /gumroad/i],
+  ['proprietary notice', /proprietary software|all rights reserved|unauthorised copying/i],
+];
+
+function verifySource() {
+  const runtimeFiles = [
+    ...walk(abs('src')),
+    ...walk(abs('electron')),
+    ...walk(abs('shared')),
+    abs('index.html'),
+    abs('vite.config.ts'),
+  ].filter((file) => fs.existsSync(file) && !/\.(png|jpe?g|webp|gif|ico)$/i.test(file));
+
+  for (const file of runtimeFiles) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const [label, pattern] of RUNTIME_FORBIDDEN) {
+      if (pattern.test(text)) errors.push(`${rel(file)}: contains forbidden ${label}`);
+    }
+  }
+  notes.push(`Scanned ${runtimeFiles.length} runtime source files for license, activation and proprietary markers.`);
+
+  for (const file of [...walk(abs('src')), ...walk(abs('electron')), ...walk(abs('shared'))]) {
+    if (/licen[cs]e|gumroad/i.test(path.basename(file))) {
+      errors.push(`Forbidden license-related file: ${rel(file)}`);
+    }
+  }
+
+  const headerFiles = [
+    ...walk(abs('src')),
+    ...walk(abs('electron')),
+    ...walk(abs('shared')),
+    ...walk(abs('scripts')),
+    abs('vite.config.ts'),
+  ].filter((file) => /\.(ts|tsx|css|mjs|js)$/.test(file));
+  for (const file of headerFiles) {
+    const head = fs.readFileSync(file, 'utf8').slice(0, 700);
+    if (!head.includes('GNU General Public License v3.0 only')) {
+      errors.push(`${rel(file)}: missing GPL-3.0-only source header`);
+    }
+  }
+  notes.push(`Checked GPL-3.0-only headers on ${headerFiles.length} source files.`);
+
+  let pkg = null;
+  try {
+    pkg = JSON.parse(read('package.json'));
+  } catch (error) {
+    errors.push(`package.json is not valid JSON: ${error.message}`);
+  }
+  if (pkg) {
+    check(pkg.version === VERSION, `package.json version must be ${VERSION}, got ${pkg.version}`);
+    check(pkg.license === 'GPL-3.0-only', `package.json license must be GPL-3.0-only, got ${pkg.license}`);
+    check(
+      pkg.repository?.url === 'https://github.com/asworks-dev/Vault-Trade-Journal.git',
+      'package.json repository URL is not the GitHub repository',
+    );
+    check(
+      !Object.prototype.hasOwnProperty.call(pkg, 'productName'),
+      'Top-level productName must stay absent so Electron keeps the existing userData folder',
+    );
+    const targets = (pkg.build?.win?.target ?? []).map((target) =>
+      typeof target === 'string' ? target : target.target,
+    );
+    check(targets.includes('nsis'), 'package.json must build the Windows NSIS installer');
+    check(targets.includes('msi'), 'package.json must build the Windows MSI installer');
+    check(targets.includes('zip'), 'package.json must build the Windows portable ZIP');
+    check(
+      pkg.build?.msi?.oneClick === false,
+      'MSI must build an assisted installer wizard (msi.oneClick = false)',
+    );
+    check(
+      pkg.build?.msi?.perMachine === false,
+      'MSI must install per user (msi.perMachine = false)',
+    );
+    check(
+      pkg.build?.nsis?.artifactName === 'Vault-Trade-Journal-Setup-${version}.${ext}',
+      'NSIS artifactName must be Vault-Trade-Journal-Setup-${version}.${ext}',
+    );
+    check(
+      pkg.build?.win?.artifactName === 'Vault-Trade-Journal-${version}-win-${arch}.${ext}',
+      'Windows artifactName must be Vault-Trade-Journal-${version}-win-${arch}.${ext}',
+    );
+    const extra = JSON.stringify(pkg.build?.extraResources ?? []);
+    for (const name of [
+      'LICENSE',
+      'NOTICE',
+      'THIRD-PARTY-NOTICES.md',
+      'licenses',
+      'LICENSE.electron.txt',
+      'LICENSES.chromium.html',
+    ]) {
+      check(extra.includes(name), `package.json extraResources must ship ${name}`);
+    }
+  }
+
+  const settings = read('src/views/SettingsView.tsx');
+  check(settings.includes('GPL-3.0-only'), 'SettingsView must show the GPL-3.0-only license fact');
+  check(settings.includes('Private on GitHub'), 'SettingsView must show the private source fact');
+  check(!settings.includes('Public on GitHub'), 'SettingsView must not claim the repository is public');
+  check(read('index.html').includes('<title>Vault Trade Journal</title>'), 'index.html title must be Vault Trade Journal');
+
+  const repoFiles = walk(ROOT);
+  const dataFile = /^(journal|settings|licen[cs]e)\.json$|\.bak$|\.corrupt-/i;
+  const allowedImage =
+    /^(build\/icon\.png|public\/favicon\.png|src\/assets\/monogram-(dark|light)\.png|docs\/screenshots\/[a-z0-9-]+\.png)$/;
+  for (const file of repoFiles) {
+    const relative = rel(file);
+    const base = path.basename(file);
+    if (dataFile.test(base)) errors.push(`Journal or local data file must not be in the repository: ${relative}`);
+    if (/\.(png|jpe?g|webp|gif)$/i.test(base) && !allowedImage.test(relative)) {
+      errors.push(`Unexpected image file in the repository: ${relative}`);
+    }
+  }
+  notes.push(`Checked ${repoFiles.length} repository files for journal data and unexpected images.`);
+}
+
+function verifyDocs() {
+  const requiredDocs = [
+    'README.md',
+    'LICENSE',
+    'NOTICE',
+    'THIRD-PARTY-NOTICES.md',
+    'licenses/Electron-MIT.txt',
+    'licenses/React-MIT.txt',
+    'licenses/React-DOM-MIT.txt',
+    'licenses/Scheduler-MIT.txt',
+    'licenses/Lucide-ISC.txt',
+    'licenses/TypeScript-Apache-2.0.txt',
+  ];
+  for (const file of requiredDocs) check(exists(file), `Missing required documentation file: ${file}`);
+
+  if (exists('LICENSE')) {
+    const license = read('LICENSE');
+    check(license.length > 30000, 'LICENSE is too short to be the full GPL-3.0 text');
+    for (const phrase of [
+      'GNU GENERAL PUBLIC LICENSE',
+      'Version 3, 29 June 2007',
+      'TERMS AND CONDITIONS',
+      'END OF TERMS AND CONDITIONS',
+      'How to Apply These Terms to Your New Programs',
+    ]) {
+      check(license.includes(phrase), `LICENSE is missing GPL-3.0 text: ${phrase}`);
+    }
+  }
+
+  if (exists('NOTICE')) {
+    const notice = read('NOTICE');
+    for (const phrase of [
+      'Vault Trade Journal',
+      'Copyright (C) 2026 AS Works',
+      'GNU General Public License',
+      'version 3 only',
+      'WITHOUT ANY WARRANTY',
+      'LICENSE',
+    ]) {
+      check(notice.includes(phrase), `NOTICE is missing: ${phrase}`);
+    }
+  }
+
+  if (exists('README.md')) {
+    const readme = read('README.md');
+    const required = [
+      ['project name', 'Vault Trade Journal'],
+      ['GPL-3.0-only license', 'GPL-3.0-only'],
+      ['license-free promise', 'No license key'],
+      ['installer asset', INSTALLER],
+      ['msi installer asset', MSI],
+      ['portable asset', PORTABLE],
+      ['source asset', SOURCE_TAR],
+      ['checksum asset', SUMS],
+      ['download section', '## Download'],
+      ['features section', '## Features'],
+      ['data section', '## Your data'],
+      ['build section', '## Build from source'],
+      ['license section', '## License'],
+      ['install command', 'npm ci'],
+      ['package command', 'npm run make'],
+      ['data folder', '%APPDATA%\\vault-trade-journal\\vault'],
+      ['repository URL', 'https://github.com/asworks-dev/Vault-Trade-Journal'],
+    ];
+    for (const [label, needle] of required) {
+      check(readme.includes(needle), `README.md is missing ${label}: ${needle}`);
+    }
+    const imageLinks = [
+      ...new Set(
+        [
+          ...readme.matchAll(/(?:!\[[^\]]*\]\(|src=["']|srcset=["'])(docs\/screenshots\/[^)"'\s]+)/g),
+        ].map((m) => m[1]),
+      ),
+    ];
+    check(imageLinks.length >= SCREENSHOTS.length, 'README.md must reference all documentation screenshots');
+    check(
+      imageLinks.every((link) => SCREENSHOTS.some((name) => link === `docs/screenshots/${name}`)),
+      'README.md must reference only the approved documentation screenshots',
+    );
+    for (const name of SCREENSHOTS) {
+      const link = `docs/screenshots/${name}`;
+      check(imageLinks.includes(link), `README.md does not reference ${link}`);
+      check(exists(link), `Missing README screenshot: ${link}`);
+      if (exists(link)) check(fs.statSync(abs(link)).size > 10_000, `README screenshot is unexpectedly small: ${link}`);
+    }
+  }
+
+  if (exists('THIRD-PARTY-NOTICES.md')) {
+    const notices = read('THIRD-PARTY-NOTICES.md');
+    for (const needle of ['Electron', 'React', 'lucide-react', 'MIT', 'ISC', 'licenses/']) {
+      check(notices.includes(needle), `THIRD-PARTY-NOTICES.md is missing: ${needle}`);
+    }
+  }
+
+  const licenseExpectations = [
+    ['licenses/Electron-MIT.txt', 'Permission is hereby granted, free of charge'],
+    ['licenses/React-MIT.txt', 'MIT License'],
+    ['licenses/React-DOM-MIT.txt', 'MIT License'],
+    ['licenses/Scheduler-MIT.txt', 'MIT License'],
+    ['licenses/Lucide-ISC.txt', 'ISC License'],
+    ['licenses/TypeScript-Apache-2.0.txt', 'Apache License'],
+  ];
+  for (const [file, phrase] of licenseExpectations) {
+    if (exists(file)) check(read(file).includes(phrase), `${file} does not contain the expected license text`);
+  }
+
+  if (exists('.gitignore')) {
+    const ignore = read('.gitignore');
+    for (const needle of [
+      'node_modules/',
+      'dist/',
+      'dist-electron/',
+      'release/',
+      '.scratch/',
+      'journal.json',
+      'settings.json',
+      '*.log',
+    ]) {
+      check(ignore.includes(needle), `.gitignore is missing: ${needle}`);
+    }
+  }
+
+  const ownFiles = [
+    abs('README.md'),
+    abs('NOTICE'),
+    abs('THIRD-PARTY-NOTICES.md'),
+    abs('package.json'),
+    abs('index.html'),
+    abs('vite.config.ts'),
+    ...walk(abs('src')),
+    ...walk(abs('electron')),
+    ...walk(abs('shared')),
+    abs('scripts/prepare-builder-tools.mjs'),
+    abs('scripts/make-source-archive.mjs'),
+    abs('scripts/release-checksums.mjs'),
+  ].filter((file) => fs.existsSync(file) && !/\.(png|jpe?g|webp|gif|ico)$/i.test(file));
+  for (const file of ownFiles) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const [label, pattern] of OWN_FORBIDDEN) {
+      if (pattern.test(text)) errors.push(`${rel(file)}: contains forbidden ${label}`);
+    }
+  }
+  notes.push(`Checked ${ownFiles.length} project documents and source files for proprietary or Gumroad claims.`);
+}
+
+function verifyBuild() {
+  const required = [
+    'dist/index.html',
+    'dist-electron/electron/main.js',
+    'dist-electron/electron/preload.js',
+    'dist-electron/electron/store.js',
+    'dist-electron/shared/defaults.js',
+  ];
+  for (const file of required) check(exists(file), `Missing build output: ${file} (run npm run build)`);
+
+  if (exists('dist/index.html')) {
+    const html = read('dist/index.html');
+    check(html.includes("default-src 'none'"), 'Production index.html must use the strict default-src none CSP');
+    check(!/127\.0\.0\.1:5174|unsafe-eval|https?:\/\//i.test(html), 'Production index.html still references dev or network URLs');
+    check(html.includes('Vault Trade Journal'), 'Production index.html is missing the app title');
+  }
+
+  const distAssets = walk(abs('dist/assets'), { skipDirs: new Set() });
+  const jsAssets = distAssets.filter((file) => file.endsWith('.js'));
+  const cssAssets = distAssets.filter((file) => file.endsWith('.css'));
+  check(jsAssets.length > 0, 'No renderer JavaScript bundle found in dist/assets');
+  check(cssAssets.length > 0, 'No renderer CSS bundle found in dist/assets');
+  for (const file of [...jsAssets, ...cssAssets]) {
+    check(fs.statSync(file).size > 1000, `Build asset is unexpectedly small: ${rel(file)}`);
+  }
+
+  const buildFiles = [
+    ...walk(abs('dist'), { skipDirs: new Set() }),
+    ...walk(abs('dist-electron'), { skipDirs: new Set() }),
+  ].filter((file) => /\.(js|css|html|json|map)$/i.test(file));
+  for (const file of buildFiles) {
+    const text = fs.readFileSync(file, 'utf8');
+    for (const [label, pattern] of BUILD_FORBIDDEN) {
+      if (pattern.test(text)) errors.push(`${rel(file)}: built output contains forbidden ${label}`);
+    }
+  }
+  notes.push(
+    `Renderer bundles: ${jsAssets.map((f) => `${path.basename(f)} (${(fs.statSync(f).size / 1024).toFixed(1)} KB)`).join(', ')}`,
+  );
+  notes.push(
+    `Stylesheets: ${cssAssets.map((f) => `${path.basename(f)} (${(fs.statSync(f).size / 1024).toFixed(1)} KB)`).join(', ')}`,
+  );
+  notes.push(`Scanned ${buildFiles.length} build files for license-gate and proprietary markers.`);
+}
+
+function runTar(args, options = {}) {
+  const spawnOptions = { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024, ...options };
+  let result = spawnSync('tar', args, spawnOptions);
+  if (result.error && result.error.code === 'ENOENT' && process.platform === 'win32') {
+    const systemTar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe');
+    result = spawnSync(systemTar, args, spawnOptions);
+  }
+  return result;
+}
+
+function listZipEntries(filePath) {
+  const buffer = fs.readFileSync(filePath);
+  let eocd = -1;
+  for (let i = buffer.length - 22; i >= Math.max(0, buffer.length - 65557); i -= 1) {
+    if (buffer.readUInt32LE(i) === 0x06054b50) {
+      eocd = i;
+      break;
+    }
+  }
+  if (eocd < 0) throw new Error('ZIP end-of-central-directory record not found');
+  const count = buffer.readUInt16LE(eocd + 10);
+  const centralOffset = buffer.readUInt32LE(eocd + 16);
+  const names = [];
+  let pointer = centralOffset;
+  for (let i = 0; i < count; i += 1) {
+    if (buffer.readUInt32LE(pointer) !== 0x02014b50) throw new Error('Invalid ZIP central directory entry');
+    const nameLength = buffer.readUInt16LE(pointer + 28);
+    const extraLength = buffer.readUInt16LE(pointer + 30);
+    const commentLength = buffer.readUInt16LE(pointer + 32);
+    const name = buffer.toString('utf8', pointer + 46, pointer + 46 + nameLength).replace(/\\/g, '/');
+    names.push(name);
+    pointer += 46 + nameLength + extraLength + commentLength;
+  }
+  return names;
+}
+
+function verifyAssets() {
+  const releaseDir = abs('release');
+  for (const name of [...RELEASE_ASSETS, SUMS]) {
+    check(fs.existsSync(path.join(releaseDir, name)), `Missing release asset: release/${name}`);
+  }
+  if (errors.length) return;
+
+  const sumsPath = path.join(releaseDir, SUMS);
+  const sums = new Map();
+  for (const rawLine of fs.readFileSync(sumsPath, 'utf8').split(/\r?\n/)) {
+    const line = rawLine.trim();
+    if (!line) continue;
+    const match = /^([a-f0-9]{64}) [ *](.+)$/.exec(line);
+    if (!match) {
+      errors.push(`Malformed line in ${SUMS}: ${line}`);
+      continue;
+    }
+    sums.set(match[2], match[1]);
+  }
+  check(sums.size === RELEASE_ASSETS.length, `${SUMS} must list exactly ${RELEASE_ASSETS.length} release assets`);
+  for (const name of RELEASE_ASSETS) {
+    check(sums.has(name), `${SUMS} does not list ${name}`);
+    const file = path.join(releaseDir, name);
+    const actual = sha256File(file);
+    if (sums.has(name)) check(sums.get(name) === actual, `Checksum mismatch for ${name}`);
+    notes.push(`${name} · ${(fs.statSync(file).size / 1048576).toFixed(1)} MB · sha256 ${actual}`);
+  }
+  for (const name of sums.keys()) {
+    check(RELEASE_ASSETS.includes(name), `${SUMS} lists an unexpected asset: ${name}`);
+  }
+
+  const installerPath = path.join(releaseDir, INSTALLER);
+  if (fs.existsSync(installerPath)) {
+    const stat = fs.statSync(installerPath);
+    check(stat.size > 30 * 1024 * 1024, `${INSTALLER} is unexpectedly small (${stat.size} bytes)`);
+    const header = Buffer.alloc(2);
+    const fd = fs.openSync(installerPath, 'r');
+    fs.readSync(fd, header, 0, 2, 0);
+    fs.closeSync(fd);
+    check(header.toString('latin1') === 'MZ', `${INSTALLER} is not a Windows executable`);
+  }
+
+  const msiPath = path.join(releaseDir, MSI);
+  if (fs.existsSync(msiPath)) {
+    const stat = fs.statSync(msiPath);
+    check(stat.size > 30 * 1024 * 1024, `${MSI} is unexpectedly small (${stat.size} bytes)`);
+    const header = Buffer.alloc(8);
+    const fd = fs.openSync(msiPath, 'r');
+    fs.readSync(fd, header, 0, 8, 0);
+    fs.closeSync(fd);
+    check(
+      header.toString('hex') === 'd0cf11e0a1b11ae1',
+      `${MSI} does not have the Windows Installer OLE signature`,
+    );
+    notes.push(`${MSI}: Windows Installer package`);
+  }
+
+  const zipPath = path.join(releaseDir, PORTABLE);
+  if (fs.existsSync(zipPath)) {
+    try {
+      const names = listZipEntries(zipPath);
+      check(names.length > 20, `Portable ZIP has too few entries (${names.length})`);
+      const has = (suffix) => names.some((name) => name === suffix || name.endsWith(`/${suffix}`));
+      for (const required of [
+        'Vault Trade Journal.exe',
+        'resources/app.asar',
+        'resources/LICENSE',
+        'resources/NOTICE',
+        'resources/THIRD-PARTY-NOTICES.md',
+        'resources/licenses/Electron-MIT.txt',
+        'resources/licenses/React-MIT.txt',
+        'resources/licenses/Lucide-ISC.txt',
+        'resources/LICENSE.electron.txt',
+        'resources/LICENSES.chromium.html',
+      ]) {
+        check(has(required), `Portable ZIP is missing ${required}`);
+      }
+      for (const name of names) {
+        if (/(^|\/)(journal|settings|licen[cs]e)\.json$/i.test(name) || /(^|\/)vault\//i.test(name)) {
+          errors.push(`Portable ZIP contains journal or local data: ${name}`);
+        }
+        if (/(^|\/)(\.scratch|node_modules)\//i.test(name)) {
+          errors.push(`Portable ZIP contains unexpected development files: ${name}`);
+        }
+      }
+      notes.push(`Portable ZIP entries: ${names.length}`);
+    } catch (error) {
+      errors.push(`Could not inspect ${PORTABLE}: ${error.message}`);
+    }
+  }
+
+  const tarPath = path.join(releaseDir, SOURCE_TAR);
+  if (fs.existsSync(tarPath)) {
+    const listing = runTar(['-tzf', SOURCE_TAR], { cwd: releaseDir });
+    if (listing.error || listing.status !== 0) {
+      errors.push(`Could not list ${SOURCE_TAR}: ${listing.error?.message || listing.stderr || 'tar failed'}`);
+    } else {
+      const prefix = `Vault-Trade-Journal-${VERSION}/`;
+      const entries = listing.stdout
+        .split(/\r?\n/)
+        .map((line) => line.trim())
+        .filter(Boolean);
+      const files = new Set();
+      for (const entry of entries) {
+        if (!entry.startsWith(prefix)) {
+          errors.push(`Source archive entry is outside ${prefix}: ${entry}`);
+          continue;
+        }
+        const relative = entry.slice(prefix.length).replace(/\/$/, '');
+        if (!relative) continue;
+        files.add(relative);
+        if (/(^|\/)(node_modules|dist|dist-electron|release|\.git|\.scratch|\.tooling)(\/|$)/i.test(relative)) {
+          errors.push(`Source archive contains excluded path: ${relative}`);
+        }
+        if (/(^|\/)(journal|settings|licen[cs]e)\.json$/i.test(relative) || /(^|\/)vault(\/|$)/i.test(relative)) {
+          errors.push(`Source archive contains journal or local data: ${relative}`);
+        }
+        if (/\.log$/i.test(relative)) errors.push(`Source archive contains a log file: ${relative}`);
+        if (/\.(png|jpe?g|webp|gif)$/i.test(relative)) {
+          const allowed =
+            /^docs\/screenshots\/[a-z0-9-]+\.png$/.test(relative) ||
+            ['build/icon.png', 'public/favicon.png', 'src/assets/monogram-dark.png', 'src/assets/monogram-light.png'].includes(relative);
+          if (!allowed) errors.push(`Source archive contains an unexpected image: ${relative}`);
+        }
+      }
+      const required = [
+        'README.md',
+        'LICENSE',
+        'NOTICE',
+        'THIRD-PARTY-NOTICES.md',
+        'package.json',
+        'package-lock.json',
+        'electron/main.ts',
+        'electron/preload.ts',
+        'src/App.tsx',
+        'src/main.tsx',
+        'vite.config.ts',
+        'scripts/verify-release.mjs',
+        'scripts/make-source-archive.mjs',
+        'scripts/release-checksums.mjs',
+        'build/icon.png',
+        'licenses/Electron-MIT.txt',
+        'licenses/React-MIT.txt',
+        'licenses/React-DOM-MIT.txt',
+        'licenses/Scheduler-MIT.txt',
+        'licenses/Lucide-ISC.txt',
+        'licenses/TypeScript-Apache-2.0.txt',
+        ...SCREENSHOTS.map((name) => `docs/screenshots/${name}`),
+      ];
+      for (const file of required) check(files.has(file), `Source archive is missing ${file}`);
+      for (const forbidden of [
+        'electron/license.ts',
+        'shared/licenseConfig.ts',
+        'shared/licenseKey.ts',
+        'src/components/LicenseGate.tsx',
+        'src/styles-license.css',
+      ]) {
+        check(!files.has(forbidden), `Source archive still contains ${forbidden}`);
+      }
+      notes.push(`Source archive entries: ${entries.length}`);
+
+      const tempDir = fs.mkdtempSync(path.join(releaseDir, '.source-check-'));
+      try {
+        const extracted = runTar(['-xzf', SOURCE_TAR, '-C', path.basename(tempDir)], { cwd: releaseDir });
+        if (extracted.error || extracted.status !== 0) {
+          errors.push(`Could not extract ${SOURCE_TAR}: ${extracted.error?.message || extracted.stderr || 'tar failed'}`);
+        } else {
+          const base = path.join(tempDir, `Vault-Trade-Journal-${VERSION}`);
+          const extractedPkg = JSON.parse(fs.readFileSync(path.join(base, 'package.json'), 'utf8'));
+          check(extractedPkg.version === VERSION, 'Source archive package.json version is wrong');
+          check(extractedPkg.license === 'GPL-3.0-only', 'Source archive package.json license is wrong');
+          check(
+            fs.readFileSync(path.join(base, 'LICENSE'), 'utf8').includes('GNU GENERAL PUBLIC LICENSE'),
+            'Source archive LICENSE is not the GPL-3.0 text',
+          );
+          const extractedRuntime = [
+            ...walk(path.join(base, 'src'), { skipDirs: new Set() }),
+            ...walk(path.join(base, 'electron'), { skipDirs: new Set() }),
+            ...walk(path.join(base, 'shared'), { skipDirs: new Set() }),
+            path.join(base, 'index.html'),
+            path.join(base, 'vite.config.ts'),
+          ].filter((file) => fs.existsSync(file) && !/\.(png|jpe?g|webp|gif|ico)$/i.test(file));
+          for (const file of extractedRuntime) {
+            const text = fs.readFileSync(file, 'utf8');
+            for (const [label, pattern] of RUNTIME_FORBIDDEN) {
+              if (pattern.test(text)) {
+                errors.push(`Source archive ${path.relative(base, file).split(path.sep).join('/')}: contains forbidden ${label}`);
+              }
+            }
+          }
+        }
+      } finally {
+        fs.rmSync(tempDir, { recursive: true, force: true });
+      }
+    }
+  }
+}
+
+function sleep(ms) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+async function waitFor(fn, timeoutMs, intervalMs = 150) {
+  const start = Date.now();
+  let lastError = null;
+  while (Date.now() - start < timeoutMs) {
+    try {
+      const value = await fn();
+      if (value) return value;
+    } catch (error) {
+      lastError = error;
+    }
+    await sleep(intervalMs);
+  }
+  throw new Error(`Timed out after ${timeoutMs} ms${lastError ? `: ${lastError.message}` : ''}`);
+}
+
+function getFreePort() {
+  return new Promise((resolve, reject) => {
+    const server = net.createServer();
+    server.unref();
+    server.on('error', reject);
+    server.listen(0, '127.0.0.1', () => {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      server.close(() => resolve(port));
+    });
+  });
+}
+
+class CdpClient {
+  constructor(url) {
+    this.url = url;
+    this.nextId = 1;
+    this.pending = new Map();
+    this.ws = null;
+  }
+
+  connect() {
+    return new Promise((resolve, reject) => {
+      this.ws = new WebSocket(this.url);
+      const timer = setTimeout(() => reject(new Error('CDP WebSocket open timed out')), 10_000);
+      this.ws.addEventListener('open', () => {
+        clearTimeout(timer);
+        resolve();
+      });
+      this.ws.addEventListener('error', () => {
+        clearTimeout(timer);
+        reject(new Error('CDP WebSocket connection failed'));
+      });
+      this.ws.addEventListener('message', (event) => {
+        let message;
+        try {
+          message = JSON.parse(String(event.data));
+        } catch {
+          return;
+        }
+        if (!message.id || !this.pending.has(message.id)) return;
+        const pending = this.pending.get(message.id);
+        this.pending.delete(message.id);
+        clearTimeout(pending.timer);
+        if (message.error) pending.reject(new Error(message.error.message || JSON.stringify(message.error)));
+        else pending.resolve(message.result);
+      });
+      this.ws.addEventListener('close', () => {
+        for (const pending of this.pending.values()) {
+          clearTimeout(pending.timer);
+          pending.reject(new Error('CDP connection closed'));
+        }
+        this.pending.clear();
+      });
+    });
+  }
+
+  send(method, params = {}) {
+    const id = this.nextId;
+    this.nextId += 1;
+    return new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        if (this.pending.has(id)) {
+          this.pending.delete(id);
+          reject(new Error(`CDP ${method} timed out`));
+        }
+      }, 15_000);
+      this.pending.set(id, { resolve, reject, timer });
+      this.ws.send(JSON.stringify({ id, method, params }));
+    });
+  }
+
+  async evaluate(expression) {
+    const result = await this.send('Runtime.evaluate', {
+      expression,
+      awaitPromise: true,
+      returnByValue: true,
+    });
+    if (result.exceptionDetails) {
+      throw new Error(
+        result.exceptionDetails.exception?.description ||
+          result.exceptionDetails.text ||
+          'Runtime evaluation failed',
+      );
+    }
+    return result.result?.value;
+  }
+
+  close() {
+    try {
+      this.ws?.close();
+    } catch {
+      /* already closed */
+    }
+  }
+}
+
+async function verifyRuntime() {
+  if (process.platform !== 'win32') {
+    errors.push('Runtime verification is implemented for the Windows x64 build only');
+    return;
+  }
+  if (typeof WebSocket === 'undefined') {
+    errors.push('Runtime verification needs Node.js 22 or newer (global WebSocket)');
+    return;
+  }
+  const exePath = abs('release/win-unpacked/Vault Trade Journal.exe');
+  if (!fs.existsSync(exePath)) {
+    errors.push('Packaged app not found at release/win-unpacked/Vault Trade Journal.exe (run npm run make first)');
+    return;
+  }
+
+  const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vtj-runtime-'));
+  const userDataDir = path.join(tempRoot, 'user-data');
+  const shotsDir = fs.existsSync(abs('.scratch')) ? abs('.scratch/shots') : tempRoot;
+  fs.mkdirSync(shotsDir, { recursive: true });
+  const port = await getFreePort();
+  let child = null;
+  let cdp = null;
+  let stderr = '';
+
+  try {
+    child = spawn(
+      exePath,
+      [`--remote-debugging-port=${port}`, `--user-data-dir=${userDataDir}`, '--no-first-run'],
+      {
+        cwd: path.dirname(exePath),
+        env: { ...process.env, ELECTRON_ENABLE_LOGGING: '1' },
+        stdio: ['ignore', 'ignore', 'pipe'],
+        windowsHide: false,
+      },
+    );
+    child.stderr.on('data', (chunk) => {
+      stderr = `${stderr}${chunk.toString()}`.slice(-8000);
+    });
+    let exited = null;
+    child.on('exit', (code, signal) => {
+      exited = { code, signal };
+    });
+
+    const target = await waitFor(
+      async () => {
+        if (exited) throw new Error(`app exited early (code ${exited.code}, signal ${exited.signal})`);
+        const response = await fetch(`http://127.0.0.1:${port}/json/list`);
+        if (!response.ok) return null;
+        const list = await response.json();
+        return (
+          list.find(
+            (item) =>
+              item.type === 'page' &&
+              typeof item.webSocketDebuggerUrl === 'string' &&
+              (String(item.url).startsWith('file:') || String(item.title).includes('Vault Trade')),
+          ) ?? null
+        );
+      },
+      30_000,
+      250,
+    );
+
+    cdp = new CdpClient(target.webSocketDebuggerUrl);
+    await cdp.connect();
+    await cdp.send('Runtime.enable');
+    await cdp.send('Page.enable');
+    await waitFor(
+      async () =>
+        await cdp.evaluate(
+          `Boolean(window.vaultTrade && document.querySelector('h1') && document.body.innerText.includes('Your first trade starts here.'))`,
+        ),
+      20_000,
+      200,
+    );
+
+    const boot = await cdp.evaluate(`(async () => {
+      const b = await window.vaultTrade.bootstrap();
+      return {
+        mode: b.mode,
+        appVersion: b.appVersion,
+        dataDir: b.dataDir,
+        tradeCount: b.journal.trades.length,
+        settings: b.settings,
+        bodyText: document.body.innerText,
+      };
+    })()`);
+
+    const tempResolved = path.resolve(tempRoot).toLowerCase();
+    const dataResolved = path.resolve(String(boot.dataDir)).toLowerCase();
+    const isolated = dataResolved === tempResolved || dataResolved.startsWith(`${tempResolved}${path.sep}`);
+    if (!isolated) {
+      errors.push(
+        `Runtime test refused to continue: app dataDir (${boot.dataDir}) is outside the isolated temp folder (${tempRoot}).`,
+      );
+      return;
+    }
+
+    check(boot.mode === 'native', `Expected native runtime mode, got ${boot.mode}`);
+    check(boot.appVersion === VERSION, `Expected app version ${VERSION}, got ${boot.appVersion}`);
+    check(boot.tradeCount === 0, `Expected an empty journal on first launch, got ${boot.tradeCount} trades`);
+    check(boot.settings?.theme === 'light', `Expected default light theme, got ${boot.settings?.theme}`);
+    check(/Your first trade starts here\./.test(boot.bodyText), 'Empty-state call to action is missing on first launch');
+    check(/0 trades/.test(boot.bodyText), 'Status bar does not report 0 trades on first launch');
+    check(
+      !/gumroad|licen[cs]e key|activation|enter (your )?key|deactivate|licence/i.test(boot.bodyText),
+      'First-launch screen contains license or activation text',
+    );
+
+    const emptyShot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+    const emptyPath = path.join(shotsDir, 'runtime-empty.png');
+    fs.writeFileSync(emptyPath, Buffer.from(emptyShot.data, 'base64'));
+    notes.push(`Runtime screenshot: ${emptyPath.startsWith(ROOT) ? rel(emptyPath) : emptyPath}`);
+
+    const clicked = await cdp.evaluate(`(() => {
+      const button = [...document.querySelectorAll('button')].find(
+        (b) =>
+          b.getAttribute('aria-label') === 'Settings' ||
+          b.getAttribute('title') === 'Settings' ||
+          b.textContent.trim() === 'Settings',
+      );
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    check(clicked === true, 'Could not find the Settings button in the packaged app');
+
+    if (clicked) {
+      await waitFor(
+        async () =>
+          await cdp.evaluate(
+            `document.body.innerText.includes('GPL-3.0-only') && document.body.innerText.includes('Local-first by design.')`,
+          ),
+        8000,
+        150,
+      );
+      const settingsInfo = await cdp.evaluate(`(() => {
+        const text = document.body.innerText;
+        const licenseNodes = [...document.querySelectorAll('[class*="license" i], [id*="license" i]')]
+          .map((el) => el.tagName + '.' + String(el.className));
+        return { text, licenseNodes };
+      })()`);
+      check(settingsInfo.text.includes('GPL-3.0-only'), 'Settings does not show the GPL-3.0-only license fact');
+      check(settingsInfo.text.includes('Private on GitHub'), 'Settings does not show the private source fact');
+      check(settingsInfo.text.includes(VERSION), `Settings does not show version ${VERSION}`);
+      check(
+        !/gumroad|licen[cs]e key|activation|deactivate|licence/i.test(settingsInfo.text),
+        'Settings contains license-key, activation or licence text',
+      );
+      check(
+        settingsInfo.licenseNodes.length === 0,
+        `Settings still has license-styled elements: ${settingsInfo.licenseNodes.join(', ')}`,
+      );
+
+      const darkClicked = await cdp.evaluate(`(() => {
+        const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Dark');
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      check(darkClicked === true, 'Could not find the Dark theme button in Settings');
+      await sleep(400);
+      const darkInfo = await cdp.evaluate(`(() => ({
+        theme: document.documentElement.dataset.theme,
+        hasLicenseNode: document.querySelectorAll('[class*="license" i], [id*="license" i]').length > 0,
+      }))()`);
+      check(darkInfo.theme === 'dark', `Dark theme did not apply in Settings (theme=${darkInfo.theme})`);
+      check(!darkInfo.hasLicenseNode, 'A license-styled element appeared after switching to dark mode');
+
+      const scrolled = await cdp.evaluate(`(() => {
+        const heading = [...document.querySelectorAll('h2')].find((h) =>
+          h.textContent.includes('Local-first by design.'),
+        );
+        if (!heading) return false;
+        heading.scrollIntoView({ block: 'center' });
+        return true;
+      })()`);
+      check(scrolled === true, 'Could not scroll to the About card in Settings');
+      await sleep(350);
+
+      const settingsShot = await cdp.send('Page.captureScreenshot', { format: 'png' });
+      const settingsPath = path.join(shotsDir, 'runtime-settings.png');
+      fs.writeFileSync(settingsPath, Buffer.from(settingsShot.data, 'base64'));
+      notes.push(`Runtime screenshot: ${settingsPath.startsWith(ROOT) ? rel(settingsPath) : settingsPath}`);
+    }
+
+    const dataDir = String(boot.dataDir);
+    const journalFile = path.join(dataDir, 'journal.json');
+    const settingsFile = path.join(dataDir, 'settings.json');
+    check(fs.existsSync(journalFile), 'journal.json was not created in the isolated data folder');
+    check(fs.existsSync(settingsFile), 'settings.json was not created in the isolated data folder');
+    if (fs.existsSync(journalFile)) {
+      const doc = JSON.parse(fs.readFileSync(journalFile, 'utf8'));
+      check(Array.isArray(doc.trades) && doc.trades.length === 0, 'Isolated journal.json is not an empty journal');
+    }
+    if (fs.existsSync(settingsFile)) {
+      const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
+      check(saved.theme === 'dark', 'Theme change was not saved to the isolated settings.json');
+    }
+    const stray = fs.readdirSync(dataDir).filter((name) => /licen[cs]e/i.test(name));
+    check(stray.length === 0, `Unexpected license file in data folder: ${stray.join(', ')}`);
+
+    notes.push(`Packaged app: ${rel(exePath)} · version ${boot.appVersion} · dataDir ${dataDir}`);
+    notes.push('First launch: empty journal, no activation screen; Settings: GPL-3.0-only, no license card.');
+  } catch (error) {
+    const tail = stderr.trim().split(/\r?\n/).slice(-3).join(' | ');
+    errors.push(`Runtime check error: ${error.message}${tail ? ` · app stderr: ${tail}` : ''}`);
+  } finally {
+    try {
+      cdp?.close();
+    } catch {
+      /* already closed */
+    }
+    if (child && child.exitCode === null) {
+      if (process.platform === 'win32') {
+        spawnSync('taskkill', ['/pid', String(child.pid), '/T', '/F'], { stdio: 'ignore' });
+      } else {
+        child.kill('SIGTERM');
+      }
+    }
+    await sleep(600);
+    try {
+      fs.rmSync(tempRoot, { recursive: true, force: true });
+    } catch {
+      /* best effort cleanup */
+    }
+  }
+}
+
+function verifyLiveData() {
+  const guardFile = abs('.scratch/live-data-guard.json');
+  if (!fs.existsSync(guardFile)) {
+    errors.push('Missing .scratch/live-data-guard.json; capture the live journal baseline before building or testing');
+    return;
+  }
+  const guard = JSON.parse(fs.readFileSync(guardFile, 'utf8'));
+  check(Array.isArray(guard.files) && guard.files.length > 0, 'Live-data guard has no files');
+  for (const item of guard.files ?? []) {
+    if (!fs.existsSync(item.path)) {
+      errors.push(`Live journal is missing: ${item.path}`);
+      continue;
+    }
+    const stat = fs.statSync(item.path);
+    const hash = sha256File(item.path);
+    check(hash === item.sha256, `Live journal hash changed: ${item.path}`);
+    check(stat.size === item.size, `Live journal size changed: ${item.path}`);
+    check(Math.abs(stat.mtimeMs - item.mtimeMs) < 2, `Live journal mtime changed: ${item.path}`);
+    notes.push(`${item.path} · ${stat.size} bytes · sha256 ${hash.slice(0, 16)}… · untouched`);
+  }
+  const repoFiles = walk(ROOT);
+  const data = repoFiles.filter((file) => /^(journal|settings|licen[cs]e)\.json$/i.test(path.basename(file)));
+  check(data.length === 0, `Journal data found inside the repository: ${data.map(rel).join(', ')}`);
+}
+
+const MODES = {
+  source: verifySource,
+  docs: verifyDocs,
+  build: verifyBuild,
+  assets: verifyAssets,
+  runtime: verifyRuntime,
+  'live-data': verifyLiveData,
+};
+
+const mode = process.argv[2] ?? '';
+if (!MODES[mode]) {
+  console.error('Usage: node scripts/verify-release.mjs <source|docs|build|assets|runtime|live-data>');
+  process.exit(2);
+}
+
+await MODES[mode]();
+
+if (errors.length) {
+  console.error(`\n${mode} verification failed:`);
+  for (const error of errors) console.error(`  - ${error}`);
+  process.exit(1);
+}
+for (const note of notes) console.log(note);
+console.log(SUCCESS[mode]);

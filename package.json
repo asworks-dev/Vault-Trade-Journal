@@ -1,0 +1,148 @@
+{
+  "name": "vault-trade-journal",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Vault Trade Journal — a local-first, open-source trading journal with no license key, account or telemetry.",
+  "author": "AS Works (https://github.com/asworks-dev)",
+  "license": "GPL-3.0-only",
+  "homepage": "https://github.com/asworks-dev/Vault-Trade-Journal#readme",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/asworks-dev/Vault-Trade-Journal.git"
+  },
+  "bugs": {
+    "url": "https://github.com/asworks-dev/Vault-Trade-Journal/issues"
+  },
+  "keywords": [
+    "trading-journal",
+    "trading",
+    "journal",
+    "electron",
+    "react",
+    "local-first",
+    "open-source"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "main": "dist-electron/electron/main.js",
+  "scripts": {
+    "dev": "npm run build:electron && concurrently -k -n VITE,ELECTRON -c cyan,magenta \"vite\" \"wait-on tcp:127.0.0.1:5174 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5174 electron .\"",
+    "dev:web": "vite",
+    "typecheck": "tsc -p tsconfig.json --noEmit && tsc -p tsconfig.electron.json --noEmit",
+    "build:renderer": "vite build",
+    "build:electron": "tsc -p tsconfig.electron.json",
+    "build": "npm run typecheck && npm run build:renderer && npm run build:electron",
+    "start": "electron .",
+    "make": "npm run build && node scripts/prepare-builder-tools.mjs && electron-builder --publish never",
+    "dist": "npm run make",
+    "source:archive": "node scripts/make-source-archive.mjs",
+    "checksums": "node scripts/release-checksums.mjs",
+    "verify": "node scripts/verify-release.mjs source && node scripts/verify-release.mjs docs && node scripts/verify-release.mjs build"
+  },
+  "dependencies": {
+    "lucide-react": "^0.468.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.2",
+    "@types/react": "^18.3.18",
+    "@types/react-dom": "^18.3.5",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "cross-env": "^7.0.3",
+    "electron": "^33.3.0",
+    "electron-builder": "^25.1.8",
+    "typescript": "^5.7.2",
+    "vite": "^6.0.7",
+    "wait-on": "^8.0.1"
+  },
+  "build": {
+    "appId": "com.vaulttrade.journal",
+    "productName": "Vault Trade Journal",
+    "copyright": "Copyright (c) 2026 AS Works. Licensed under GPL-3.0-only.",
+    "directories": {
+      "output": "release"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-electron/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "LICENSE",
+        "to": "LICENSE"
+      },
+      {
+        "from": "NOTICE",
+        "to": "NOTICE"
+      },
+      {
+        "from": "THIRD-PARTY-NOTICES.md",
+        "to": "THIRD-PARTY-NOTICES.md"
+      },
+      {
+        "from": "licenses",
+        "to": "licenses"
+      },
+      {
+        "from": "node_modules/electron/dist/LICENSE",
+        "to": "LICENSE.electron.txt"
+      },
+      {
+        "from": "node_modules/electron/dist/LICENSES.chromium.html",
+        "to": "LICENSES.chromium.html"
+      }
+    ],
+    "asar": true,
+    "nsis": {
+      "oneClick": true,
+      "perMachine": false,
+      "deleteAppDataOnUninstall": false,
+      "artifactName": "Vault-Trade-Journal-Setup-${version}.${ext}"
+    },
+    "msi": {
+      "oneClick": false,
+      "perMachine": false,
+      "runAfterFinish": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true
+    },
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "msi",
+          "arch": [
+            "x64"
+          ]
+        },
+        {
+          "target": "zip",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.png",
+      "artifactName": "Vault-Trade-Journal-${version}-win-${arch}.${ext}"
+    },
+    "mac": {
+      "target": "dmg",
+      "category": "public.app-category.finance",
+      "icon": "build/icon.png"
+    },
+    "linux": {
+      "target": "AppImage",
+      "category": "Finance",
+      "icon": "build/icon.png"
+    }
+  }
+}
