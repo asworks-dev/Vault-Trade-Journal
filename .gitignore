@@ -1,0 +1,19 @@
+# Dependencies and build output
+node_modules/
+dist/
+dist-electron/
+release/
+
+# Local verification and tooling artifacts
+.unlazy/
+.claude/settings.local.json
+.unlazy-hook-state.json
+
+# Journal data, logs and editor files
+vault/
+journal.json
+settings.json
+*.log
+*.bak
+.DS_Store
+Thumbs.db

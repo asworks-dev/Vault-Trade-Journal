@@ -1,0 +1,26 @@
+Vault Trade Journal
+Copyright (C) 2026 AS Works
+
+Vault Trade Journal is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, version 3 only (GPL-3.0-only).
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+The full license text is in LICENSE. Third-party components and their
+license texts are listed in THIRD-PARTY-NOTICES.md and the licenses/
+folder. Copies of the license documents are also shipped with every
+packaged Windows build under resources/.
+
+Vault Trade Journal is an independent, local-first trading journal.
+It is not affiliated with, endorsed by, or sponsored by any broker,
+exchange, or market-data provider, and it does not provide financial
+advice.
+
+Made by AS Works.
