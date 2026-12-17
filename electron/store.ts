@@ -8,19 +8,26 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { isCurrencyCode } from '../shared/currencies';
 import { defaultSettings, normalizeJournal } from '../shared/defaults';
+import { normalizeStrategies } from '../shared/playbook';
+import { normalizeWatchlist } from '../shared/watchlist';
+import type { Strategy } from '../shared/playbook';
 import type { JournalData, Settings, Trade } from '../shared/types';
+import type { WatchItem } from '../shared/watchlist';
 import { privateDir, privateFile, writePrivate } from './localFile';
 
 /**
- * Local-only document store for the journal build. Two files: trades and the
- * two display preferences. Writes are atomic and owner-only; nothing leaves
- * this machine.
+ * Local-only document store for the journal build. Trades, playbook
+ * strategies, the watchlist and the display preferences each have their own
+ * plain JSON document. Writes are atomic and owner-only; nothing leaves this
+ * machine.
  */
 export class JournalStore {
   readonly dir: string;
   readonly screenshotsDir: string;
   private journalData: JournalData;
   private settingsData: Settings;
+  private strategiesData: Strategy[];
+  private watchlistData: WatchItem[];
 
   constructor(userDataDir: string) {
     this.dir = path.join(userDataDir, 'vault');
@@ -45,7 +52,10 @@ export class JournalStore {
       currency: isCurrencyCode(storedSettings.currency)
         ? String(storedSettings.currency).toUpperCase()
         : defaults.currency,
+      watchlist: storedSettings.watchlist !== false,
     };
+    this.strategiesData = normalizeStrategies(this.read<unknown>('strategies.json', () => []));
+    this.watchlistData = normalizeWatchlist(this.read<unknown>('watchlist.json', () => []));
   }
 
   private read<T>(file: string, fallback: () => T): T {
@@ -83,6 +93,14 @@ export class JournalStore {
     return this.settingsData;
   }
 
+  get strategies(): Strategy[] {
+    return this.strategiesData;
+  }
+
+  get watchlist(): WatchItem[] {
+    return this.watchlistData;
+  }
+
   saveJournal(trades: Trade[]): JournalData {
     // Losing every trade in a single write is almost always a defect upstream,
     // not a decision, so the replaced document is copied aside first.
@@ -100,18 +118,39 @@ export class JournalStore {
     return this.journalData;
   }
 
+  saveStrategies(strategies: Strategy[]): Strategy[] {
+    this.strategiesData = normalizeStrategies(strategies);
+    this.write('strategies.json', this.strategiesData);
+    this.pruneScreenshots();
+    return this.strategiesData;
+  }
+
+  saveWatchlist(items: WatchItem[]): WatchItem[] {
+    this.watchlistData = normalizeWatchlist(items);
+    this.write('watchlist.json', this.watchlistData);
+    this.pruneScreenshots();
+    return this.watchlistData;
+  }
+
   /**
-   * Removes screenshot files no trade points at any more. Deleting a trade or
-   * importing a journal that already contained it would otherwise leave the
-   * image on disk forever.
+   * Removes screenshot files no trade, strategy or watchlist stock points at
+   * any more. Deleting an entry or importing a journal that already contained
+   * it would otherwise leave the image on disk forever.
    */
   private pruneScreenshots(): void {
     const referenced = new Set<string>();
+    const collect = (url: string) => {
+      const match = /^vt-media:\/\/screenshots\/([a-f0-9-]+\.(?:png|jpg|webp))$/i.exec(url);
+      if (match) referenced.add(match[1]);
+    };
     for (const trade of this.journalData.trades) {
-      for (const url of trade.screenshots ?? []) {
-        const match = /^vt-media:\/\/screenshots\/([a-f0-9-]+\.(?:png|jpg|webp))$/i.exec(url);
-        if (match) referenced.add(match[1]);
-      }
+      for (const url of trade.screenshots ?? []) collect(url);
+    }
+    for (const strategy of this.strategiesData) {
+      for (const shot of strategy.screenshots) collect(shot.url);
+    }
+    for (const item of this.watchlistData) {
+      for (const url of item.screenshots) collect(url);
     }
 
     let names: string[];
@@ -132,8 +171,58 @@ export class JournalStore {
     }
   }
 
-  saveSettings(settings: Settings): Settings {
+  /**
+   * Writes every vault document in one step, then prunes screenshots once.
+   * A backup import needs this: saving the documents one at a time would prune
+   * the freshly restored images of the pages that are not saved yet.
+   */
+  saveVault(vault: {
+    journal: JournalData;
+    strategies: Strategy[];
+    watchlist: WatchItem[];
+    settings: Settings;
+  }): { journal: JournalData; strategies: Strategy[]; watchlist: WatchItem[]; settings: Settings } {
+    const journal: JournalData = {
+      trades: vault.journal.trades,
+      updatedAt: vault.journal.updatedAt || new Date().toISOString(),
+    };
+    if (!journal.trades.length && this.journalData.trades.length) {
+      try {
+        const target = path.join(this.dir, 'journal.json');
+        if (fs.existsSync(target)) fs.copyFileSync(target, `${target}.bak`);
+      } catch {
+        /* A failed safety copy must never block the write itself. */
+      }
+    }
+    const strategies = normalizeStrategies(vault.strategies);
+    const watchlist = normalizeWatchlist(vault.watchlist);
+    const defaults = defaultSettings();
+    const settings: Settings = {
+      theme: vault.settings.theme === 'dark' ? 'dark' : 'light',
+      currency: isCurrencyCode(vault.settings.currency)
+        ? String(vault.settings.currency).toUpperCase()
+        : defaults.currency,
+      watchlist: vault.settings.watchlist !== false,
+    };
+
+    this.write('journal.json', journal);
+    this.write('strategies.json', strategies);
+    this.write('watchlist.json', watchlist);
+    this.write('settings.json', settings);
+    this.journalData = journal;
+    this.strategiesData = strategies;
+    this.watchlistData = watchlist;
     this.settingsData = settings;
+    this.pruneScreenshots();
+    return { journal, strategies, watchlist, settings };
+  }
+
+  saveSettings(settings: Settings): Settings {
+    this.settingsData = {
+      theme: settings.theme,
+      currency: settings.currency,
+      watchlist: settings.watchlist !== false,
+    };
     this.write('settings.json', this.settingsData);
     return this.settingsData;
   }

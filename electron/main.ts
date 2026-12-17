@@ -14,22 +14,32 @@ import {
   ipcMain,
   Menu,
   protocol,
+  session,
   shell,
 } from 'electron';
 import { isCurrencyCode } from '../shared/currencies';
 import { normalizeJournal } from '../shared/defaults';
-import type { JournalTransferResult } from '../shared/journalTransfer';
 import {
-  applyJournalImport,
-  parseJournalFolderPayload,
-  readJournalFolder,
-  writeJournalFolder,
-  type ImportedPayload,
-} from './journalFolder';
+  emptyVaultResult,
+  vaultArchiveFileName,
+  vaultCountsSummary,
+  type VaultTransferResult,
+} from '../shared/vaultTransfer';
+import { normalizeStrategies } from '../shared/playbook';
+import { normalizeWatchlist } from '../shared/watchlist';
+import {
+  applyVaultImport,
+  importVaultFolderPayload,
+  importVaultZipBase64,
+  readVaultZipFile,
+  writeVaultZip,
+} from './vaultArchive';
 import { JournalStore } from './store';
+import { SyncService, loadSyncDevice } from './syncService';
 import type {
   Bootstrap,
   JournalData,
+  PdfSaveResult,
   ScreenshotAttachment,
   Settings,
   Trade,
@@ -40,7 +50,6 @@ const SCREENSHOT_FILE_RE = /^[a-f0-9-]+\.(png|jpg|webp)$/i;
 const SCREENSHOT_DATA_RE = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/;
 const SCREENSHOT_LIMIT = 8 * 1024 * 1024;
 const JOURNAL_TRADE_LIMIT = 5000;
-const IMPORT_FILE_LIMIT = 64 * 1024 * 1024;
 
 // One journal per machine: a second copy would write the same documents.
 const singleInstance = app.requestSingleInstanceLock();
@@ -64,6 +73,7 @@ protocol.registerSchemesAsPrivileged([
 
 let mainWindow: BrowserWindow | null = null;
 let store: JournalStore;
+let syncService: SyncService | null = null;
 let lastWindowReload = 0;
 
 /**
@@ -130,119 +140,66 @@ function registerScreenshotProtocol(): void {
   });
 }
 
-async function exportJournalToFolder(): Promise<JournalTransferResult> {
-  const journal = store.journal;
-  if (!journal.trades.length) {
-    return {
-      ok: false,
-      trades: 0,
-      screenshots: 0,
-      skipped: 0,
-      message: 'The journal is empty — there is nothing to export yet.',
-    };
+async function exportVaultBackup(): Promise<VaultTransferResult> {
+  const hasData =
+    store.journal.trades.length > 0 || store.strategies.length > 0 || store.watchlist.length > 0;
+  if (!hasData) {
+    return emptyVaultResult('This vault is empty — there is nothing to export yet.');
   }
 
-  const result = await dialog.showOpenDialog({
-    title: 'Choose where to save the journal folder',
-    buttonLabel: 'Save here',
-    properties: ['openDirectory', 'createDirectory'],
-  });
-  if (result.canceled || !result.filePaths.length) {
-    return {
-      ok: false,
-      canceled: true,
-      trades: 0,
-      screenshots: 0,
-      skipped: 0,
-      message: 'Export canceled.',
-    };
-  }
-
-  const written = writeJournalFolder(
-    result.filePaths[0],
-    journal,
-    store.settings,
-    store.screenshotsDir,
-  );
-  return {
-    ok: true,
-    trades: written.trades,
-    screenshots: written.screenshots,
-    skipped: 0,
-    message: `Exported ${written.trades} trade${written.trades === 1 ? '' : 's'} and ${
-      written.screenshots
-    } screenshot${written.screenshots === 1 ? '' : 's'} to "${path.basename(written.folder)}".`,
-    folder: written.folder,
+  const options: Electron.SaveDialogOptions = {
+    title: 'Save vault backup',
+    defaultPath: path.join(app.getPath('documents'), vaultArchiveFileName()),
+    buttonLabel: 'Save backup',
+    filters: [{ name: 'Vault Trade backup (ZIP)', extensions: ['zip'] }],
   };
+  const result = mainWindow
+    ? await dialog.showSaveDialog(mainWindow, options)
+    : await dialog.showSaveDialog(options);
+  if (result.canceled || !result.filePath) return emptyVaultResult('Export canceled.', true);
+
+  let target = result.filePath;
+  if (!target.toLowerCase().endsWith('.zip')) target = `${target}.zip`;
+  try {
+    const written = writeVaultZip(store, target, app.getVersion());
+    const counts = written.manifest.counts;
+    return {
+      ok: true,
+      message: `Exported ${vaultCountsSummary(counts)} to "${path.basename(target)}".${
+        written.missingMedia
+          ? ` ${written.missingMedia} screenshot${written.missingMedia === 1 ? '' : 's'} could not be read and were left out.`
+          : ''
+      }`,
+      trades: counts.trades,
+      strategies: counts.strategies,
+      watchlist: counts.watchlist,
+      screenshots: counts.screenshots,
+      skippedTrades: 0,
+      skippedStrategies: 0,
+      skippedWatchlist: 0,
+      path: target,
+    };
+  } catch (error) {
+    return emptyVaultResult(
+      `The backup could not be saved: ${error instanceof Error ? error.message : String(error)}`,
+    );
+  }
 }
 
-async function importJournalFromFolder(): Promise<JournalTransferResult> {
-  const result = await dialog.showOpenDialog({
-    title: 'Choose an exported journal folder',
-    buttonLabel: 'Import folder',
-    properties: ['openDirectory'],
-  });
-  if (result.canceled || !result.filePaths.length) {
-    return {
-      ok: false,
-      canceled: true,
-      trades: 0,
-      screenshots: 0,
-      skipped: 0,
-      message: 'Import canceled.',
-    };
-  }
-
-  const imported = readJournalFolder(result.filePaths[0]);
-  if (!imported) {
-    return {
-      ok: false,
-      trades: 0,
-      screenshots: 0,
-      skipped: 0,
-      message: 'That folder is not a Vault Trade journal export — journal.json is missing.',
-    };
-  }
-  return applyJournalImport(imported, store);
-}
-
-/** A journal folder dropped onto the window arrives as text plus base64 media. */
-function importJournalFromPayload(input: unknown): JournalTransferResult {
-  if (!input || typeof input !== 'object') throw new Error('The dropped folder could not be read.');
-  const raw = input as Record<string, unknown>;
-  if (typeof raw.journalText !== 'string' || raw.journalText.length > 32 * 1024 * 1024) {
-    throw new Error('The dropped folder has no readable journal.json.');
-  }
-  if (raw.settingsText !== null && typeof raw.settingsText !== 'string') {
-    throw new Error('The dropped folder has an unreadable settings.json.');
-  }
-  if (!Array.isArray(raw.media) || raw.media.length > 5000) {
-    throw new Error('The dropped folder has too many screenshots.');
-  }
-  const media: ImportedPayload['media'] = [];
-  for (const entry of raw.media) {
-    if (!entry || typeof entry !== 'object') continue;
-    const item = entry as Record<string, unknown>;
-    if (typeof item.name !== 'string' || typeof item.base64 !== 'string') continue;
-    if (item.base64.length > 12 * 1024 * 1024) continue;
-    media.push({ name: item.name, base64: item.base64 });
-  }
-
-  const imported = parseJournalFolderPayload({
-    journalText: raw.journalText,
-    settingsText: (raw.settingsText as string | null) ?? null,
-    media,
-  });
-  if (!imported) {
-    return {
-      ok: false,
-      trades: 0,
-      screenshots: 0,
-      skipped: 0,
-      message: 'That dropped folder has no readable journal.json.',
-    };
-  }
-  return applyJournalImport(imported, store);
+async function importVaultBackup(): Promise<VaultTransferResult> {
+  const options: Electron.OpenDialogOptions = {
+    title: 'Choose a Vault Trade backup',
+    buttonLabel: 'Import backup',
+    properties: ['openFile'],
+    filters: [{ name: 'Vault Trade backup (ZIP)', extensions: ['zip'] }],
+  };
+  const result = mainWindow
+    ? await dialog.showOpenDialog(mainWindow, options)
+    : await dialog.showOpenDialog(options);
+  if (result.canceled || !result.filePaths.length) return emptyVaultResult('Import canceled.', true);
+  const parsed = await readVaultZipFile(result.filePaths[0]);
+  if (!parsed.vault) return emptyVaultResult(parsed.error);
+  return applyVaultImport(parsed.vault, store);
 }
 
 function registerIpc(): void {
@@ -265,6 +222,8 @@ function registerIpc(): void {
       dataDir: store.dir,
       journal: store.journal,
       settings: store.settings,
+      strategies: store.strategies,
+      watchlist: store.watchlist,
     };
   });
 
@@ -321,14 +280,17 @@ function registerIpc(): void {
     return written.map((name) => ({ url: `vt-media://screenshots/${name}` }));
   });
 
-  guarded('vt:journal:export', () => {
-    return exportJournalToFolder();
+  guarded('vt:vault:export', () => {
+    return exportVaultBackup();
   });
-  guarded('vt:journal:import', () => {
-    return importJournalFromFolder();
+  guarded('vt:vault:import', () => {
+    return importVaultBackup();
   });
-  guarded('vt:journal:import-payload', (_event, input) => {
-    return importJournalFromPayload(input);
+  guarded('vt:vault:import-zip', (_event, input) => {
+    return importVaultZipBase64(input, store);
+  });
+  guarded('vt:vault:import-folder', (_event, input) => {
+    return importVaultFolderPayload(input, store);
   });
 
   guarded('vt:settings:save', (_event, input): Settings => {
@@ -341,12 +303,94 @@ function registerIpc(): void {
     return store.saveSettings({
       theme: raw.theme,
       currency: String(raw.currency).toUpperCase(),
+      watchlist: raw.watchlist !== false,
     });
+  });
+
+  guarded('vt:strategies:save', (_event, input) => {
+    if (!Array.isArray(input)) throw new Error('The playbook must be a list of strategies.');
+    return store.saveStrategies(normalizeStrategies(input));
+  });
+
+  guarded('vt:watchlist:save', (_event, input) => {
+    if (!Array.isArray(input)) throw new Error('The watchlist must be a list of stocks.');
+    return store.saveWatchlist(normalizeWatchlist(input));
+  });
+
+  guarded('vt:pdf:save', async (_event, name, data): Promise<PdfSaveResult> => {
+    const base = typeof name === 'string' ? path.basename(name).replace(/[^a-z0-9._ -]/gi, '') : '';
+    const fileName = base.toLowerCase().endsWith('.pdf') ? base.slice(0, 120) : `${base.slice(0, 116)}.pdf`;
+    if (!fileName || fileName === '.pdf') throw new Error('The PDF file name is missing.');
+    const view =
+      data instanceof Uint8Array
+        ? data
+        : ArrayBuffer.isView(data)
+          ? new Uint8Array(data.buffer, data.byteOffset, data.byteLength)
+          : null;
+    if (!view || !view.length) throw new Error('The PDF document is empty.');
+    if (view.length > 128 * 1024 * 1024) throw new Error('That PDF is too large to save.');
+    const options: Electron.SaveDialogOptions = {
+      title: 'Save PDF',
+      defaultPath: fileName,
+      buttonLabel: 'Save PDF',
+      filters: [{ name: 'PDF document', extensions: ['pdf'] }],
+    };
+    const result = mainWindow
+      ? await dialog.showSaveDialog(mainWindow, options)
+      : await dialog.showSaveDialog(options);
+    if (result.canceled || !result.filePath) return { saved: false, canceled: true };
+    fs.writeFileSync(result.filePath, Buffer.from(view));
+    return { saved: true, path: result.filePath };
+  });
+
+  guarded('vt:image:read', (_event, url): string => {
+    if (typeof url !== 'string') throw new Error('The image reference is missing.');
+    if (/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(url)) return url;
+    const match = /^vt-media:\/\/screenshots\/([a-f0-9-]+\.(png|jpg|webp))$/i.exec(url);
+    if (!match) throw new Error('That image is not a stored vault image.');
+    const file = fs.readFileSync(path.join(store.screenshotsDir, match[1]));
+    const mime = screenshotMime(match[1]);
+    return `data:${mime};base64,${file.toString('base64')}`;
   });
 
   guarded('vt:open-data', async () => {
     const error = await shell.openPath(store.dir);
     if (error) throw new Error(error);
+  });
+
+  const getSync = (): SyncService => {
+    if (!syncService) throw new Error('Sync is not ready yet.');
+    return syncService;
+  };
+  guarded('vt:sync:state', () => getSync().getState());
+  guarded('vt:sync:start-lan', async (_event, input) => {
+    const service = getSync();
+    await service.startLan(input !== false);
+    return service.getState();
+  });
+  guarded('vt:sync:select', async (_event, input) => {
+    if (typeof input !== 'string' || !input) throw new Error('Choose a device to sync with.');
+    await getSync().selectPeer(input);
+  });
+  guarded('vt:sync:start-qr', async (_event, input) => {
+    const service = getSync();
+    await service.startQrHost(input !== false);
+    return service.getState();
+  });
+  guarded('vt:sync:confirm-guest', async (_event, input) => {
+    await getSync().confirmGuest(input === true);
+  });
+  guarded('vt:sync:scan-qr', async (_event, input) => {
+    if (typeof input !== 'string' || !input || input.length > 4096) {
+      throw new Error('That QR code is not a Vault Trade invite.');
+    }
+    await getSync().scanQr(input);
+  });
+  guarded('vt:sync:cancel', async () => {
+    await getSync().cancel();
+  });
+  guarded('vt:sync:reset', async () => {
+    getSync().reset();
   });
 }
 
@@ -393,6 +437,20 @@ app.whenReady().then(() => {
   if (!singleInstance) return;
   Menu.setApplicationMenu(null);
   store = new JournalStore(app.getPath('userData'));
+  syncService = new SyncService(
+    store,
+    loadSyncDevice(app.getPath('userData')),
+    (state) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('vt:sync:state', state);
+    },
+  );
+  // The camera scanner needs media access, but only for this window.
+  session.defaultSession.setPermissionCheckHandler((webContents, permission) => {
+    return permission === 'media' && Boolean(mainWindow) && webContents === mainWindow?.webContents;
+  });
+  session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+    callback(permission === 'media' && Boolean(mainWindow) && webContents === mainWindow?.webContents);
+  });
   registerScreenshotProtocol();
   registerIpc();
 
@@ -427,6 +485,11 @@ process.on('uncaughtException', (error) => {
   console.error('[vault-trade] uncaught exception:', error);
 });
 
+app.on('before-quit', () => {
+  syncService?.dispose();
+});
+
 app.on('window-all-closed', () => {
+  syncService?.dispose();
   if (process.platform !== 'darwin') app.quit();
 });

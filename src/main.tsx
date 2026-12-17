@@ -11,6 +11,11 @@ import './styles.css';
 import './styles-round2.css';
 import './styles-consistency.css';
 import './styles-polish.css';
+import './styles-select.css';
+import './styles-playbook.css';
+import './styles-analysis.css';
+import './styles-watchlist.css';
+import './styles-sync.css';
 
 const container = document.getElementById('root');
 if (!container) throw new Error('Root container missing');

@@ -7,12 +7,12 @@
 import { useEffect, useState } from 'react';
 import {
   CalendarPlus,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Plus,
 } from 'lucide-react';
 import { dateKey } from '../../shared/defaults';
+import { Select, type SelectOption } from '../components/Select';
 import { useVault } from '../store';
 import {
   adaptiveMoney,
@@ -32,6 +32,13 @@ import { PeriodAnalysisModal, type AnalysisTarget } from './PeriodAnalysisModal'
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 type Scope = 'all' | 'month' | 'week' | 'day';
+
+const SCOPE_OPTIONS: Array<SelectOption<Scope>> = [
+  { value: 'month', label: 'Month' },
+  { value: 'week', label: 'Week' },
+  { value: 'day', label: 'Day' },
+  { value: 'all', label: 'All time' },
+];
 
 interface CalendarCell {
   key: string;
@@ -266,23 +273,17 @@ export function JournalView({
             <span className="eyebrow">Showing</span>
             <strong className="metrics-period">{scopePeriodLabel}</strong>
           </div>
-          <label className="scope-control">
+          <div className="scope-control">
             <span>Period</span>
-            <span className="scope-select-wrap">
-              <select
-                className="scope-select"
-                value={scope}
-                onChange={(event) => changeScope(event.target.value as Scope)}
-                aria-label="Metrics period"
-              >
-                <option value="month">Month</option>
-                <option value="week">Week</option>
-                <option value="day">Day</option>
-                <option value="all">All time</option>
-              </select>
-              <ChevronDown size={12} />
-            </span>
-          </label>
+            <Select
+              size="sm"
+              className="scope-vt"
+              ariaLabel="Metrics period"
+              value={scope}
+              options={SCOPE_OPTIONS}
+              onChange={(value) => changeScope(value)}
+            />
+          </div>
         </div>
         <div className="metrics-strip">
           <Metric

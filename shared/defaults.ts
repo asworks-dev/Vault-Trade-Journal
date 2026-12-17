@@ -24,7 +24,7 @@ export function dateKey(date: Date): string {
 export function defaultSettings(): Settings {
   // A new desk opens in the light workspace; the header switch moves it to the
   // dark terminal, and that choice is what settings.json keeps from then on.
-  return { theme: 'light', currency: DEFAULT_CURRENCY };
+  return { theme: 'light', currency: DEFAULT_CURRENCY, watchlist: true };
 }
 
 function round2(value: number): number {
@@ -46,6 +46,17 @@ type LegacyTrade = Partial<Trade> & {
 const SCREENSHOT_RE =
   /^(?:vt-media:\/\/screenshots\/[a-f0-9-]+\.(?:png|jpg|webp)|screenshots\/[a-z0-9._-]+\.(?:png|jpe?g|webp)|data:image\/(?:png|jpeg|webp);base64,[a-z0-9+/=]+)$/i;
 
+/** True when an image reference is a local vault file or an embedded image. */
+export function isSafeImageUrl(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length > 0 &&
+    // A base64 data URL for the 8 MB image ceiling is about 11 MB of text.
+    value.length <= 12_000_000 &&
+    SCREENSHOT_RE.test(value)
+  );
+}
+
 /** Reads both the current list and the old single-image field, safely. */
 function screenshotsFrom(raw: LegacyTrade): string[] {
   const source = Array.isArray(raw.screenshots)
@@ -53,16 +64,7 @@ function screenshotsFrom(raw: LegacyTrade): string[] {
     : typeof raw.screenshot === 'string' && raw.screenshot
       ? [raw.screenshot]
       : [];
-  return source
-    .filter(
-      (value): value is string =>
-        typeof value === 'string' &&
-        value.length > 0 &&
-        // A base64 data URL for the 8 MB image ceiling is about 11 MB of text.
-        value.length <= 12_000_000 &&
-        SCREENSHOT_RE.test(value),
-    )
-    .slice(0, 200);
+  return source.filter(isSafeImageUrl).slice(0, 200);
 }
 
 /**

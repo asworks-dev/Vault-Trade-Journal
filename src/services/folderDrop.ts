@@ -4,10 +4,11 @@
  * Licensed under the GNU General Public License v3.0 only. See LICENSE.
  * Made by AS Works.
  */
-import type { FolderImportPayload } from '../../shared/types';
+import type { VaultFolderPayload } from '../../shared/vaultTransfer';
 
 const IMAGE_RE = /\.(png|jpe?g|webp)$/i;
 const MAX_FILE_BYTES = 8 * 1024 * 1024;
+const MAX_ZIP_BYTES = 512 * 1024 * 1024;
 const MAX_FILES = 5000;
 
 function readEntryFile(entry: FileSystemFileEntry): Promise<File | null> {
@@ -47,25 +48,35 @@ async function readDirectory(
   }
 }
 
-function toBase64(file: File): Promise<string> {
+export function fileToBase64(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => {
       const result = String(reader.result ?? '');
       resolve(result.slice(result.indexOf(',') + 1));
     };
-    reader.onerror = () => reject(reader.error ?? new Error('The screenshot could not be read.'));
+    reader.onerror = () => reject(reader.error ?? new Error('The file could not be read.'));
     reader.readAsDataURL(file);
   });
 }
 
+function findNamed(files: Map<string, File>, name: string): File | undefined {
+  const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  const nested = new RegExp(`^[^/]+/${escaped}$`);
+  for (const [relative, file] of files) {
+    if (relative === name || nested.test(relative)) return file;
+  }
+  return undefined;
+}
+
 /**
- * Reads a journal folder dropped onto the window: journal.json, settings.json
- * and the screenshots/ images, all without any native path access.
+ * Reads an exported folder dropped onto the window: journal.json,
+ * strategies.json, watchlist.json, settings.json and the screenshots/ images,
+ * all without any native path access.
  */
-export async function readDroppedJournalFolder(
+export async function readDroppedVaultFolder(
   transfer: DataTransfer,
-): Promise<FolderImportPayload | null> {
+): Promise<VaultFolderPayload | null> {
   const items = Array.from(transfer.items ?? []);
   for (const item of items) {
     if (item.kind !== 'file') continue;
@@ -74,54 +85,54 @@ export async function readDroppedJournalFolder(
 
     const files = new Map<string, File>();
     await readDirectory(entry as FileSystemDirectoryEntry, '', files);
-    const journal = files.get('journal.json');
-    if (!journal) continue;
+    const journal = findNamed(files, 'journal.json');
+    const strategies = findNamed(files, 'strategies.json');
+    const watchlist = findNamed(files, 'watchlist.json');
+    if (!journal && !strategies && !watchlist) continue;
+    const settings = findNamed(files, 'settings.json');
 
-    const settings = files.get('settings.json');
-    const media: FolderImportPayload['media'] = [];
+    const media: VaultFolderPayload['media'] = [];
     for (const [relative, file] of files) {
-      if (!relative.toLowerCase().startsWith('screenshots/')) continue;
+      if (!/(^|\/)screenshots\//i.test(relative)) continue;
       if (!IMAGE_RE.test(relative) || file.size <= 0 || file.size > MAX_FILE_BYTES) continue;
       media.push({
         name: relative.slice(relative.lastIndexOf('/') + 1),
-        base64: await toBase64(file),
+        base64: await fileToBase64(file),
       });
     }
 
     return {
-      journalText: await journal.text(),
+      journalText: journal ? await journal.text() : null,
       settingsText: settings ? await settings.text() : null,
+      strategiesText: strategies ? await strategies.text() : null,
+      watchlistText: watchlist ? await watchlist.text() : null,
       media,
     };
   }
   return null;
 }
 
-/** Builds the same payload from a directory chosen with a webkitdirectory input. */
-export async function payloadFromFiles(files: File[]): Promise<FolderImportPayload | null> {
-  const relative = (file: File) =>
-    (file as File & { webkitRelativePath?: string }).webkitRelativePath || file.name;
-  const journal = files.find((file) => {
-    const path = relative(file);
-    return path === 'journal.json' || /^[^/]+\/journal\.json$/.test(path);
-  });
-  if (!journal) return null;
-  const settings = files.find((file) => {
-    const path = relative(file);
-    return path === 'settings.json' || /^[^/]+\/settings\.json$/.test(path);
-  });
-
-  const media: FolderImportPayload['media'] = [];
-  for (const file of files) {
-    const path = relative(file);
-    if (!/(^|\/)screenshots\//i.test(path) || !IMAGE_RE.test(path)) continue;
-    if (file.size <= 0 || file.size > MAX_FILE_BYTES) continue;
-    media.push({ name: path.slice(path.lastIndexOf('/') + 1), base64: await toBase64(file) });
+/** Reads a dropped backup ZIP as base64 text, or null when no ZIP was dropped. */
+export async function readDroppedZipBase64(transfer: DataTransfer): Promise<string | null> {
+  let zip: File | null = null;
+  for (const file of Array.from(transfer.files ?? [])) {
+    if (file.name.toLowerCase().endsWith('.zip')) {
+      zip = file;
+      break;
+    }
   }
-
-  return {
-    journalText: await journal.text(),
-    settingsText: settings ? await settings.text() : null,
-    media,
-  };
+  if (!zip) {
+    for (const item of Array.from(transfer.items ?? [])) {
+      if (item.kind !== 'file') continue;
+      const file = item.getAsFile();
+      if (file && file.name.toLowerCase().endsWith('.zip')) {
+        zip = file;
+        break;
+      }
+    }
+  }
+  if (!zip) return null;
+  if (zip.size <= 0) throw new Error('That backup ZIP is empty.');
+  if (zip.size > MAX_ZIP_BYTES) throw new Error('That backup ZIP is too large to import.');
+  return fileToBase64(zip);
 }
