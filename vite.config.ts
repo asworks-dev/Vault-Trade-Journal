@@ -15,9 +15,10 @@ const packageVersion = (
 ).version;
 
 /**
- * The packaged journal has no network surface at all: no broker bridge, no
- * Python runtime, no telemetry. The build swaps the dev meta tag for a policy
- * that only allows the bundled files and local screenshot images.
+ * The packaged renderer has no direct network surface: no broker bridge, no
+ * Python runtime, no telemetry, and sync runs in the main process over IPC.
+ * The build swaps the dev meta tag for a policy that only allows the bundled
+ * files and local screenshot images.
  */
 const PRODUCTION_CSP = [
   "default-src 'none'",

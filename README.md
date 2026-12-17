@@ -10,7 +10,7 @@
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-2f855a?style=flat-square" alt="License: GPL-3.0-only"></a>
-    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v2.0.0"><img src="https://img.shields.io/badge/release-2.0.0-0f766e?style=flat-square" alt="Release 2.0.0"></a>
+    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v2.1.0"><img src="https://img.shields.io/badge/release-2.1.0-0f766e?style=flat-square" alt="Release 2.1.0"></a>
     <img src="https://img.shields.io/badge/platform-Windows%20x64-334155?style=flat-square" alt="Platform: Windows x64">
   </p>
 
@@ -27,25 +27,42 @@
 <p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/journal-dark.png">
-    <img src="docs/screenshots/journal-light.png" alt="Trading Journal view in light mode with a monthly calendar and performance metrics" width="100%">
+    <img src="docs/screenshots/journal-light.png" alt="Trading Journal view with a monthly calendar and performance metrics" width="100%">
   </picture>
 </p>
 <p align="center"><sub><strong>Trading Journal</strong> — monthly calendar, weekly rollups and a full performance strip, in light or dark mode.</sub></p>
 
 ## Overview
 
-Vault Trade Journal is a standalone desktop journal for Windows and the journal-only edition of Vault Trade. It keeps the calendar, performance metrics, consistency map, trade composer and review tools in one focused app: no broker connection, no Python runtime, no cloud and no licensing gate.
+Vault Trade Journal is a standalone desktop journal for Windows and the journal-only edition of Vault Trade. It keeps the calendar, performance metrics, consistency map, trade composer, playbook, all-time analysis and stock watchlist in one focused app: no broker connection, no Python runtime, no cloud account and no licensing gate.
 
 > **No license key. No activation. No account. No subscription. No telemetry.**  
 > Download it, open it, and start journaling.
 
 - **Opens straight into the journal.** There is no license prompt, activation screen or license card in Settings.
-- **Local-first by design.** Trades, screenshots and preferences live in a plain folder on your computer.
+- **Local-first by design.** Trades, strategies, watchlist items, screenshots and preferences live in a plain folder on your computer.
+- **Backup and sync when you choose.** Export or restore the whole vault as one ZIP, or start an encrypted sync with another device on your network or by temporary QR invite.
 - **Free software.** Licensed under GPL-3.0-only, with full third-party notices.
 
 ## Screenshots
 
 <p align="center"><sub>All screenshots show a fictional sample journal created for documentation. No personal or sample journal data is included in this repository, the installers or the source archive.</sub></p>
+
+| All-Time Analysis · light | All-Time Analysis · dark |
+| :---: | :---: |
+| ![All-Time Analysis in light mode](docs/screenshots/analysis-light.png) | ![All-Time Analysis in dark mode](docs/screenshots/analysis-dark.png) |
+
+| Playbook & Rules · light | Playbook & Rules · dark |
+| :---: | :---: |
+| ![Playbook & Rules in light mode](docs/screenshots/playbook-light.png) | ![Playbook & Rules in dark mode](docs/screenshots/playbook-dark.png) |
+
+| Watchlist · light | Watchlist · dark |
+| :---: | :---: |
+| ![Watchlist in light mode](docs/screenshots/watchlist-light.png) | ![Watchlist in dark mode](docs/screenshots/watchlist-dark.png) |
+
+| Sync with QR · light | Sync with QR · dark |
+| :---: | :---: |
+| ![QR invite sync dialog in light mode](docs/screenshots/sync-light.png) | ![QR invite sync dialog in dark mode](docs/screenshots/sync-dark.png) |
 
 | Consistency · light | Consistency · dark |
 | :---: | :---: |
@@ -53,7 +70,7 @@ Vault Trade Journal is a standalone desktop journal for Windows and the journal-
 
 | Settings · light | Settings · dark |
 | :---: | :---: |
-| ![Settings view in light mode](docs/screenshots/settings-light.png) | ![Settings view in dark mode](docs/screenshots/settings-dark.png) |
+| ![Settings backup and about cards in light mode](docs/screenshots/settings-light.png) | ![Settings backup and about cards in dark mode](docs/screenshots/settings-dark.png) |
 
 ## Download
 
@@ -61,34 +78,38 @@ Get the latest release from [github.com/asworks-dev/Vault-Trade-Journal/releases
 
 | Release asset | What it is |
 | --- | --- |
-| `Vault-Trade-Journal-Setup-2.0.0.exe` | **Windows installer (EXE).** Per-user setup for Windows 10/11 x64. No administrator rights needed, and uninstalling keeps your journal data. |
-| `Vault-Trade-Journal-2.0.0-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
-| `Vault-Trade-Journal-2.0.0-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
-| `Vault-Trade-Journal-2.0.0-source.tar.gz` | **Source snapshot.** Clean `git archive` of tag `v2.0.0`; no `node_modules`, build output, local scratch files or journal data. |
+| `Vault-Trade-Journal-Setup-2.1.0.exe` | **Windows installer (EXE).** Per-user setup for Windows 10/11 x64. No administrator rights needed, and uninstalling keeps your journal data. |
+| `Vault-Trade-Journal-2.1.0-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
+| `Vault-Trade-Journal-2.1.0-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
+| `Vault-Trade-Journal-2.1.0-source.tar.gz` | **Source snapshot.** Clean `git archive` of tag `v2.1.0`; no `node_modules`, build output, local data or development files. |
 | `SHA256SUMS.txt` | **Checksums.** SHA-256 hashes for the four files above. |
 
 **First launch**
 
 1. Run the EXE or MSI installer, or extract the portable ZIP and run `Vault Trade Journal.exe`.
 2. The journal opens empty with **“Your first trade starts here.”** Choose **Record your first trade** and the composer opens directly.
-3. Add your first trade. The calendar, metrics and consistency map fill in from there.
+3. Add your first trade. The calendar, metrics, consistency map and all-time analysis fill in from there.
 
 The Windows builds are not code-signed, so SmartScreen may ask you to confirm the first launch. To check a download, compare its hash with `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\Vault-Trade-Journal-Setup-2.0.0.exe -Algorithm SHA256
-Get-FileHash .\Vault-Trade-Journal-2.0.0-win-x64.msi -Algorithm SHA256
+Get-FileHash .\Vault-Trade-Journal-Setup-2.1.0.exe -Algorithm SHA256
+Get-FileHash .\Vault-Trade-Journal-2.1.0-win-x64.msi -Algorithm SHA256
 ```
 
 ## Features
 
 - **Trading Journal.** A monthly calendar with daily P&L, weekly rollups, week analysis and a month deep-dive. Switch the metrics strip between month, week, day and all-time periods.
 - **Performance metrics.** Net P&L, win rate, profit factor, average win, average loss and total trades, calculated from your recorded results.
+- **Playbook & Rules.** Build a strategy library with a thesis, market profile, rule sections, a pre-trade checklist and reference screenshots. Create, edit, delete and share any strategy as a PDF.
+- **All-Time Analysis.** Review your full history or a 12-month, 90-day or 30-day window with net P&L, expectancy, drawdown, recovery factor, best and worst day, equity curve, outcome mix, monthly and weekday rhythm, streaks, R-multiple buckets and a symbol leaderboard. Export any range as a PDF.
+- **Watchlist.** Track stocks through Planned, Watching, Entered, Exited and Passed states with bias, session, catalyst, review date, entry/stop/take-profit/exit levels, triggers, notes and screenshots. Search, filter, sort, pin and export the list or a stock sheet as a PDF.
 - **Consistency map.** A full-year activity heat map with previous and next year browsing, so your history keeps working year after year.
 - **Trade composer.** Record the signed result, symbol, entry price, stop loss, shares, percentage of the move captured, up to ten take-profit targets, entry and exit times and notes. The highest target is the exit price; leave risk/reward empty and it is calculated from entry, stop loss and the highest target. The journal uses a long-only trade model.
-- **Screenshots.** Attach multiple screenshots to a trade by file picker, drag and drop or paste (PNG, JPEG or WebP, up to 8 MB each). Open the full-screen gallery and move through images with the arrow keys.
-- **Light and dark themes.** A new journal opens in the light theme; the header switch remembers your choice. Display currency is configurable in Settings.
-- **Export and import.** Export the journal and its screenshots to a folder, or import a journal folder on another machine. Imports merge without duplicating existing trades.
+- **Screenshots.** Attach multiple screenshots to a trade or reference image by file picker, drag and drop or paste (PNG, JPEG or WebP, up to 8 MB each). Open the full-screen gallery and move through images with the arrow keys.
+- **Backup & restore.** Use **Settings → Export ZIP** to save trades, strategies, watchlist items, settings and screenshots in one archive, and **Import ZIP** to bring them to another machine. Importing adds new items and never overwrites what is already there.
+- **Sync & QR invites.** Open **Sync** to find Vault Trade devices on the same network and pair only when both sides select each other. Open **QR** to show a single-use, five-minute invite or scan one with the in-app camera or a QR image. Vault data travels end to end encrypted (ECDH P-256, HKDF-SHA-256, AES-256-GCM); the QR code contains only the invite, never trades or screenshots. Secrets are wiped on completion, cancellation or expiry. See [docs/sync-protocol.md](docs/sync-protocol.md) for the protocol and security checklist, and [`scripts/sync-relay.mjs`](scripts/sync-relay.mjs) for the optional self-hosted relay for QR sync across networks.
+- **Light and dark themes.** A new journal opens in the light theme; the header switch remembers your choice. Display currency and Watchlist visibility are configurable in Settings.
 - **Keyboard and focus polish.** Visible focus rings, `Esc` to close drawers and dialogs, reduced-motion support and 44 px minimum hit targets on primary controls.
 
 ## Your data
@@ -98,16 +119,18 @@ The desktop app keeps everything under `%APPDATA%\vault-trade-journal\vault\`:
 ```text
 %APPDATA%\vault-trade-journal\
 └── vault\
-    ├── journal.json     trades, results, risk/reward, notes and dates
-    ├── settings.json    theme and display currency
-    └── screenshots\     images attached to trades
+    ├── journal.json       trades, results, risk/reward, notes and dates
+    ├── strategies.json    playbook strategies, rules and checklists
+    ├── watchlist.json     watched stocks, levels, triggers and notes
+    ├── settings.json      theme, display currency and sidebar pages
+    └── screenshots\       images attached to trades and references
 ```
 
-- **Nothing leaves your machine.** There is no account, database, cloud sync, telemetry or activation record.
+- **Nothing leaves your machine unless you start a sync or export.** There is no account, database, telemetry or activation record.
 - **No key to recover.** There is no license file or activation state; the app runs and reinstalls without a key.
-- **No network surface.** The packaged app's Content Security Policy is `default-src 'none'`; it makes no outbound network requests.
-- **Simple backups.** Copy the `vault` folder or use **Settings → Export folder**. To move to another computer, import that folder there.
-- **Safe uninstall.** Uninstalling the app leaves your journal folder in place.
+- **No background network activity.** A normal journal session makes no network requests. The packaged renderer runs under a strict `default-src 'none'` Content Security Policy. Sync is opt-in: Mode 1 talks directly to the device you select on your local network, and Mode 2 uses a relay only if you configure one. Both transfers are end to end encrypted and stop when the sync window closes.
+- **Secrets stay in memory.** Sync session IDs, invite tokens, key pairs and pairing data are generated per session, never written to the vault and wiped when a session ends.
+- **Simple backups.** Use **Settings → Export ZIP** and **Import ZIP**, or copy the `vault` folder. Uninstalling the app leaves your journal folder in place.
 
 ## Build from source
 
@@ -128,29 +151,43 @@ npm run verify    # source, documentation and build checks (run after npm run bu
 
 ```bash
 npm run make
-npm run source:archive   # release/Vault-Trade-Journal-2.0.0-source.tar.gz from git HEAD
+npm run source:archive   # release/Vault-Trade-Journal-2.1.0-source.tar.gz from git HEAD
 npm run checksums        # release/SHA256SUMS.txt for the EXE, MSI, ZIP and source archive
 npm run verify
+node scripts/verify-release.mjs assets
+node scripts/verify-release.mjs runtime
 ```
 
 `source:archive` requires a clean git working tree, so the tarball always matches the tagged commit. Only the Windows x64 builds (EXE and MSI installers, portable ZIP) are published as release builds; the Electron code also compiles on macOS and Linux, but those builds are not part of this release.
 
+**Optional sync relay**
+
+QR invites work directly on a local network. To sync across different networks, run the small store-and-forward relay on a server behind HTTPS and point both desktop apps at it:
+
+```bash
+PORT=8787 HOST=0.0.0.0 node scripts/sync-relay.mjs
+# then start Vault Trade Journal with:
+VT_SYNC_RELAY=https://relay.example.com
+```
+
+The relay stores only opaque encrypted envelopes, session IDs and token hashes; it never sees the invite token or vault data. No API keys are required.
+
 ## Project structure
 
 ```text
-electron/      Electron main process, preload bridge and local journal store
-shared/        Types, defaults, risk/reward and currency helpers used by both sides
+electron/      Electron main process, preload bridge, local store, vault ZIP and sync service
+shared/        Types, defaults, risk/reward, ZIP, playbook, watchlist and sync protocol helpers
 src/           React renderer: views, components, services and styles
 build/         Application icon used by electron-builder
 licenses/      Third-party license texts
 public/        Favicon
-scripts/       Packaging, source archive, checksum and verification scripts
-docs/          README screenshots and release documentation
+scripts/       Packaging, source archive, checksum, relay and verification scripts
+docs/          README screenshots and the sync protocol document
 ```
 
 ## Tech stack
 
-Electron 33, React 18, TypeScript 5, Vite 6 and lucide-react, with no UI framework and no runtime network layer. Data is stored atomically as JSON files on disk. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled components and licenses.
+Electron 33, React 18, TypeScript 5, Vite 6, lucide-react, jsQR and qrcode-generator, with no UI framework and no cloud backend. Data is stored atomically as JSON files on disk. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled components and licenses.
 
 ## License
 
@@ -164,4 +201,4 @@ Third-party components keep their own licenses; see [THIRD-PARTY-NOTICES.md](THI
 
 ## Credits
 
-Designed and built by **AS Works** ([github.com/asworks-dev](https://github.com/asworks-dev)). Made with Electron, React, Vite and lucide-react. Vault Trade Journal is an independent project and is not affiliated with any broker, exchange or market-data provider.
+Designed and built by **AS Works** ([github.com/asworks-dev](https://github.com/asworks-dev)). Made with Electron, React, Vite, lucide-react, jsQR and qrcode-generator. Vault Trade Journal is an independent project and is not affiliated with any broker, exchange or market-data provider.

@@ -17,6 +17,8 @@ Windows build under `resources/licenses/`.
 | [React DOM](https://react.dev/) | 18.3.1 | MIT | Copyright (c) Facebook, Inc. and its affiliates. |
 | [scheduler](https://www.npmjs.com/package/scheduler) | 0.23.2 | MIT | Copyright (c) Facebook, Inc. and its affiliates. |
 | [lucide-react](https://lucide.dev/) | 0.468.0 | ISC | Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022. |
+| [jsQR](https://github.com/cozmo/jsQR) | 1.4.0 | Apache-2.0 | Copyright (c) Cosmo Wolfe and contributors. |
+| [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | 2.0.4 | MIT | Copyright (c) 2009 Kazuhiko Arase. |
 
 License texts:
 
@@ -25,6 +27,8 @@ License texts:
 - [`licenses/React-DOM-MIT.txt`](licenses/React-DOM-MIT.txt)
 - [`licenses/Scheduler-MIT.txt`](licenses/Scheduler-MIT.txt)
 - [`licenses/Lucide-ISC.txt`](licenses/Lucide-ISC.txt)
+- [`licenses/jsqr-Apache-2.0.txt`](licenses/jsqr-Apache-2.0.txt)
+- [`licenses/qrcode-generator-MIT.txt`](licenses/qrcode-generator-MIT.txt)
 
 Electron bundles Chromium and Node.js. Their license files are included in every
 packaged build as `resources/LICENSE.electron.txt` and
@@ -52,7 +56,7 @@ their respective npm packages.
 The TypeScript license text is included at
 [`licenses/TypeScript-Apache-2.0.txt`](licenses/TypeScript-Apache-2.0.txt).
 
-Versions match `package-lock.json` for release 2.0.0.
+Versions match `package-lock.json` for release 2.1.0.
 
 ## Images, icons and fonts
 

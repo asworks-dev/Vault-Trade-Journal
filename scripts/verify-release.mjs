@@ -5,7 +5,7 @@
  * Licensed under the GNU General Public License v3.0 only. See LICENSE.
  * Made by AS Works.
  *
- * Release verification gates for Vault Trade Journal 2.0.0.
+ * Release verification gates for Vault Trade Journal 2.1.0.
  *
  * Usage:
  *   node scripts/verify-release.mjs source
@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = '2.0.0';
+const VERSION = '2.1.0';
 const INSTALLER = `Vault-Trade-Journal-Setup-${VERSION}.exe`;
 const MSI = `Vault-Trade-Journal-${VERSION}-win-x64.msi`;
 const PORTABLE = `Vault-Trade-Journal-${VERSION}-win-x64.zip`;
@@ -34,8 +34,16 @@ const RELEASE_ASSETS = [INSTALLER, MSI, PORTABLE, SOURCE_TAR];
 const SCREENSHOTS = [
   'journal-light.png',
   'journal-dark.png',
+  'analysis-light.png',
+  'analysis-dark.png',
+  'playbook-light.png',
+  'playbook-dark.png',
+  'watchlist-light.png',
+  'watchlist-dark.png',
   'consistency-light.png',
   'consistency-dark.png',
+  'sync-light.png',
+  'sync-dark.png',
   'settings-light.png',
   'settings-dark.png',
 ];
@@ -44,9 +52,7 @@ const EXCLUDED_DIRS = new Set([
   'dist',
   'dist-electron',
   'release',
-  '.git',
-  '.scratch',
-  '.tooling',
+  'release-tmp',
 ]);
 const SUCCESS = {
   source: 'source verification passed',
@@ -90,13 +96,27 @@ function walk(dir, { skipDirs = EXCLUDED_DIRS } = {}) {
   if (!fs.existsSync(dir)) return out;
   for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
-      if (skipDirs.has(entry.name)) continue;
+      if (skipDirs.has(entry.name) || entry.name.startsWith('.')) continue;
       out.push(...walk(path.join(dir, entry.name), { skipDirs }));
     } else if (entry.isFile()) {
       out.push(path.join(dir, entry.name));
     }
   }
   return out;
+}
+
+function repositoryFiles() {
+  const listing = spawnSync('git', ['ls-files', '-co', '--exclude-standard', '-z'], {
+    cwd: ROOT,
+    encoding: 'utf8',
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  if (listing.error || listing.status !== 0) return walk(ROOT);
+  return listing.stdout
+    .split('\0')
+    .filter(Boolean)
+    .map((relative) => path.join(ROOT, relative))
+    .filter((file) => fs.existsSync(file));
 }
 
 const RUNTIME_FORBIDDEN = [
@@ -221,11 +241,11 @@ function verifySource() {
 
   const settings = read('src/views/SettingsView.tsx');
   check(settings.includes('GPL-3.0-only'), 'SettingsView must show the GPL-3.0-only license fact');
-  check(settings.includes('Private on GitHub'), 'SettingsView must show the private source fact');
-  check(!settings.includes('Public on GitHub'), 'SettingsView must not claim the repository is public');
+  check(settings.includes('Public on GitHub'), 'SettingsView must show the public source fact');
+  check(!settings.includes('Private on GitHub'), 'SettingsView must not claim the repository is private');
   check(read('index.html').includes('<title>Vault Trade Journal</title>'), 'index.html title must be Vault Trade Journal');
 
-  const repoFiles = walk(ROOT);
+  const repoFiles = repositoryFiles();
   const dataFile = /^(journal|settings|licen[cs]e)\.json$|\.bak$|\.corrupt-/i;
   const allowedImage =
     /^(build\/icon\.png|public\/favicon\.png|src\/assets\/monogram-(dark|light)\.png|docs\/screenshots\/[a-z0-9-]+\.png)$/;
@@ -252,6 +272,9 @@ function verifyDocs() {
     'licenses/Scheduler-MIT.txt',
     'licenses/Lucide-ISC.txt',
     'licenses/TypeScript-Apache-2.0.txt',
+    'licenses/jsqr-Apache-2.0.txt',
+    'licenses/qrcode-generator-MIT.txt',
+    'docs/sync-protocol.md',
   ];
   for (const file of requiredDocs) check(exists(file), `Missing required documentation file: ${file}`);
 
@@ -303,6 +326,13 @@ function verifyDocs() {
       ['package command', 'npm run make'],
       ['data folder', '%APPDATA%\\vault-trade-journal\\vault'],
       ['repository URL', 'https://github.com/asworks-dev/Vault-Trade-Journal'],
+      ['playbook feature', 'Playbook & Rules'],
+      ['all-time analysis feature', 'All-Time Analysis'],
+      ['watchlist feature', 'Watchlist'],
+      ['zip backup feature', 'Export ZIP'],
+      ['sync feature', 'QR invite'],
+      ['sync protocol doc', 'docs/sync-protocol.md'],
+      ['sync relay script', 'scripts/sync-relay.mjs'],
     ];
     for (const [label, needle] of required) {
       check(readme.includes(needle), `README.md is missing ${label}: ${needle}`);
@@ -329,7 +359,7 @@ function verifyDocs() {
 
   if (exists('THIRD-PARTY-NOTICES.md')) {
     const notices = read('THIRD-PARTY-NOTICES.md');
-    for (const needle of ['Electron', 'React', 'lucide-react', 'MIT', 'ISC', 'licenses/']) {
+    for (const needle of ['Electron', 'React', 'lucide-react', 'jsQR', 'qrcode-generator', 'Apache-2.0', 'MIT', 'ISC', 'licenses/']) {
       check(notices.includes(needle), `THIRD-PARTY-NOTICES.md is missing: ${needle}`);
     }
   }
@@ -341,6 +371,8 @@ function verifyDocs() {
     ['licenses/Scheduler-MIT.txt', 'MIT License'],
     ['licenses/Lucide-ISC.txt', 'ISC License'],
     ['licenses/TypeScript-Apache-2.0.txt', 'Apache License'],
+    ['licenses/jsqr-Apache-2.0.txt', 'Apache License'],
+    ['licenses/qrcode-generator-MIT.txt', 'MIT License'],
   ];
   for (const [file, phrase] of licenseExpectations) {
     if (exists(file)) check(read(file).includes(phrase), `${file} does not contain the expected license text`);
@@ -353,7 +385,7 @@ function verifyDocs() {
       'dist/',
       'dist-electron/',
       'release/',
-      '.scratch/',
+      '.env',
       'journal.json',
       'settings.json',
       '*.log',
@@ -538,6 +570,8 @@ function verifyAssets() {
         'resources/licenses/Electron-MIT.txt',
         'resources/licenses/React-MIT.txt',
         'resources/licenses/Lucide-ISC.txt',
+        'resources/licenses/jsqr-Apache-2.0.txt',
+        'resources/licenses/qrcode-generator-MIT.txt',
         'resources/LICENSE.electron.txt',
         'resources/LICENSES.chromium.html',
       ]) {
@@ -547,7 +581,7 @@ function verifyAssets() {
         if (/(^|\/)(journal|settings|licen[cs]e)\.json$/i.test(name) || /(^|\/)vault\//i.test(name)) {
           errors.push(`Portable ZIP contains journal or local data: ${name}`);
         }
-        if (/(^|\/)(\.scratch|node_modules)\//i.test(name)) {
+        if (/(^|\/)node_modules\//i.test(name)) {
           errors.push(`Portable ZIP contains unexpected development files: ${name}`);
         }
       }
@@ -577,8 +611,11 @@ function verifyAssets() {
         const relative = entry.slice(prefix.length).replace(/\/$/, '');
         if (!relative) continue;
         files.add(relative);
-        if (/(^|\/)(node_modules|dist|dist-electron|release|\.git|\.scratch|\.tooling)(\/|$)/i.test(relative)) {
+        if (/(^|\/)(node_modules|dist|dist-electron|release|\.git)(\/|$)/i.test(relative)) {
           errors.push(`Source archive contains excluded path: ${relative}`);
+        }
+        if (/(^|\/)\.[^/]+\//.test(relative)) {
+          errors.push(`Source archive contains a hidden directory path: ${relative}`);
         }
         if (/(^|\/)(journal|settings|licen[cs]e)\.json$/i.test(relative) || /(^|\/)vault(\/|$)/i.test(relative)) {
           errors.push(`Source archive contains journal or local data: ${relative}`);
@@ -600,8 +637,19 @@ function verifyAssets() {
         'package-lock.json',
         'electron/main.ts',
         'electron/preload.ts',
+        'electron/syncService.ts',
+        'shared/sync.ts',
+        'shared/syncCrypto.ts',
+        'shared/syncProtocol.ts',
+        'shared/syncState.ts',
         'src/App.tsx',
         'src/main.tsx',
+        'src/views/PlaybookView.tsx',
+        'src/views/AllTimeAnalysisView.tsx',
+        'src/views/WatchlistView.tsx',
+        'src/components/SyncModal.tsx',
+        'scripts/sync-relay.mjs',
+        'docs/sync-protocol.md',
         'vite.config.ts',
         'scripts/verify-release.mjs',
         'scripts/make-source-archive.mjs',
@@ -613,6 +661,8 @@ function verifyAssets() {
         'licenses/Scheduler-MIT.txt',
         'licenses/Lucide-ISC.txt',
         'licenses/TypeScript-Apache-2.0.txt',
+        'licenses/jsqr-Apache-2.0.txt',
+        'licenses/qrcode-generator-MIT.txt',
         ...SCREENSHOTS.map((name) => `docs/screenshots/${name}`),
       ];
       for (const file of required) check(files.has(file), `Source archive is missing ${file}`);
@@ -797,7 +847,7 @@ async function verifyRuntime() {
 
   const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'vtj-runtime-'));
   const userDataDir = path.join(tempRoot, 'user-data');
-  const shotsDir = fs.existsSync(abs('.scratch')) ? abs('.scratch/shots') : tempRoot;
+  const shotsDir = tempRoot;
   fs.mkdirSync(shotsDir, { recursive: true });
   const port = await getFreePort();
   let child = null;
@@ -922,7 +972,7 @@ async function verifyRuntime() {
         return { text, licenseNodes };
       })()`);
       check(settingsInfo.text.includes('GPL-3.0-only'), 'Settings does not show the GPL-3.0-only license fact');
-      check(settingsInfo.text.includes('Private on GitHub'), 'Settings does not show the private source fact');
+      check(settingsInfo.text.includes('Public on GitHub'), 'Settings does not show the public source fact');
       check(settingsInfo.text.includes(VERSION), `Settings does not show version ${VERSION}`);
       check(
         !/gumroad|licen[cs]e key|activation|deactivate|licence/i.test(settingsInfo.text),
@@ -965,6 +1015,90 @@ async function verifyRuntime() {
       notes.push(`Runtime screenshot: ${settingsPath.startsWith(ROOT) ? rel(settingsPath) : settingsPath}`);
     }
 
+    const pageChecks = [
+      ['Playbook', 'Playbook & Rules'],
+      ['All-Time Analysis', 'Every trade you have ever recorded'],
+      ['Watchlist', 'The names you are stalking, trading or holding.'],
+      ['Consistency', 'Every trading day of the year'],
+    ];
+    for (const [label, marker] of pageChecks) {
+      const navClicked = await cdp.evaluate(`(() => {
+        const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === ${JSON.stringify(label)});
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      check(navClicked === true, `Could not open the ${label} page from the sidebar`);
+      if (navClicked) {
+        await waitFor(
+          async () => await cdp.evaluate(`document.body.innerText.includes(${JSON.stringify(marker)})`),
+          8000,
+          150,
+        );
+        check(
+          await cdp.evaluate(`document.body.innerText.includes(${JSON.stringify(marker)})`),
+          `The ${label} page did not render its content`,
+        );
+      }
+    }
+
+    const syncOpened = await cdp.evaluate(`(() => {
+      const button = [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Sync with a QR invite');
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    check(syncOpened === true, 'Could not open the QR sync screen from the header');
+    if (syncOpened) {
+      await waitFor(
+        async () => await cdp.evaluate(`document.body.innerText.includes('Show my QR') && document.body.innerText.includes('Same network')`),
+        8000,
+        150,
+      );
+      check(
+        await cdp.evaluate(`document.body.innerText.includes('Show my QR') && document.body.innerText.includes('Same network')`),
+        'QR sync screen did not render',
+      );
+      const startClicked = await cdp.evaluate(`(() => {
+        const button = [...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent.trim() === 'Start');
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      check(startClicked === true, 'Could not start a QR invite in the packaged app');
+      if (startClicked) {
+        await waitFor(
+          async () =>
+            await cdp.evaluate(
+              `Boolean(document.querySelector('.sync-qr-canvas')) && document.body.innerText.includes('Expires in')`,
+            ),
+          12000,
+          200,
+        );
+        const qrInfo = await cdp.evaluate(`(() => {
+          const canvas = document.querySelector('.sync-qr-canvas');
+          return canvas ? { width: canvas.width, height: canvas.height } : null;
+        })()`);
+        check(
+          Boolean(qrInfo) && qrInfo.width > 100 && qrInfo.height > 100,
+          'QR invite did not draw a QR code in the packaged app',
+        );
+        check(
+          await cdp.evaluate(`document.body.innerText.includes('Expires in')`),
+          'QR invite countdown did not appear in the packaged app',
+        );
+      }
+      const syncClosed = await cdp.evaluate(`(() => {
+        const button =
+          document.querySelector('[role="dialog"] button[aria-label="Close"]') ||
+          [...document.querySelectorAll('[role="dialog"] button')].find((b) => b.textContent.trim() === 'Close');
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      check(syncClosed === true, 'Could not close the QR sync screen');
+    }
+
     const dataDir = String(boot.dataDir);
     const journalFile = path.join(dataDir, 'journal.json');
     const settingsFile = path.join(dataDir, 'settings.json');
@@ -982,7 +1116,7 @@ async function verifyRuntime() {
     check(stray.length === 0, `Unexpected license file in data folder: ${stray.join(', ')}`);
 
     notes.push(`Packaged app: ${rel(exePath)} · version ${boot.appVersion} · dataDir ${dataDir}`);
-    notes.push('First launch: empty journal, no activation screen; Settings: GPL-3.0-only, no license card.');
+    notes.push('First launch: empty journal, no activation screen; Settings: GPL-3.0-only, public source, no license card; Playbook, All-Time Analysis, Watchlist, Consistency and QR sync screens render; QR invite starts and draws a live QR with countdown.');
   } catch (error) {
     const tail = stderr.trim().split(/\r?\n/).slice(-3).join(' | ');
     errors.push(`Runtime check error: ${error.message}${tail ? ` · app stderr: ${tail}` : ''}`);
@@ -1009,9 +1143,9 @@ async function verifyRuntime() {
 }
 
 function verifyLiveData() {
-  const guardFile = abs('.scratch/live-data-guard.json');
+  const guardFile = abs('release-tmp/live-data-guard.json');
   if (!fs.existsSync(guardFile)) {
-    errors.push('Missing .scratch/live-data-guard.json; capture the live journal baseline before building or testing');
+    errors.push('Missing release-tmp/live-data-guard.json; capture the live journal baseline before building or testing');
     return;
   }
   const guard = JSON.parse(fs.readFileSync(guardFile, 'utf8'));
@@ -1028,7 +1162,7 @@ function verifyLiveData() {
     check(Math.abs(stat.mtimeMs - item.mtimeMs) < 2, `Live journal mtime changed: ${item.path}`);
     notes.push(`${item.path} · ${stat.size} bytes · sha256 ${hash.slice(0, 16)}… · untouched`);
   }
-  const repoFiles = walk(ROOT);
+  const repoFiles = repositoryFiles();
   const data = repoFiles.filter((file) => /^(journal|settings|licen[cs]e)\.json$/i.test(path.basename(file)));
   check(data.length === 0, `Journal data found inside the repository: ${data.map(rel).join(', ')}`);
 }

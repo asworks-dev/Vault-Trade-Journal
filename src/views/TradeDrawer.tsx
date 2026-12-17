@@ -21,13 +21,15 @@ import {
   ChevronLeft,
   ChevronRight,
   ChevronUp,
+  Download,
+  FileText,
   ImagePlus,
   Pencil,
   Plus,
   Trash2,
   X,
 } from 'lucide-react';
-import type { Trade } from '../../shared/types';
+import type { PdfSaveResult, Trade } from '../../shared/types';
 import { uid } from '../../shared/defaults';
 import { calculateRr, formatRr } from '../../shared/rr';
 import { useVault } from '../store';
@@ -43,6 +45,8 @@ import {
   type TradeOutcome,
 } from '../services/format';
 import { aggregate } from '../services/metrics';
+import { buildDayPdf, buildTradePdf, dayPdfFileName, tradePdfFileName } from '../services/pdf/journalPdf';
+import { loadPdfImages, loadPdfLogo } from '../services/pdf/pdfImages';
 import { prepareScreenshot } from '../services/screenshots';
 import { Drawer, Modal } from '../components/Overlay';
 import { TimeField } from '../components/TimeField';
@@ -838,7 +842,7 @@ const TradeForm = forwardRef<TradeFormHandle, {
   );
 });
 
-function ScreenshotViewer({
+export function ScreenshotViewer({
   urls,
   startIndex,
   title,
@@ -951,11 +955,15 @@ function TradeDetail({
   onClose,
   onEdit,
   onScreenshot,
+  onExportPdf,
+  pdfBusy,
 }: {
   trade: Trade;
   onClose: () => void;
   onEdit: () => void;
   onScreenshot: (index: number) => void;
+  onExportPdf: () => void;
+  pdfBusy: boolean;
 }) {
   const outcome = tradeOutcome(trade);
   const movePct = tradeMovePct(trade);
@@ -1092,6 +1100,10 @@ function TradeDetail({
         <button type="button" className="btn btn-ghost" onClick={onClose}>
           Close
         </button>
+        <button type="button" className="btn btn-secondary" onClick={onExportPdf} disabled={pdfBusy}>
+          <Download size={13} />
+          {pdfBusy ? 'Building PDF…' : 'Export PDF'}
+        </button>
         <button type="button" className="btn btn-primary" onClick={onEdit}>
           <Pencil size={13} /> Edit trade
         </button>
@@ -1101,8 +1113,11 @@ function TradeDetail({
 }
 
 export function TradeDrawer({ date, startCreating = false, onClose }: TradeDrawerProps) {
-  const { journal, actions } = useVault();
+  const { journal, actions, mode } = useVault();
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [exportOpen, setExportOpen] = useState(false);
+  const [exportPick, setExportPick] = useState(false);
+  const [pdfBusy, setPdfBusy] = useState<string | null>(null);
   const [creating, setCreating] = useState(startCreating);
   const [confirmId, setConfirmId] = useState<string | null>(null);
   const [viewId, setViewId] = useState<string | null>(null);
@@ -1115,6 +1130,7 @@ export function TradeDrawer({ date, startCreating = false, onClose }: TradeDrawe
   } | null>(null);
   const [dateWarning, setDateWarning] = useState<'past' | 'future' | null>(null);
   const formRef = useRef<TradeFormHandle | null>(null);
+  const exportRef = useRef<HTMLDivElement | null>(null);
 
   const trades = useMemo(
     () =>
@@ -1144,6 +1160,81 @@ export function TradeDrawer({ date, startCreating = false, onClose }: TradeDrawe
     if (editingId === tradeId) setEditingId(null);
     if (viewId === tradeId) setViewId(null);
     if (expandedId === tradeId) setExpandedId(null);
+  };
+
+  // Close the export menu on an outside click or Escape (the drawer stays open).
+  useEffect(() => {
+    if (!exportOpen) return;
+    const onDown = (event: MouseEvent) => {
+      if (exportRef.current?.contains(event.target as Node)) return;
+      setExportOpen(false);
+      setExportPick(false);
+    };
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      setExportOpen(false);
+      setExportPick(false);
+    };
+    document.addEventListener('mousedown', onDown);
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      document.removeEventListener('mousedown', onDown);
+      document.removeEventListener('keydown', onKey, true);
+    };
+  }, [exportOpen]);
+
+  const closeExportMenu = () => {
+    setExportOpen(false);
+    setExportPick(false);
+  };
+
+  const reportPdf = (result: PdfSaveResult | null, label: string) => {
+    if (!result) return;
+    if (result.saved) {
+      actions.notify(
+        mode === 'preview' ? `${label} downloaded.` : `Saved to ${result.path ?? 'the selected folder'}.`,
+        'success',
+      );
+    } else if (!result.canceled) {
+      actions.notify('The PDF was not saved.', 'error');
+    }
+  };
+
+  /** One PDF with the session summary and every trade of this day. */
+  const exportDayPdf = async () => {
+    if (pdfBusy || !trades.length) return;
+    closeExportMenu();
+    setPdfBusy('day');
+    try {
+      const [images, logo] = await Promise.all([
+        loadPdfImages(trades.flatMap((trade) => trade.screenshots ?? []), actions.readImage),
+        loadPdfLogo(),
+      ]);
+      const bytes = buildDayPdf(trades, date, images, logo);
+      const result = await actions.savePdf(dayPdfFileName(date), bytes);
+      reportPdf(result, 'Trading day PDF');
+    } finally {
+      setPdfBusy(null);
+    }
+  };
+
+  /** One PDF for a single trade. */
+  const exportTradePdf = async (trade: Trade) => {
+    if (pdfBusy) return;
+    closeExportMenu();
+    setPdfBusy(trade.id);
+    try {
+      const [images, logo] = await Promise.all([
+        loadPdfImages(trade.screenshots ?? [], actions.readImage),
+        loadPdfLogo(),
+      ]);
+      const bytes = buildTradePdf(trade, images, logo);
+      const result = await actions.savePdf(tradePdfFileName(trade), bytes);
+      reportPdf(result, `${trade.symbol} trade PDF`);
+    } finally {
+      setPdfBusy(null);
+    }
   };
 
   const pnlClass = stats.net > 0.004 ? 'is-positive' : stats.net < -0.004 ? 'is-negative' : 'is-neutral';
@@ -1203,15 +1294,125 @@ export function TradeDrawer({ date, startCreating = false, onClose }: TradeDrawe
             </span>
           </div>
         </div>
-        <button
-          type="button"
-          className="btn btn-primary btn-sm"
-          onClick={requestCreate}
-          disabled={creating}
-        >
-          <Plus size={14} />
-          Add trade
-        </button>
+        <div className="day-actions">
+          <div className="day-export" ref={exportRef}>
+            <button
+              type="button"
+              className="btn btn-secondary btn-sm"
+              onClick={() => {
+                setExportOpen((open) => !open);
+                setExportPick(false);
+              }}
+              disabled={trades.length === 0 || pdfBusy !== null}
+              aria-haspopup="menu"
+              aria-expanded={exportOpen}
+              title={
+                trades.length === 0
+                  ? 'No trades to export on this day'
+                  : 'Export this day or one trade as a PDF'
+              }
+            >
+              <Download size={13} />
+              {pdfBusy === 'day' ? 'Building PDF…' : 'Export'}
+            </button>
+            {exportOpen ? (
+              <div className="day-export-menu" role="menu" aria-label="Export PDF">
+                {!exportPick ? (
+                  <>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="day-export-option"
+                      onClick={() => void exportDayPdf()}
+                    >
+                      <span className="day-export-icon" aria-hidden="true">
+                        <FileText size={15} />
+                      </span>
+                      <span className="day-export-copy">
+                        <strong>Export full day of trades</strong>
+                        <small>
+                          {trades.length} trade{trades.length === 1 ? '' : 's'} · {money(stats.net)}
+                        </small>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="day-export-option"
+                      onClick={() => setExportPick(true)}
+                    >
+                      <span className="day-export-icon" aria-hidden="true">
+                        <Download size={15} />
+                      </span>
+                      <span className="day-export-copy">
+                        <strong>Export specific trade</strong>
+                        <small>Choose one trade from this day</small>
+                      </span>
+                      <ChevronRight size={14} className="day-export-arrow" aria-hidden="true" />
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <div className="day-export-top">
+                      <button
+                        type="button"
+                        className="day-export-back"
+                        onClick={() => setExportPick(false)}
+                        aria-label="Back to export options"
+                        title="Back"
+                      >
+                        <ChevronLeft size={14} />
+                      </button>
+                      <span>Choose a trade</span>
+                    </div>
+                    <div className="day-export-list">
+                      {trades.map((trade) => {
+                        const outcome = tradeOutcome(trade);
+                        const shotCount = trade.screenshots?.length ?? 0;
+                        return (
+                          <button
+                            key={trade.id}
+                            type="button"
+                            role="menuitem"
+                            className="day-export-option"
+                            onClick={() => void exportTradePdf(trade)}
+                            disabled={pdfBusy !== null}
+                          >
+                            <span className="day-export-copy">
+                              <strong>
+                                {trade.symbol}
+                                {trade.entryTime ? <em>{trade.entryTime}</em> : null}
+                                <span className={`outcome-tag ${outcomeClass(outcome)}`}>
+                                  {outcomeLabel(outcome)}
+                                </span>
+                              </strong>
+                              <small>
+                                {trade.rr ? `RR ${trade.rr} · ` : ''}
+                                {shotCount ? `${shotCount} screenshot${shotCount === 1 ? '' : 's'}` : 'No screenshots'}
+                              </small>
+                            </span>
+                            <strong className={`day-export-pnl ${outcomeClass(outcome)}`}>
+                              {money(trade.result)}
+                            </strong>
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </>
+                )}
+              </div>
+            ) : null}
+          </div>
+          <button
+            type="button"
+            className="btn btn-primary btn-sm"
+            onClick={requestCreate}
+            disabled={creating}
+          >
+            <Plus size={14} />
+            Add trade
+          </button>
+        </div>
       </div>
 
       {creating || editingTrade ? (
@@ -1394,6 +1595,16 @@ export function TradeDrawer({ date, startCreating = false, onClose }: TradeDrawe
                         <button
                           type="button"
                           className="icon-btn icon-btn-sm"
+                          title="Export trade as PDF"
+                          aria-label={`Export ${trade.symbol} trade as PDF`}
+                          disabled={pdfBusy !== null}
+                          onClick={() => void exportTradePdf(trade)}
+                        >
+                          <Download size={13} />
+                        </button>
+                        <button
+                          type="button"
+                          className="icon-btn icon-btn-sm"
                           title="Edit trade"
                           aria-label={`Edit ${trade.symbol} trade`}
                           onClick={() => {
@@ -1444,6 +1655,8 @@ export function TradeDrawer({ date, startCreating = false, onClose }: TradeDrawe
               });
             }
           }}
+          onExportPdf={() => void exportTradePdf(viewingTrade)}
+          pdfBusy={pdfBusy === viewingTrade.id}
         />
       ) : null}
 

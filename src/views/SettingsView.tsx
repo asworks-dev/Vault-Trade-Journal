@@ -19,13 +19,15 @@ import {
 } from 'lucide-react';
 import { currencyFor, searchCurrencies } from '../../shared/currencies';
 import { Modal } from '../components/Overlay';
-import { readDroppedJournalFolder } from '../services/folderDrop';
+import { readDroppedVaultFolder, readDroppedZipBase64 } from '../services/folderDrop';
 import { useVault } from '../store';
 
 const VAULT_FILES = [
   { name: 'journal.json', note: 'Trades, results, RR and notes' },
-  { name: 'screenshots/', note: 'Trade screenshots, saved locally' },
-  { name: 'settings.json', note: 'Theme and display currency' },
+  { name: 'strategies.json', note: 'Playbook strategies, rules and checklists' },
+  { name: 'watchlist.json', note: 'Watched stocks, levels and notes' },
+  { name: 'screenshots/', note: 'Trade and reference screenshots, saved locally' },
+  { name: 'settings.json', note: 'Theme, display currency and sidebar pages' },
 ];
 
 function CurrencyPicker() {
@@ -109,7 +111,7 @@ function CurrencyPicker() {
   );
 }
 
-function ImportFolderDialog({ onClose }: { onClose: () => void }) {
+function ImportBackupDialog({ onClose }: { onClose: () => void }) {
   const { actions } = useVault();
   const [dragging, setDragging] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -118,7 +120,7 @@ function ImportFolderDialog({ onClose }: { onClose: () => void }) {
     if (busy) return;
     setBusy(true);
     try {
-      await actions.importJournal();
+      await actions.importVault();
       onClose();
     } finally {
       setBusy(false);
@@ -131,12 +133,21 @@ function ImportFolderDialog({ onClose }: { onClose: () => void }) {
     if (busy) return;
     setBusy(true);
     try {
-      const payload = await readDroppedJournalFolder(event.dataTransfer);
-      if (!payload) {
-        actions.notify('Drop the exported journal folder itself, not a file inside it.', 'error');
+      const zip = await readDroppedZipBase64(event.dataTransfer);
+      if (zip) {
+        await actions.importVaultZip(zip);
+        onClose();
         return;
       }
-      await actions.importJournalPayload(payload);
+      const payload = await readDroppedVaultFolder(event.dataTransfer);
+      if (!payload) {
+        actions.notify(
+          'Drop a Vault Trade backup ZIP (or an exported folder), not a single file inside it.',
+          'error',
+        );
+        return;
+      }
+      await actions.importVaultFolder(payload);
       onClose();
     } catch (error) {
       actions.notify(error instanceof Error ? error.message : String(error), 'error');
@@ -147,8 +158,8 @@ function ImportFolderDialog({ onClose }: { onClose: () => void }) {
 
   return (
     <Modal
-      title="Import journal folder"
-      subtitle="Restore the trades, screenshots and settings from an export."
+      title="Import vault backup"
+      subtitle="Restore trades, playbook, watchlist, screenshots and settings from a ZIP backup."
       onClose={busy ? () => undefined : onClose}
       className="import-modal"
     >
@@ -179,12 +190,12 @@ function ImportFolderDialog({ onClose }: { onClose: () => void }) {
         </span>
         <strong>
           {busy
-            ? 'Reading the folder…'
+            ? 'Reading the backup…'
             : dragging
-              ? 'Drop the folder'
-              : 'Drop the exported journal folder here'}
+              ? 'Drop the backup'
+              : 'Drop the backup ZIP here'}
         </strong>
-        <span>or click to choose a folder</span>
+        <span>or click to choose a ZIP file · an exported folder also works</span>
       </div>
       <div className="import-modal-foot">
         <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
@@ -196,11 +207,20 @@ function ImportFolderDialog({ onClose }: { onClose: () => void }) {
 }
 
 export function SettingsView() {
-  const { settings, mode, appVersion, dataDir, journal, actions } = useVault();
-  const screenshots = journal.trades.reduce(
-    (total, trade) => total + (trade.screenshots?.length ?? 0),
-    0,
-  );
+  const { settings, mode, appVersion, dataDir, journal, strategies, watchlist, actions } = useVault();
+  // One image can be used by more than one page; the backup stores it once.
+  const screenshotUrls = new Set<string>();
+  for (const trade of journal.trades) {
+    for (const url of trade.screenshots ?? []) screenshotUrls.add(url);
+  }
+  for (const strategy of strategies) {
+    for (const shot of strategy.screenshots) if (shot.url) screenshotUrls.add(shot.url);
+  }
+  for (const item of watchlist) {
+    for (const url of item.screenshots) screenshotUrls.add(url);
+  }
+  const screenshots = screenshotUrls.size;
+  const hasVaultData = journal.trades.length > 0 || strategies.length > 0 || watchlist.length > 0;
   const [importOpen, setImportOpen] = useState(false);
 
   return (
@@ -248,6 +268,30 @@ export function SettingsView() {
         </section>
 
         <section className="card">
+          <header className="card-head settings-watchlist-head">
+            <div>
+              <h2>Watchlist</h2>
+              <p>Show the Watchlist page in the sidebar. Your stocks are kept.</p>
+            </div>
+            <button
+              type="button"
+              role="switch"
+              aria-checked={settings.watchlist}
+              aria-label="Show Watchlist in the sidebar"
+              className={`switch${settings.watchlist ? ' is-on' : ''}`}
+              onClick={() => void actions.updateSettings({ watchlist: !settings.watchlist })}
+              title={settings.watchlist ? 'Hide Watchlist from the sidebar' : 'Show Watchlist in the sidebar'}
+            >
+              <span className="switch-thumb" />
+            </button>
+          </header>
+          <p className="fineprint settings-watchlist-note">
+            On by default for the fifth sidebar slot. Turn it off and the page leaves the sidebar;
+            nothing in watchlist.json is deleted.
+          </p>
+        </section>
+
+        <section className="card">
           <header className="card-head">
             <div>
               <h2>Display currency</h2>
@@ -270,7 +314,7 @@ export function SettingsView() {
           <header className="card-head">
             <div>
               <h2>Local data vault</h2>
-              <p>The journal documents on this machine. No cloud sync.</p>
+              <p>Local JSON files on this machine. Sync is opt-in; there is no cloud account.</p>
             </div>
             <button
               type="button"
@@ -306,12 +350,17 @@ export function SettingsView() {
         <section className="card transfer-card">
           <header className="card-head">
             <div>
-              <h2>Move the trading journal</h2>
-              <p>Export this journal, or bring one back from another machine.</p>
+              <h2>Backup &amp; restore</h2>
+              <p>
+                Export every page as one ZIP, or restore a ZIP on another machine. Trades,
+                strategies, stocks, screenshots and settings travel together.
+              </p>
             </div>
             <span className="pill pill-quiet">
               <ArrowLeftRight size={12} />
-              {journal.trades.length} trade{journal.trades.length === 1 ? '' : 's'} · {screenshots}{' '}
+              {journal.trades.length} trade{journal.trades.length === 1 ? '' : 's'} ·{' '}
+              {strategies.length} strateg{strategies.length === 1 ? 'y' : 'ies'} ·{' '}
+              {watchlist.length} stock{watchlist.length === 1 ? '' : 's'} · {screenshots}{' '}
               screenshot{screenshots === 1 ? '' : 's'}
             </span>
           </header>
@@ -319,16 +368,16 @@ export function SettingsView() {
             <button
               type="button"
               className="btn btn-secondary"
-              onClick={() => void actions.exportJournal()}
-              disabled={journal.trades.length === 0}
+              onClick={() => void actions.exportVault()}
+              disabled={!hasVaultData}
               title={
-                journal.trades.length === 0
-                  ? 'The journal is empty — nothing to export yet'
-                  : 'Export the journal folder'
+                hasVaultData
+                  ? 'Export the whole vault as one ZIP backup'
+                  : 'The vault is empty — nothing to export yet'
               }
             >
               <Download size={14} />
-              Export folder
+              Export ZIP
             </button>
             <button
               type="button"
@@ -336,12 +385,16 @@ export function SettingsView() {
               onClick={() => setImportOpen(true)}
             >
               <Upload size={14} />
-              Import folder
+              Import ZIP
             </button>
           </div>
+          <p className="fineprint transfer-note">
+            The ZIP holds journal.json, strategies.json, watchlist.json, settings.json and the
+            screenshots folder. Importing adds new items and never overwrites what is already here.
+          </p>
         </section>
 
-        {importOpen ? <ImportFolderDialog onClose={() => setImportOpen(false)} /> : null}
+        {importOpen ? <ImportBackupDialog onClose={() => setImportOpen(false)} /> : null}
 
         <section className="card about-card">
           <div>
@@ -349,7 +402,8 @@ export function SettingsView() {
             <h2>Local-first by design.</h2>
             <p>
               Trades, screenshots and preferences stay on this machine. No account, no broker
-              connection, no telemetry. Free software under GPL-3.0.
+              connection, no telemetry. Direct sync is optional and starts only when you ask.
+              Free software under GPL-3.0.
             </p>
           </div>
           <dl className="setting-facts">
@@ -367,7 +421,7 @@ export function SettingsView() {
             </div>
             <div>
               <dt>Storage</dt>
-              <dd>journal.json</dd>
+              <dd>Local JSON files</dd>
             </div>
             <div>
               <dt>License</dt>
@@ -375,7 +429,7 @@ export function SettingsView() {
             </div>
             <div>
               <dt>Source</dt>
-              <dd>Private on GitHub</dd>
+              <dd>Public on GitHub</dd>
             </div>
           </dl>
         </section>

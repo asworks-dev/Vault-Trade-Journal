@@ -7,7 +7,10 @@
 /* Shared contracts between the Electron main process, preload bridge and renderer.
    Journal-only build: no broker, strategy, screener or recovery contracts. */
 
-import type { JournalTransferResult } from './journalTransfer';
+import type { Strategy } from './playbook';
+import type { SyncState } from './syncState';
+import type { VaultFolderPayload, VaultTransferResult } from './vaultTransfer';
+import type { WatchItem } from './watchlist';
 
 export type Theme = 'dark' | 'light';
 export type RuntimeMode = 'native' | 'preview';
@@ -55,6 +58,8 @@ export interface ScreenshotAttachment {
 export interface Settings {
   theme: Theme;
   currency: string; // ISO 4217 code, e.g. USD, EUR, CHF
+  /** Show the Watchlist page in the sidebar. Stored stocks are kept when off. */
+  watchlist: boolean;
 }
 
 export interface Bootstrap {
@@ -63,25 +68,51 @@ export interface Bootstrap {
   dataDir: string;
   journal: JournalData;
   settings: Settings;
+  strategies: Strategy[];
+  watchlist: WatchItem[];
 }
 
-/** A journal folder read in the window when it is dropped onto the app. */
-export interface FolderImportPayload {
-  journalText: string;
-  settingsText: string | null;
-  media: Array<{ name: string; base64: string }>;
+/** Outcome of writing an exported PDF. */
+export interface PdfSaveResult {
+  saved: boolean;
+  canceled?: boolean;
+  path?: string;
 }
 
 export interface VaultApi {
   bootstrap(): Promise<Bootstrap>;
   saveJournal(trades: Trade[]): Promise<JournalData>;
-  /** Writes journal.json, settings.json and screenshots/ into one folder. */
-  exportJournal(): Promise<JournalTransferResult>;
-  /** Merges an exported journal folder chosen from disk into this one. */
-  importJournal(): Promise<JournalTransferResult>;
-  /** Merges an exported journal folder dropped onto the window. */
-  importJournalPayload(payload: FolderImportPayload): Promise<JournalTransferResult>;
+  /** Writes one ZIP with every page: journal, playbook, watchlist, screenshots and settings. */
+  exportVault(): Promise<VaultTransferResult>;
+  /** Merges a backup ZIP chosen from disk into this vault. */
+  importVault(): Promise<VaultTransferResult>;
+  /** Merges a backup ZIP dropped onto the window (base64 text). */
+  importVaultZip(base64: string): Promise<VaultTransferResult>;
+  /** Merges an exported folder dropped onto the window (legacy folder format). */
+  importVaultFolder(payload: VaultFolderPayload): Promise<VaultTransferResult>;
   attachScreenshots(dataUrls: string[]): Promise<ScreenshotAttachment[]>;
   saveSettings(settings: Settings): Promise<Settings>;
   openDataFolder(): Promise<void>;
+  saveStrategies(strategies: Strategy[]): Promise<Strategy[]>;
+  saveWatchlist(items: WatchItem[]): Promise<WatchItem[]>;
+  /** Writes a generated PDF file. Preview downloads it; desktop opens a save dialog. */
+  savePdf(fileName: string, data: Uint8Array): Promise<PdfSaveResult>;
+  /** Returns a data URL for a stored image so it can be embedded in a PDF. */
+  readImage(url: string): Promise<string>;
+  /** Same-network sync: opens the temporary listener and starts discovery beacons. */
+  syncStartLan(syncSettings: boolean): Promise<SyncState>;
+  /** Same-network sync: selects one discovered device (mutual selection follows). */
+  syncSelectPeer(deviceId: string): Promise<void>;
+  /** QR invite: Start opens a 5-minute session and returns the QR payload. */
+  syncStartQrHost(syncSettings: boolean): Promise<SyncState>;
+  /** QR host: accepts or rejects the guest that scanned the QR. */
+  syncConfirmGuest(accept: boolean): Promise<void>;
+  /** QR guest: validates and joins the invite encoded in a scanned QR. */
+  syncScanQr(payload: string): Promise<void>;
+  /** Stops any running sync session and wipes its credentials. */
+  syncCancel(): Promise<void>;
+  syncReset(): Promise<void>;
+  syncGetState(): Promise<SyncState>;
+  /** Subscribes to sync state updates; returns the unsubscribe function. */
+  onSyncState(listener: (state: SyncState) => void): () => void;
 }

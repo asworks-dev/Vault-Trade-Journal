@@ -5,17 +5,27 @@
  * Made by AS Works.
  */
 import {
+  BookOpen,
   CalendarDays,
   LayoutGrid,
+  LineChart,
   PanelLeftClose,
   PanelLeftOpen,
   Settings2,
+  Star,
 } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import monogramOnDark from '../assets/monogram-dark.png';
 import monogramOnLight from '../assets/monogram-light.png';
+import { useVault } from '../store';
 
-export type Route = 'journal' | 'consistency' | 'settings';
+export type Route =
+  | 'journal'
+  | 'playbook'
+  | 'consistency'
+  | 'analysis'
+  | 'watchlist'
+  | 'settings';
 
 interface SidebarProps {
   route: Route;
@@ -24,12 +34,32 @@ interface SidebarProps {
   onNavigate: (route: Route) => void;
 }
 
-const NAV: Array<{ id: Route; label: string; icon: LucideIcon; hint: string }> = [
+interface NavEntry {
+  id: Route;
+  label: string;
+  icon: LucideIcon;
+  hint: string;
+}
+
+/** Sidebar order: journal, consistency, playbook, all-time analysis, watchlist. */
+const PRIMARY_NAV: NavEntry[] = [
   { id: 'journal', label: 'Trading Journal', icon: CalendarDays, hint: 'Calendar & performance' },
   { id: 'consistency', label: 'Consistency', icon: LayoutGrid, hint: '365-day performance map' },
+  { id: 'playbook', label: 'Playbook', icon: BookOpen, hint: 'Playbook & rules' },
+  { id: 'analysis', label: 'All-Time Analysis', icon: LineChart, hint: 'All-time & range deep analysis' },
 ];
 
+const WATCHLIST_NAV: NavEntry = {
+  id: 'watchlist',
+  label: 'Watchlist',
+  icon: Star,
+  hint: 'Stocks to stalk, trade or hold',
+};
+
 export function Sidebar({ route, collapsed, onToggle, onNavigate }: SidebarProps) {
+  const { settings } = useVault();
+  const nav = settings.watchlist ? [...PRIMARY_NAV, WATCHLIST_NAV] : PRIMARY_NAV;
+
   return (
     <aside className={`sidebar${collapsed ? ' is-collapsed' : ''}`}>
       <div className="sidebar-brand">
@@ -58,7 +88,7 @@ export function Sidebar({ route, collapsed, onToggle, onNavigate }: SidebarProps
 
       <nav className="sidebar-nav" aria-label="Workspace">
         {!collapsed ? <span className="nav-label">Workspace</span> : null}
-        {NAV.map((item) => {
+        {nav.map((item) => {
           const Icon = item.icon;
           return (
             <button

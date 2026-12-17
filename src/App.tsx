@@ -4,20 +4,26 @@
  * Licensed under the GNU General Public License v3.0 only. See LICENSE.
  * Made by AS Works.
  */
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { Header } from './components/Header';
 import { Sidebar, type Route } from './components/Sidebar';
 import { StatusBar } from './components/StatusBar';
+import { SyncModal } from './components/SyncModal';
 import { ToastHost } from './components/ToastHost';
 import { useVault } from './store';
+import { AllTimeAnalysisView } from './views/AllTimeAnalysisView';
 import { ConsistencyView } from './views/ConsistencyView';
 import { JournalView } from './views/JournalView';
+import { PlaybookView } from './views/PlaybookView';
 import { SettingsView } from './views/SettingsView';
+import { WatchlistView } from './views/WatchlistView';
 
 export default function App() {
   const { ready, error, settings } = useVault();
   const [route, setRoute] = useState<Route>('journal');
+  const [watchSymbol, setWatchSymbol] = useState<string | null>(null);
+  const [syncTab, setSyncTab] = useState<'lan' | 'qr' | null>(null);
   const [journalJump, setJournalJump] = useState<{ date: string; nonce: number } | null>(null);
   const [collapsed, setCollapsed] = useState(() => {
     try {
@@ -46,6 +52,23 @@ export default function App() {
       /* Storage can be blocked; the sidebar still works for this session. */
     }
   }, [collapsed]);
+
+  // The Watchlist page leaves the app when its Settings toggle is off.
+  useEffect(() => {
+    if (ready && !settings.watchlist && route === 'watchlist') {
+      setRoute('journal');
+      setWatchSymbol(null);
+    }
+  }, [ready, settings.watchlist, route]);
+
+  const handleWatchDetail = useCallback((symbol: string | null) => {
+    setWatchSymbol(symbol);
+  }, []);
+
+  const navigate = (next: Route) => {
+    if (next !== 'watchlist') setWatchSymbol(null);
+    setRoute(next);
+  };
 
   if (error) {
     return (
@@ -83,6 +106,7 @@ export default function App() {
 
   const openJournalDay = (date: string) => {
     setJournalJump({ date, nonce: Date.now() });
+    setWatchSymbol(null);
     setRoute('journal');
   };
 
@@ -92,20 +116,30 @@ export default function App() {
         route={route}
         collapsed={collapsed}
         onToggle={() => setCollapsed((value) => !value)}
-        onNavigate={setRoute}
+        onNavigate={navigate}
       />
       <div className="app-main">
-        <Header route={route} />
+        <Header
+          route={route}
+          watchSymbol={route === 'watchlist' ? watchSymbol : null}
+          onOpenSync={setSyncTab}
+        />
         <main className="app-content">
           {route === 'journal' ? (
             <JournalView jump={journalJump} onJumpConsumed={() => setJournalJump(null)} />
           ) : null}
+          {route === 'playbook' ? <PlaybookView /> : null}
           {route === 'consistency' ? <ConsistencyView onOpenDay={openJournalDay} /> : null}
+          {route === 'analysis' ? <AllTimeAnalysisView /> : null}
+          {route === 'watchlist' && settings.watchlist ? (
+            <WatchlistView onDetailChange={handleWatchDetail} />
+          ) : null}
           {route === 'settings' ? <SettingsView /> : null}
         </main>
         <StatusBar />
       </div>
       <ToastHost />
+      {syncTab ? <SyncModal initialTab={syncTab} onClose={() => setSyncTab(null)} /> : null}
     </div>
   );
 }

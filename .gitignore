@@ -4,7 +4,10 @@ dist/
 dist-electron/
 release/
 
-# Local verification and tooling artifacts
+# Local environment and temporary files
+.env
+.env.*
+release-tmp/
 
 # Journal data, logs and editor files
 vault/

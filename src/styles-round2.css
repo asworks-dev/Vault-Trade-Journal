@@ -434,6 +434,11 @@
   justify-content: center;
 }
 
+.transfer-note {
+  margin: 0;
+  padding: 0 18px 18px;
+}
+
 .import-modal .modal-body {
   padding: 18px;
 }
@@ -920,4 +925,163 @@
     background: var(--bg);
     box-shadow: 0 0 0 5px transparent;
   }
+}
+
+/* ── Trading Journal PDF export menu ───────────────────────────────────── */
+.day-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.day-export {
+  position: relative;
+}
+
+.day-export-menu {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 60;
+  width: 284px;
+  padding: 6px;
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  background: var(--panel);
+  box-shadow: var(--shadow);
+  animation: dayExportIn 0.12s ease;
+}
+
+@keyframes dayExportIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.day-export-option {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 9px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  transition: background 0.12s ease;
+}
+
+.day-export-option:hover:not(:disabled),
+.day-export-option:focus-visible {
+  background: var(--panel-2);
+}
+
+.day-export-option:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+.day-export-option:disabled {
+  opacity: 0.5;
+}
+
+.day-export-icon {
+  flex-shrink: 0;
+  display: inline-grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+
+.day-export-copy {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.day-export-copy strong {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+.day-export-copy strong em {
+  font-style: normal;
+  font-family: var(--mono);
+  font-size: 10.5px;
+  font-weight: 500;
+  color: var(--muted);
+}
+
+.day-export-copy small {
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.day-export-arrow {
+  flex-shrink: 0;
+  color: var(--faint);
+}
+
+.day-export-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 4px;
+  padding: 4px 6px 7px;
+  border-bottom: 1px solid var(--border);
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.day-export-back {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.day-export-back:hover {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.day-export-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 240px;
+  overflow-y: auto;
+}
+
+.day-export-pnl {
+  flex-shrink: 0;
+  font-family: var(--mono);
+  font-size: 11.5px;
+  font-weight: 600;
+  white-space: nowrap;
 }
