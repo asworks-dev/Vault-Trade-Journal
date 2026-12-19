@@ -5,11 +5,15 @@
  * Made by AS Works.
  */
 /*
- * Small PDF 1.4 writer for the Vault Trade report sheets. It uses the core
- * Helvetica and Courier fonts (no embedding, so every reader shows the same
- * text), WinAnsi strings, vector shapes and JPEG images. Layout coordinates are
- * top-down in points; the writer converts them to PDF's bottom-up space.
+ * Small PDF 1.4 writer for the Vault Trade report sheets. Every page embeds
+ * its own fonts (Roboto for prose, Roboto Mono for numbers) as Type0 /
+ * CIDFontType2 TrueType fonts with real glyph widths and a ToUnicode map, so
+ * viewers never substitute a system font and never guess at character codes.
+ * Text is written as hex-encoded glyph ids. Shapes, JPEG images and layout
+ * coordinates are unchanged; coordinates are top-down in points and converted
+ * to PDF's bottom-up space.
  */
+import { ROBOTO_BOLD, ROBOTO_MONO_BOLD, ROBOTO_MONO_REGULAR, ROBOTO_REGULAR } from './fontData';
 
 export type PdfFont = 'regular' | 'bold' | 'mono' | 'monoBold';
 export type PdfAlign = 'left' | 'right' | 'center';
@@ -43,135 +47,335 @@ const FONT_RES: Record<PdfFont, string> = {
   monoBold: 'F4',
 };
 
-const FONT_BASE: Record<PdfFont, string> = {
-  regular: 'Helvetica',
-  bold: 'Helvetica-Bold',
-  mono: 'Courier',
-  monoBold: 'Courier-Bold',
+const FONT_SOURCES: Record<PdfFont, { name: string; base64: string }> = {
+  regular: { name: 'Roboto-Regular', base64: ROBOTO_REGULAR },
+  bold: { name: 'Roboto-Bold', base64: ROBOTO_BOLD },
+  mono: { name: 'RobotoMono-Regular', base64: ROBOTO_MONO_REGULAR },
+  monoBold: { name: 'RobotoMono-Bold', base64: ROBOTO_MONO_BOLD },
 };
 
-/** Helvetica advance widths for ASCII 32..126 (thousandths of an em). */
-// prettier-ignore
-const HELVETICA_WIDTHS = [
-  278, 278, 355, 556, 556, 889, 667, 191, 333, 333, 389, 584, 278, 333, 278, 278,
-  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 278, 278, 584, 584, 584, 556,
-  1015, 667, 667, 722, 722, 667, 611, 778, 722, 278, 500, 667, 556, 833, 722, 778,
-  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 278, 278, 278, 469, 556,
-  333, 556, 556, 500, 556, 556, 278, 556, 556, 222, 222, 500, 222, 833, 556, 556,
-  556, 556, 333, 500, 278, 556, 500, 722, 500, 500, 500, 334, 260, 334, 584,
-];
-
-/** Helvetica-Bold advance widths for ASCII 32..126. */
-// prettier-ignore
-const HELVETICA_BOLD_WIDTHS = [
-  278, 333, 474, 556, 556, 889, 722, 238, 333, 333, 389, 584, 278, 333, 278, 278,
-  556, 556, 556, 556, 556, 556, 556, 556, 556, 556, 333, 333, 584, 584, 584, 611,
-  975, 722, 722, 722, 722, 667, 611, 778, 722, 278, 556, 722, 611, 833, 722, 778,
-  667, 778, 722, 667, 611, 722, 667, 944, 667, 667, 611, 333, 278, 333, 584, 556,
-  333, 556, 611, 556, 611, 556, 333, 611, 611, 278, 278, 556, 278, 889, 611, 611,
-  611, 611, 389, 556, 333, 611, 556, 778, 556, 556, 500, 389, 280, 389, 584,
-];
-
-const EXTRA_WIDTHS: Record<number, number> = {
-  0x80: 556, // euro
-  0x85: 1000, // ellipsis
-  0x91: 333,
-  0x92: 333,
-  0x93: 333,
-  0x94: 333,
-  0x95: 350,
-  0x96: 556,
-  0x97: 1000,
-  0x99: 1000,
-  0xb7: 278,
-  0xd7: 584,
-};
-
-const WIN_ANSI_EXTRA: Record<string, number> = {
-  '€': 0x80,
-  '‚': 0x82,
-  'ƒ': 0x83,
-  '„': 0x84,
-  '…': 0x85,
-  '†': 0x86,
-  '‡': 0x87,
-  'ˆ': 0x88,
-  '‰': 0x89,
-  'Š': 0x8a,
-  '‹': 0x8b,
-  'Œ': 0x8c,
-  'Ž': 0x8e,
-  '‘': 0x91,
-  '’': 0x92,
-  '“': 0x93,
-  '”': 0x94,
-  '•': 0x95,
-  '–': 0x96,
-  '—': 0x97,
-  '˜': 0x98,
-  '™': 0x99,
-  'š': 0x9a,
-  '›': 0x9b,
-  'œ': 0x9c,
-  'ž': 0x9e,
-  'Ÿ': 0x9f,
-};
-
-/** True when every character can be shown by the core PDF fonts. */
-export function canEncodePdfText(input: string): boolean {
-  for (const ch of input) if (winAnsiCode(ch) === null) return false;
-  return true;
+interface EmbeddedFont {
+  /** PDF BaseFont name. */
+  name: string;
+  /** The complete TrueType file, embedded unchanged as FontFile2. */
+  bytes: Uint8Array;
+  bbox: [number, number, number, number];
+  ascent: number;
+  descent: number;
+  capHeight: number;
+  /** Advance width per glyph id, in thousandths of an em. */
+  widths: number[];
+  defaultWidth: number;
+  /** Unicode code point → glyph id. */
+  cmap: Map<number, number>;
+  /** Glyph id → Unicode text, for copy and search in viewers. */
+  toUnicode: Array<[number, string]>;
 }
 
-function winAnsiCode(ch: string): number | null {
-  const code = ch.codePointAt(0) ?? 0;
-  if (ch === '\n' || ch === '\r' || ch === '\t') return 0x20;
-  if (ch === '−') return 0x2d; // minus sign → hyphen
-  if (ch === '–') return 0x96;
-  if (ch === '—') return 0x97;
-  if (ch === '✓') return null;
-  if (code >= 0x20 && code <= 0x7e) return code;
-  if (WIN_ANSI_EXTRA[ch] !== undefined) return WIN_ANSI_EXTRA[ch];
-  if (code >= 0xa1 && code <= 0xff) return code;
-  return null;
-}
-
-function encode(str: string): number[] {
-  const codes: number[] = [];
-  for (const ch of str) {
-    const code = winAnsiCode(ch);
-    codes.push(code === null ? 0x3f : code);
-  }
-  return codes;
-}
-
-function glyphWidth(font: PdfFont, code: number): number {
-  if (font === 'mono' || font === 'monoBold') return 600;
-  if (code >= 32 && code <= 126) {
-    const table = font === 'bold' ? HELVETICA_BOLD_WIDTHS : HELVETICA_WIDTHS;
-    return table[code - 32] ?? 556;
-  }
-  return EXTRA_WIDTHS[code] ?? 556;
-}
-
-export function pdfTextWidth(str: string, font: PdfFont, size: number, tracking = 0): number {
-  const codes = encode(str);
-  const glyphs = codes.reduce((sum, code) => sum + glyphWidth(font, code), 0);
-  return (glyphs / 1000) * size + Math.max(0, codes.length - 1) * tracking;
-}
-
-function escapeLiteral(codes: number[]): string {
-  let out = '';
-  for (const code of codes) {
-    if (code === 0x28 || code === 0x29 || code === 0x5c) out += `\\${String.fromCharCode(code)}`;
-    else if (code === 0x0a) out += '\\n';
-    else out += String.fromCharCode(code);
-  }
+function base64Bytes(base64: string): Uint8Array {
+  const binary = atob(base64);
+  const out = new Uint8Array(binary.length);
+  for (let index = 0; index < binary.length; index += 1) out[index] = binary.charCodeAt(index);
   return out;
 }
 
-function literal(str: string): string {
-  return `(${escapeLiteral(encode(str))})`;
+function parseCmap(dv: DataView, offset: number): Map<number, number> {
+  const map = new Map<number, number>();
+  const format = dv.getUint16(offset);
+  if (format === 12) {
+    const groups = dv.getUint32(offset + 12);
+    for (let group = 0; group < groups; group += 1) {
+      const go = offset + 16 + group * 12;
+      const start = dv.getUint32(go);
+      const end = dv.getUint32(go + 4);
+      const startGlyph = dv.getUint32(go + 8);
+      for (let cp = start; cp <= end; cp += 1) {
+        const gid = startGlyph + (cp - start);
+        if (gid) map.set(cp, gid);
+      }
+    }
+    return map;
+  }
+  const segX2 = dv.getUint16(offset + 6);
+  const segments = segX2 / 2;
+  const endO = offset + 14;
+  const startO = endO + segX2 + 2;
+  const deltaO = startO + segX2;
+  const rangeO = deltaO + segX2;
+  for (let seg = 0; seg < segments; seg += 1) {
+    const end = dv.getUint16(endO + seg * 2);
+    const start = dv.getUint16(startO + seg * 2);
+    if (start === 0xffff) continue;
+    const delta = dv.getInt16(deltaO + seg * 2);
+    const range = dv.getUint16(rangeO + seg * 2);
+    for (let cp = start; cp <= end; cp += 1) {
+      let gid: number;
+      if (range === 0) {
+        gid = (cp + delta) & 0xffff;
+      } else {
+        const gi = rangeO + seg * 2 + range + (cp - start) * 2;
+        if (gi + 2 > dv.byteLength) continue;
+        gid = dv.getUint16(gi);
+        if (gid) gid = (gid + delta) & 0xffff;
+      }
+      if (gid) map.set(cp, gid);
+    }
+  }
+  return map;
+}
+
+function parseTtf(bytes: Uint8Array, name: string): EmbeddedFont {
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const numTables = dv.getUint16(4);
+  const tables = new Map<string, { offset: number; length: number }>();
+  for (let index = 0; index < numTables; index += 1) {
+    const o = 12 + index * 16;
+    const tag = String.fromCharCode(bytes[o], bytes[o + 1], bytes[o + 2], bytes[o + 3]);
+    tables.set(tag, { offset: dv.getUint32(o + 8), length: dv.getUint32(o + 12) });
+  }
+  const tableOffset = (tag: string): number => {
+    const entry = tables.get(tag);
+    if (!entry) throw new Error(`The embedded PDF font ${name} has no ${tag} table.`);
+    return entry.offset;
+  };
+
+  const head = tableOffset('head');
+  const unitsPerEm = dv.getUint16(head + 18);
+  const scale = (value: number): number => Math.round((value * 1000) / unitsPerEm);
+  const bbox: [number, number, number, number] = [
+    scale(dv.getInt16(head + 36)),
+    scale(dv.getInt16(head + 38)),
+    scale(dv.getInt16(head + 40)),
+    scale(dv.getInt16(head + 42)),
+  ];
+
+  const hhea = tableOffset('hhea');
+  const ascent = scale(dv.getInt16(hhea + 4));
+  const descent = scale(dv.getInt16(hhea + 6));
+  const numberOfHMetrics = dv.getUint16(hhea + 34);
+  const numGlyphs = dv.getUint16(tableOffset('maxp') + 4);
+
+  const os2 = tables.get('OS/2')?.offset;
+  let capHeight = Math.round(ascent * 0.72);
+  if (os2 !== undefined && dv.getUint16(os2) >= 2) {
+    const reported = dv.getInt16(os2 + 88);
+    if (reported > 0) capHeight = scale(reported);
+  }
+
+  const hmtx = tableOffset('hmtx');
+  const widths: number[] = [];
+  let lastAdvance = 0;
+  for (let gid = 0; gid < numGlyphs; gid += 1) {
+    if (gid < numberOfHMetrics) {
+      lastAdvance = dv.getUint16(hmtx + gid * 4);
+    }
+    widths.push(scale(lastAdvance));
+  }
+
+  const cmapBase = tableOffset('cmap');
+  const cmapCount = dv.getUint16(cmapBase + 2);
+  let bestCmap: { offset: number; score: number } | null = null;
+  for (let index = 0; index < cmapCount; index += 1) {
+    const record = cmapBase + 4 + index * 8;
+    const platform = dv.getUint16(record);
+    const encoding = dv.getUint16(record + 2);
+    const offset = cmapBase + dv.getUint32(record + 4);
+    const format = dv.getUint16(offset);
+    let score = 0;
+    if (format === 12) score = platform === 3 ? 5 : platform === 0 ? 4 : 0;
+    else if (format === 4) score = platform === 3 && encoding === 1 ? 3 : platform === 0 ? 2 : 0;
+    if (score && (!bestCmap || score > bestCmap.score)) bestCmap = { offset, score };
+  }
+  if (!bestCmap) throw new Error(`The embedded PDF font ${name} has no Unicode character map.`);
+  const cmap = parseCmap(dv, bestCmap.offset);
+
+  const toUnicode: Array<[number, string]> = [];
+  const seen = new Set<number>();
+  const entries = [...cmap.entries()].sort((a, b) => a[0] - b[0]);
+  for (const [cp, gid] of entries) {
+    if (seen.has(gid) || gid >= widths.length || cp < 0x20 || cp === 0x7f) continue;
+    seen.add(gid);
+    toUnicode.push([gid, String.fromCodePoint(cp)]);
+  }
+  toUnicode.sort((a, b) => a[0] - b[0]);
+
+  return {
+    name,
+    bytes,
+    bbox,
+    ascent,
+    descent,
+    capHeight,
+    widths,
+    defaultWidth: widths[cmap.get(0x20) ?? 0] ?? 600,
+    cmap,
+    toUnicode,
+  };
+}
+
+const fontCache = new Map<PdfFont, EmbeddedFont>();
+
+function embedded(font: PdfFont): EmbeddedFont {
+  const cached = fontCache.get(font);
+  if (cached) return cached;
+  const source = FONT_SOURCES[font];
+  const parsed = parseTtf(base64Bytes(source.base64), source.name);
+  fontCache.set(font, parsed);
+  return parsed;
+}
+
+/** Spaces that always print as a plain space so wrapping stays predictable. */
+const SPACE_CHARS = new Set([
+  '\t',
+  '\u00a0',
+  '\u1680',
+  '\u2000',
+  '\u2001',
+  '\u2002',
+  '\u2003',
+  '\u2004',
+  '\u2005',
+  '\u2006',
+  '\u2007',
+  '\u2008',
+  '\u2009',
+  '\u200a',
+  '\u202f',
+  '\u205f',
+  '\u3000',
+]);
+
+/** Control, zero-width and variation-selector characters that are not printed. */
+const DROP_CHARS = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f\u00ad\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\ufe00-\ufe0f]/;
+
+/** Symbols without a glyph in the embedded fonts, mapped to readable text. */
+const SYMBOL_TEXT: Record<string, string> = {
+  '→': '->',
+  '⟶': '->',
+  '➜': '->',
+  '←': '<-',
+  '⟵': '<-',
+  '↔': '<->',
+  '⇒': '=>',
+  '⇔': '<=>',
+  '⇐': '<=',
+  '↑': '^',
+  '↓': 'v',
+  '✓': '[ok]',
+  '✔': '[ok]',
+  '✅': '[ok]',
+  '☑': '[x]',
+  '☐': '[ ]',
+  '●': '•',
+  '◆': '•',
+  '◇': '•',
+  '▪': '•',
+  '▫': '•',
+  '■': '•',
+  '★': '*',
+  '☆': '*',
+  '▲': '^',
+  '▼': 'v',
+  '▸': '>',
+  '▾': 'v',
+  '►': '>',
+  '◄': '<',
+  '⚠': '[!]',
+  'ℹ': 'i',
+  '−': '-',
+  '‑': '-',
+  '‒': '-',
+  '―': '—',
+  '⁄': '/',
+  '∕': '/',
+  '✕': 'x',
+  '✗': 'x',
+  '✘': 'x',
+};
+
+function isEmojiLike(cp: number): boolean {
+  return (
+    (cp >= 0x1f000 && cp <= 0x1faff) ||
+    (cp >= 0x1f1e6 && cp <= 0x1f1ff) ||
+    (cp >= 0x2600 && cp <= 0x27bf) ||
+    (cp >= 0x2b00 && cp <= 0x2bff) ||
+    cp === 0x20e3
+  );
+}
+
+/**
+ * Turns text into the glyph ids of one embedded font. Characters the font
+ * knows are used directly; anything else is mapped to readable text, then
+ * tried as a Unicode decomposition (fullwidth %, ligatures, accented bases),
+ * then dropped when it is an emoji and finally shown as "?".
+ */
+function glyphsOf(font: EmbeddedFont, str: string): number[] {
+  const gids: number[] = [];
+  const question = font.cmap.get(0x3f) ?? 0;
+
+  const pushChar = (raw: string): void => {
+    const ch = SPACE_CHARS.has(raw) ? ' ' : raw;
+    if (DROP_CHARS.test(ch)) return;
+    const cp = ch.codePointAt(0) ?? 0;
+    const direct = font.cmap.get(cp);
+    if (direct !== undefined) {
+      gids.push(direct);
+      return;
+    }
+    const mapped = SYMBOL_TEXT[ch];
+    if (mapped !== undefined) {
+      for (const part of mapped) gids.push(font.cmap.get(part.codePointAt(0) ?? 0x3f) ?? question);
+      return;
+    }
+    const decomposition = ch.normalize('NFKD');
+    if (decomposition !== ch) {
+      const attempt: number[] = [];
+      let ok = true;
+      for (const part of decomposition) {
+        if (/[\u0300-\u036f]/.test(part) || DROP_CHARS.test(part)) continue;
+        const partCh = SPACE_CHARS.has(part) ? ' ' : part;
+        const gid = font.cmap.get(partCh.codePointAt(0) ?? 0);
+        if (gid === undefined) {
+          ok = false;
+          break;
+        }
+        attempt.push(gid);
+      }
+      if (ok && attempt.length) {
+        gids.push(...attempt);
+        return;
+      }
+    }
+    if (isEmojiLike(cp)) return;
+    gids.push(question);
+  };
+
+  for (const ch of str) pushChar(ch);
+  return gids;
+}
+
+/** Hex string of two-byte glyph ids, e.g. `<00250041>`. */
+function hexGids(gids: number[]): string {
+  let out = '<';
+  for (const gid of gids) out += (gid & 0xffff).toString(16).padStart(4, '0');
+  return `${out}>`;
+}
+
+/** UTF-16BE hex string with BOM for PDF metadata text strings. */
+function infoText(str: string): string {
+  let out = '<FEFF';
+  for (let index = 0; index < str.length; index += 1) {
+    out += str.charCodeAt(index).toString(16).padStart(4, '0').toUpperCase();
+  }
+  return `${out}>`;
+}
+
+export function pdfTextWidth(str: string, font: PdfFont, size: number, tracking = 0): number {
+  const def = embedded(font);
+  const gids = glyphsOf(def, str);
+  let units = 0;
+  for (const gid of gids) units += def.widths[gid] ?? def.defaultWidth;
+  return (units / 1000) * size + Math.max(0, gids.length - 1) * tracking;
 }
 
 interface Rgb {
@@ -307,16 +511,16 @@ export class PdfDoc {
     const clean = str.replace(/[\r\n]+/g, ' ');
     const width = pdfTextWidth(clean, font, size, tracking);
     const startX = align === 'right' ? x - width : align === 'center' ? x - width / 2 : x;
-    // Baseline sits 80% down the line box, which matches Helvetica's cap height.
+    // Baseline sits 80% down the line box, which matches the fonts' cap height.
     const baseline = this.pdfY(y + size * 0.8);
-    const codes = encode(clean);
+    const gids = glyphsOf(embedded(font), clean);
     // Tc is text state that survives BT/ET, so it is always set (0 Tc clears it)
     // or a tracked eyebrow would stretch every line drawn after it.
     const spacing = `${num(tracking)} Tc`;
     this.emit(
       `BT /${FONT_RES[font]} ${num(size)} Tf ${fillOp(color)} ${spacing} 1 0 0 1 ${num(startX)} ${num(
         baseline,
-      )} Tm (${escapeLiteral(codes)}) Tj ET`,
+      )} Tm ${hexGids(gids)} Tj ET`,
     );
     return width;
   }
@@ -542,18 +746,23 @@ export class PdfDoc {
     const catalogId = 1;
     const pagesId = 2;
     let nextId = 3;
-    const fontIds: Record<PdfFont, number> = {
-      regular: nextId++,
-      bold: nextId++,
-      mono: nextId++,
-      monoBold: nextId++,
-    };
     const imageIds = this.images.map((entry) => ({ ...entry, id: nextId++ }));
     const pageIds = this.pages.map(() => nextId++);
     const contentIds = this.pages.map(() => nextId++);
     const infoId = nextId++;
-
-    const total = nextId;
+    const fontIds = {} as Record<
+      PdfFont,
+      { type0: number; cid: number; descriptor: number; file: number; toUnicode: number }
+    >;
+    for (const font of Object.keys(FONT_SOURCES) as PdfFont[]) {
+      fontIds[font] = {
+        type0: nextId++,
+        cid: nextId++,
+        descriptor: nextId++,
+        file: nextId++,
+        toUnicode: nextId++,
+      };
+    }
 
     // Page trees and pages.
     objects.push({
@@ -567,8 +776,8 @@ export class PdfDoc {
           `<< /Type /Pages /Kids [${pageIds.map((id) => `${id} 0 R`).join(' ')}] /Count ${pageIds.length} >>`,
         ),
     });
-    const fontRes = Object.entries(fontIds)
-      .map(([font, id]) => `/F${font === 'regular' ? 1 : font === 'bold' ? 2 : font === 'mono' ? 3 : 4} ${id} 0 R`)
+    const fontRes = (Object.keys(FONT_SOURCES) as PdfFont[])
+      .map((font, index) => `/F${index + 1} ${fontIds[font].type0} 0 R`)
       .join(' ');
     const xObjectRes = imageIds.length
       ? `/XObject << ${imageIds.map((entry) => `/${entry.name} ${entry.id} 0 R`).join(' ')} >>`
@@ -588,15 +797,42 @@ export class PdfDoc {
       });
     });
 
-    (Object.keys(fontIds) as PdfFont[]).forEach((font) => {
+    // Four embedded fonts, five objects each: Type0, CIDFont, descriptor,
+    // the TrueType file and the ToUnicode character map.
+    for (const font of Object.keys(FONT_SOURCES) as PdfFont[]) {
+      const def = embedded(font);
+      const { type0: type0Id, cid: cidId, descriptor: descriptorId, file: fileId, toUnicode: toUnicodeId } =
+        fontIds[font];
       objects.push({
-        id: fontIds[font],
+        id: type0Id,
         write: () =>
           ascii(
-            `<< /Type /Font /Subtype /Type1 /BaseFont /${FONT_BASE[font]} /Encoding /WinAnsiEncoding >>`,
+            `<< /Type /Font /Subtype /Type0 /BaseFont /${def.name} /Encoding /Identity-H /DescendantFonts [${cidId} 0 R] /ToUnicode ${toUnicodeId} 0 R >>`,
           ),
       });
-    });
+      objects.push({
+        id: cidId,
+        write: () =>
+          ascii(
+            `<< /Type /Font /Subtype /CIDFontType2 /BaseFont /${def.name} /CIDSystemInfo << /Registry (Adobe) /Ordering (Identity) /Supplement 0 >> /FontDescriptor ${descriptorId} 0 R /CIDToGIDMap /Identity /DW ${def.defaultWidth} /W [0 [${def.widths.join(' ')}]] >>`,
+          ),
+      });
+      objects.push({
+        id: descriptorId,
+        write: () =>
+          ascii(
+            `<< /Type /FontDescriptor /FontName /${def.name} /Flags 4 /FontBBox [${def.bbox.join(' ')}] /ItalicAngle 0 /Ascent ${def.ascent} /Descent ${def.descent} /CapHeight ${def.capHeight} /StemV 80 /FontFile2 ${fileId} 0 R >>`,
+          ),
+      });
+      objects.push({
+        id: fileId,
+        write: () => stream(def.bytes, `<< /Length ${def.bytes.length} /Length1 ${def.bytes.length} >>`),
+      });
+      objects.push({
+        id: toUnicodeId,
+        write: () => stream(ascii(toUnicodeCMap(def))),
+      });
+    }
 
     for (const entry of imageIds) {
       const image = entry.image;
@@ -620,13 +856,14 @@ export class PdfDoc {
       id: infoId,
       write: () =>
         ascii(
-          `<< /Title ${literal(this.title)} /Producer ${literal('Vault Trade Journal')} /Creator ${literal(
+          `<< /Title ${infoText(this.title)} /Producer ${infoText('Vault Trade Journal')} /Creator ${infoText(
             'Vault Trade Journal',
           )} /CreationDate (${pdfDate(new Date())}) >>`,
         ),
     });
 
     objects.sort((a, b) => a.id - b.id);
+    const total = nextId;
 
     const parts: Uint8Array[] = [];
     const offsets = new Array<number>(total).fill(0);
@@ -664,8 +901,36 @@ export class PdfDoc {
   }
 }
 
-function stream(data: Uint8Array): Uint8Array {
-  const header = ascii(`<< /Length ${data.length} >>\nstream\n`);
+function toUnicodeCMap(def: EmbeddedFont): string {
+  const lines = [
+    '/CIDInit /ProcSet findresource begin',
+    '12 dict begin',
+    'begincmap',
+    '/CIDSystemInfo << /Registry (Adobe) /Ordering (UCS) /Supplement 0 >> def',
+    `/CMapName /Adobe-Identity-UCS-${def.name} def`,
+    '/CMapType 2 def',
+    '1 begincodespacerange',
+    '<0000> <FFFF>',
+    'endcodespacerange',
+  ];
+  for (let start = 0; start < def.toUnicode.length; start += 100) {
+    const chunk = def.toUnicode.slice(start, start + 100);
+    lines.push(`${chunk.length} beginbfchar`);
+    for (const [gid, value] of chunk) {
+      let hex = '';
+      for (let index = 0; index < value.length; index += 1) {
+        hex += value.charCodeAt(index).toString(16).padStart(4, '0');
+      }
+      lines.push(`<${gid.toString(16).padStart(4, '0')}> <${hex}>`);
+    }
+    lines.push('endbfchar');
+  }
+  lines.push('endcmap', 'CMapName currentdict /CMap defineresource pop', 'end', 'end');
+  return `${lines.join('\n')}\n`;
+}
+
+function stream(data: Uint8Array, dictionary = `<< /Length ${data.length} >>`): Uint8Array {
+  const header = ascii(`${dictionary}\nstream\n`);
   const footer = ascii('\nendstream');
   const out = new Uint8Array(header.length + data.length + footer.length);
   out.set(header, 0);

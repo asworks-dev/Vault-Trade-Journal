@@ -7,6 +7,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { ShieldCheck } from 'lucide-react';
 import { Header } from './components/Header';
+import { ReminderHost } from './components/ReminderHost';
 import { Sidebar, type Route } from './components/Sidebar';
 import { StatusBar } from './components/StatusBar';
 import { SyncModal } from './components/SyncModal';
@@ -139,6 +140,7 @@ export default function App() {
         <StatusBar />
       </div>
       <ToastHost />
+      <ReminderHost />
       {syncTab ? <SyncModal initialTab={syncTab} onClose={() => setSyncTab(null)} /> : null}
     </div>
   );

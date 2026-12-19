@@ -79,6 +79,11 @@ export function WatchlistDrawer({ symbols, onClose, onCreate }: WatchlistDrawerP
       notes: note.trim() ? [{ id: uid('note'), at: now, text: note.trim() }] : [],
       screenshots: [],
       pinned: false,
+      reminderOn: false,
+      reminderDate: '',
+      reminderTime: '',
+      reminderNote: '',
+      reminderFiredFor: '',
       createdAt: now,
     };
     try {

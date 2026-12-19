@@ -5,7 +5,7 @@
  * Licensed under the GNU General Public License v3.0 only. See LICENSE.
  * Made by AS Works.
  *
- * Release verification gates for Vault Trade Journal 2.1.0.
+ * Release verification gates for Vault Trade Journal 2.2.0.
  *
  * Usage:
  *   node scripts/verify-release.mjs source
@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = '2.1.0';
+const VERSION = '2.2.0';
 const INSTALLER = `Vault-Trade-Journal-Setup-${VERSION}.exe`;
 const MSI = `Vault-Trade-Journal-${VERSION}-win-x64.msi`;
 const PORTABLE = `Vault-Trade-Journal-${VERSION}-win-x64.zip`;
@@ -241,8 +241,8 @@ function verifySource() {
 
   const settings = read('src/views/SettingsView.tsx');
   check(settings.includes('GPL-3.0-only'), 'SettingsView must show the GPL-3.0-only license fact');
-  check(settings.includes('Public on GitHub'), 'SettingsView must show the public source fact');
-  check(!settings.includes('Private on GitHub'), 'SettingsView must not claim the repository is private');
+  check(settings.includes('Private on GitHub'), 'SettingsView must show the private source fact');
+  check(!settings.includes('Public on GitHub'), 'SettingsView must not claim the repository is public');
   check(read('index.html').includes('<title>Vault Trade Journal</title>'), 'index.html title must be Vault Trade Journal');
 
   const repoFiles = repositoryFiles();
@@ -275,6 +275,9 @@ function verifyDocs() {
     'licenses/jsqr-Apache-2.0.txt',
     'licenses/qrcode-generator-MIT.txt',
     'docs/sync-protocol.md',
+    'docs/reminders.md',
+    'licenses/Roboto-Apache-2.0.txt',
+    'licenses/Roboto-Mono-OFL-1.1.txt',
   ];
   for (const file of requiredDocs) check(exists(file), `Missing required documentation file: ${file}`);
 
@@ -333,6 +336,8 @@ function verifyDocs() {
       ['sync feature', 'QR invite'],
       ['sync protocol doc', 'docs/sync-protocol.md'],
       ['sync relay script', 'scripts/sync-relay.mjs'],
+      ['watchlist reminders feature', 'Watchlist reminders'],
+      ['reminders doc', 'docs/reminders.md'],
     ];
     for (const [label, needle] of required) {
       check(readme.includes(needle), `README.md is missing ${label}: ${needle}`);
@@ -359,7 +364,7 @@ function verifyDocs() {
 
   if (exists('THIRD-PARTY-NOTICES.md')) {
     const notices = read('THIRD-PARTY-NOTICES.md');
-    for (const needle of ['Electron', 'React', 'lucide-react', 'jsQR', 'qrcode-generator', 'Apache-2.0', 'MIT', 'ISC', 'licenses/']) {
+    for (const needle of ['Electron', 'React', 'lucide-react', 'jsQR', 'qrcode-generator', 'Roboto', 'Roboto Mono', 'OFL-1.1', 'Apache-2.0', 'MIT', 'ISC', 'licenses/']) {
       check(notices.includes(needle), `THIRD-PARTY-NOTICES.md is missing: ${needle}`);
     }
   }
@@ -373,6 +378,8 @@ function verifyDocs() {
     ['licenses/TypeScript-Apache-2.0.txt', 'Apache License'],
     ['licenses/jsqr-Apache-2.0.txt', 'Apache License'],
     ['licenses/qrcode-generator-MIT.txt', 'MIT License'],
+    ['licenses/Roboto-Apache-2.0.txt', 'Apache License'],
+    ['licenses/Roboto-Mono-OFL-1.1.txt', 'SIL Open Font License'],
   ];
   for (const [file, phrase] of licenseExpectations) {
     if (exists(file)) check(read(file).includes(phrase), `${file} does not contain the expected license text`);
@@ -650,6 +657,12 @@ function verifyAssets() {
         'src/components/SyncModal.tsx',
         'scripts/sync-relay.mjs',
         'docs/sync-protocol.md',
+        'docs/reminders.md',
+        'shared/watchlist.ts',
+        'src/services/reminders.ts',
+        'src/components/ReminderHost.tsx',
+        'licenses/Roboto-Apache-2.0.txt',
+        'licenses/Roboto-Mono-OFL-1.1.txt',
         'vite.config.ts',
         'scripts/verify-release.mjs',
         'scripts/make-source-archive.mjs',
@@ -972,7 +985,7 @@ async function verifyRuntime() {
         return { text, licenseNodes };
       })()`);
       check(settingsInfo.text.includes('GPL-3.0-only'), 'Settings does not show the GPL-3.0-only license fact');
-      check(settingsInfo.text.includes('Public on GitHub'), 'Settings does not show the public source fact');
+      check(settingsInfo.text.includes('Private on GitHub'), 'Settings does not show the private source fact');
       check(settingsInfo.text.includes(VERSION), `Settings does not show version ${VERSION}`);
       check(
         !/gumroad|licen[cs]e key|activation|deactivate|licence/i.test(settingsInfo.text),
@@ -1116,7 +1129,7 @@ async function verifyRuntime() {
     check(stray.length === 0, `Unexpected license file in data folder: ${stray.join(', ')}`);
 
     notes.push(`Packaged app: ${rel(exePath)} · version ${boot.appVersion} · dataDir ${dataDir}`);
-    notes.push('First launch: empty journal, no activation screen; Settings: GPL-3.0-only, public source, no license card; Playbook, All-Time Analysis, Watchlist, Consistency and QR sync screens render; QR invite starts and draws a live QR with countdown.');
+    notes.push('First launch: empty journal, no activation screen; Settings: GPL-3.0-only, private source, no license card; Playbook, All-Time Analysis, Watchlist, Consistency and QR sync screens render; QR invite starts and draws a live QR with countdown.');
   } catch (error) {
     const tail = stderr.trim().split(/\r?\n/).slice(-3).join(' | ');
     errors.push(`Runtime check error: ${error.message}${tail ? ` · app stderr: ${tail}` : ''}`);

@@ -31,6 +31,15 @@ export interface WatchNote {
   text: string;
 }
 
+/**
+ * Watchlist items, shared by the desktop app, sync and vault backups.
+ *
+ * Reminders (reminderOn / reminderDate / reminderTime / reminderNote /
+ * reminderFiredFor) hold a local date + time on the computer. The desktop app
+ * checks them only while it is open. NOTE (mobile): the mobile app must
+ * schedule these same fields as device notifications too; see
+ * docs/reminders.md.
+ */
 export interface WatchItem {
   id: string;
   symbol: string;
@@ -49,6 +58,14 @@ export interface WatchItem {
   notes: WatchNote[];
   screenshots: string[];
   pinned: boolean;
+  reminderOn: boolean;
+  /** Local reminder date, YYYY-MM-DD. */
+  reminderDate: string;
+  /** Local reminder time, HH:MM (24-hour). */
+  reminderTime: string;
+  reminderNote: string;
+  /** The slot (`YYYY-MM-DDTHH:MM`) that already fired, so it fires once. */
+  reminderFiredFor: string;
   createdAt: string;
 }
 
@@ -63,7 +80,12 @@ export const WATCH_LIMITS = {
   notes: 100,
   noteText: 1000,
   screenshots: 24,
+  reminderNote: 200,
 } as const;
+
+const REMINDER_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const REMINDER_TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
+const REMINDER_SLOT_RE = /^\d{4}-\d{2}-\d{2}T([01]\d|2[0-3]):[0-5]\d$/;
 
 /** Keeps the typed text as-is (including a trailing space) so editors never jump. */
 function cleanText(value: unknown, limit: number): string {
@@ -105,6 +127,11 @@ function cleanNotes(value: unknown, fallbackAt: string): WatchNote[] {
   return out;
 }
 
+function cleanReminderPattern(value: unknown, pattern: RegExp): string {
+  const text = typeof value === 'string' ? value.trim() : '';
+  return pattern.test(text) ? text : '';
+}
+
 function cleanScreenshots(value: unknown): string[] {
   if (!Array.isArray(value)) return [];
   return value
@@ -142,6 +169,11 @@ export function normalizeWatchItem(raw: unknown): WatchItem | null {
     notes: cleanNotes(input.notes, createdAt),
     screenshots: cleanScreenshots(input.screenshots),
     pinned: input.pinned === true,
+    reminderOn: input.reminderOn === true,
+    reminderDate: cleanReminderPattern(input.reminderDate, REMINDER_DATE_RE),
+    reminderTime: cleanReminderPattern(input.reminderTime, REMINDER_TIME_RE),
+    reminderNote: cleanText(input.reminderNote, WATCH_LIMITS.reminderNote),
+    reminderFiredFor: cleanReminderPattern(input.reminderFiredFor, REMINDER_SLOT_RE),
     createdAt,
   };
 }

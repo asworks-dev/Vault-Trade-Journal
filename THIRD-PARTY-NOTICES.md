@@ -19,9 +19,13 @@ Windows build under `resources/licenses/`.
 | [lucide-react](https://lucide.dev/) | 0.468.0 | ISC | Copyright (c) for portions of Lucide are held by Cole Bemis 2013-2022 as part of Feather (MIT). All other copyright (c) for Lucide are held by Lucide Contributors 2022. |
 | [jsQR](https://github.com/cozmo/jsQR) | 1.4.0 | Apache-2.0 | Copyright (c) Cosmo Wolfe and contributors. |
 | [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) | 2.0.4 | MIT | Copyright (c) 2009 Kazuhiko Arase. |
+| [Roboto](https://fonts.google.com/specimen/Roboto) (embedded in exported PDFs) | Regular, Bold | Apache-2.0 | Copyright 2011 The Roboto Project Authors. |
+| [Roboto Mono](https://fonts.google.com/specimen/Roboto+Mono) (embedded in exported PDFs) | Regular, Bold | OFL-1.1 | Copyright 2015 The Roboto Mono Project Authors. |
 
 License texts:
 
+- [`licenses/Roboto-Apache-2.0.txt`](licenses/Roboto-Apache-2.0.txt)
+- [`licenses/Roboto-Mono-OFL-1.1.txt`](licenses/Roboto-Mono-OFL-1.1.txt)
 - [`licenses/Electron-MIT.txt`](licenses/Electron-MIT.txt)
 - [`licenses/React-MIT.txt`](licenses/React-MIT.txt)
 - [`licenses/React-DOM-MIT.txt`](licenses/React-DOM-MIT.txt)
@@ -56,15 +60,17 @@ their respective npm packages.
 The TypeScript license text is included at
 [`licenses/TypeScript-Apache-2.0.txt`](licenses/TypeScript-Apache-2.0.txt).
 
-Versions match `package-lock.json` for release 2.1.0.
+Versions match `package-lock.json` for release 2.2.0.
 
 ## Images, icons and fonts
 
 The Vault Trade monogram, application icon and favicon are original artwork made
 for Vault Trade Journal and are licensed with the project under GPL-3.0-only.
 The interface uses the operating system's system font stack and bundles no web
-fonts. Icons rendered through `lucide-react` are covered by Lucide's license
-above.
+fonts for the UI. Exported PDFs embed unmodified copies of Roboto and Roboto
+Mono (stored as base64 in `src/services/pdf/fontData.ts`) under the Apache-2.0
+and SIL OFL 1.1 licenses listed above. Icons rendered through `lucide-react`
+are covered by Lucide's license above.
 
 ## No warranty
 
