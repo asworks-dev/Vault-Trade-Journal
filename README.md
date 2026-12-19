@@ -10,7 +10,7 @@
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-2f855a?style=flat-square" alt="License: GPL-3.0-only"></a>
-    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v2.2.0"><img src="https://img.shields.io/badge/release-2.2.0-0f766e?style=flat-square" alt="Release 2.2.0"></a>
+    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.0.0"><img src="https://img.shields.io/badge/release-3.0.0-0f766e?style=flat-square" alt="Release 3.0.0"></a>
     <img src="https://img.shields.io/badge/platform-Windows%20x64-334155?style=flat-square" alt="Platform: Windows x64">
   </p>
 
@@ -82,7 +82,7 @@ Get the latest release from [github.com/asworks-dev/Vault-Trade-Journal/releases
 | `Vault-Trade-Journal-2.2.0-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
 | `Vault-Trade-Journal-2.2.0-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
 | `Vault-Trade-Journal-2.2.0-source.tar.gz` | **Source snapshot.** Clean `git archive` of tag `v2.2.0`; no `node_modules`, build output, local data or development files. |
-| `SHA256SUMS.txt` | **Checksums.** SHA-256 hashes for the four files above. |
+| `SHA256SUMS.txt` | **Checksums.** SHA-256 hashes for every file in the release, including the mobile app and mobile source. |
 
 **First launch**
 
@@ -96,6 +96,24 @@ The Windows builds are not code-signed, so SmartScreen may ask you to confirm th
 Get-FileHash .\Vault-Trade-Journal-Setup-2.2.0.exe -Algorithm SHA256
 Get-FileHash .\Vault-Trade-Journal-2.2.0-win-x64.msi -Algorithm SHA256
 ```
+
+## Mobile app (Android)
+
+The Flutter phone app lives in [`vault-trade-flutter/`](vault-trade-flutter) and uses the same vault files and encrypted sync protocol as the desktop app. It has the desktop calendar with a week column and `1W/1L` day badges, week and month deep analysis, desktop-style PDF exports, the Playbook, all-time Analysis, Consistency map, Watchlist, phone reminders, backup and sync, and an obsidian dark theme.
+
+<p align="center">
+  <img src="vault-trade-flutter/docs/screenshots/journal-calendar.png" alt="Mobile journal calendar with week column and W/L badges" width="24%">
+  <img src="vault-trade-flutter/docs/screenshots/journal-obsidian.png" alt="Mobile journal in obsidian dark mode" width="24%">
+  <img src="vault-trade-flutter/docs/screenshots/week-analysis.png" alt="Mobile week deep analysis" width="24%">
+  <img src="vault-trade-flutter/docs/screenshots/watchlist.png" alt="Mobile watchlist" width="24%">
+</p>
+
+- **Android APK:** [Vault-Trade-Journal-Mobile-3.0.0.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.0.0/Vault-Trade-Journal-Mobile-3.0.0.apk) (80.5 MB)
+- **Mobile source archive:** [Vault-Trade-Journal-Mobile-3.0.0-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.0.0/Vault-Trade-Journal-Mobile-3.0.0-source.tar.gz)
+- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.0.0/SHA256SUMS.txt)
+- **Source and build steps:** [`vault-trade-flutter/README.md`](vault-trade-flutter/README.md)
+
+The APK is signed with the Flutter debug keystore. It installs on a phone but is not Play Store signed. Allow installs from this source on your phone when asked.
 
 ## Features
 
@@ -176,14 +194,15 @@ The relay stores only opaque encrypted envelopes, session IDs and token hashes; 
 ## Project structure
 
 ```text
-electron/      Electron main process, preload bridge, local store, vault ZIP and sync service
-shared/        Types, defaults, risk/reward, ZIP, playbook, watchlist and sync protocol helpers
-src/           React renderer: views, components, services and styles
-build/         Application icon used by electron-builder
-licenses/      Third-party license texts
-public/        Favicon
-scripts/       Packaging, source archive, checksum, relay and verification scripts
-docs/          README screenshots, the sync protocol document and the reminders spec
+electron/             Electron main process, preload bridge, local store, vault ZIP and sync service
+shared/               Types, defaults, risk/reward, ZIP, playbook, watchlist and sync protocol helpers
+src/                  React renderer: views, components, services and styles
+build/                Application icon used by electron-builder
+vault-trade-flutter/  Flutter mobile app for Android (same vault files and sync protocol)
+licenses/             Third-party license texts
+public/               Favicon
+scripts/              Packaging, source archive, checksum, relay and verification scripts
+docs/                 README screenshots, the sync protocol document and the reminders spec
 ```
 
 ## Tech stack

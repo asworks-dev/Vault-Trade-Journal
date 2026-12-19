@@ -1,0 +1,1011 @@
+// Vault Trade Journal — local-first trading journal.
+// Copyright (c) 2026 AS Works.
+// Licensed under the GNU General Public License v3.0 only. See LICENSE.
+// Made by AS Works.
+import 'dart:async';
+import 'dart:math' as math;
+
+import 'package:flutter/services.dart' show Clipboard, ClipboardData;
+import 'package:material_ui/material_ui.dart';
+import 'package:qr_flutter/qr_flutter.dart';
+
+import '../data/sync_engine.dart';
+import '../data/vault_controller.dart';
+import '../theme/tokens.dart';
+import '../widgets/ui.dart';
+import 'qr_scan_screen.dart';
+
+/// Sync center: nearby LAN discovery with mutual selection, or QR pairing
+/// where one phone shows a code and the other scans it. Both transports use
+/// the desktop wire protocol and encryption.
+class SyncScreen extends StatefulWidget {
+  const SyncScreen({super.key, required this.controller});
+  final VaultController controller;
+
+  @override
+  State<SyncScreen> createState() => _SyncScreenState();
+}
+
+class _SyncScreenState extends State<SyncScreen> {
+  late String _tab;
+  final TextEditingController _manual = TextEditingController();
+
+  VaultController get controller => widget.controller;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = controller.syncReady && controller.syncEngine.state.mode == 'qr' ? 'qr' : 'lan';
+  }
+
+  @override
+  void dispose() {
+    if (controller.syncReady) {
+      final engine = controller.syncEngine;
+      if (engine.state.isActive) unawaited(engine.cancel());
+    }
+    _manual.dispose();
+    super.dispose();
+  }
+
+  Future<void> _switchTab(String tab) async {
+    if (_tab == tab || !controller.syncReady) return;
+    final engine = controller.syncEngine;
+    if (engine.state.isActive) {
+      await engine.cancel();
+      if (engine.state.phase == 'cancelled' || engine.state.phase == 'expired' || engine.state.phase == 'error') {
+        await engine.reset();
+      }
+    }
+    if (mounted) setState(() => _tab = tab);
+  }
+
+  Future<void> _scan() async {
+    final engine = controller.syncEngine;
+    final value = await Navigator.of(context).push<String>(MaterialPageRoute(builder: (_) => const QrScanScreen()));
+    if (value != null && value.isNotEmpty && mounted) {
+      await engine.scanQr(value);
+    }
+  }
+
+  Future<void> _pasteInvite() async {
+    final text = _manual.text.trim();
+    if (text.isEmpty) {
+      controller.showToast('Paste the invite link or QR text first.', tone: 'error');
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    await controller.syncEngine.scanQr(text);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return Scaffold(
+      backgroundColor: p.bg,
+      body: SafeArea(
+        bottom: false,
+        child: Column(
+          children: [
+            Container(
+              height: 58,
+              padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
+              decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border.withValues(alpha: 0.6)))),
+              child: Row(
+                children: [
+                  IconBtn(icon: Icons.arrow_back_rounded, semanticLabel: 'Back', onTap: () => Navigator.of(context).maybePop()),
+                  const SizedBox(width: 4),
+                  Expanded(child: Text('Sync', style: context.display(size: 26, height: 1))),
+                ],
+              ),
+            ),
+            Expanded(
+              child: !controller.syncReady
+                  ? const Center(child: CircularProgressIndicator())
+                  : ListenableBuilder(
+                      listenable: controller.syncEngine,
+                      builder: (context, _) {
+                        final engine = controller.syncEngine;
+                        return ListView(
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
+                          children: [
+                            SegmentedControl(
+                              semanticLabel: 'Sync method',
+                              value: _tab,
+                              options: const [SegmentOption('Nearby (LAN)', 'lan'), SegmentOption('QR code', 'qr')],
+                              onChanged: _switchTab,
+                            ),
+                            const SizedBox(height: 14),
+                            if (_tab == 'lan') ..._lanChildren(engine) else ..._qrChildren(engine),
+                          ],
+                        );
+                      },
+                    ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // ------------------------------------------------------------------- LAN
+
+  List<Widget> _lanChildren(SyncEngine engine) {
+    final state = engine.state;
+    if (state.mode != 'lan' || state.phase == 'idle') {
+      return [
+        _ModeIntro(
+          icon: Icons.wifi_tethering_rounded,
+          eyebrow: 'SAME WI-FI, DIRECT',
+          title: 'Sync nearby',
+          body: 'Both phones find each other on the local network. Select the same device on both screens and the vaults merge with end-to-end encryption.',
+          bullets: const [
+            'Nothing leaves your Wi-Fi network.',
+            'Trades merge by newest journal; strategies and stocks keep the local copy on conflict.',
+            'Includes screenshots, playbook, watchlist and settings.',
+          ],
+          buttonLabel: 'Find nearby devices',
+          onStart: () => engine.startLan(syncSettings: true),
+          preview: controller.mode == 'preview',
+        ),
+      ];
+    }
+    if (state.phase == 'error') {
+      return [
+        _ErrorCard(
+          message: state.error ?? 'Sync could not start.',
+          onRetry: () => engine.startLan(syncSettings: true),
+          onDone: engine.reset,
+        ),
+      ];
+    }
+    if (state.phase == 'done') {
+      return [_DoneCard(state: state, onDone: engine.reset)];
+    }
+    if (state.phase == 'cancelled' || state.phase == 'expired') {
+      return [
+        _EndedCard(
+          title: state.phase == 'expired' ? 'Sync timed out' : 'Sync stopped',
+          message: state.message ?? 'The sync did not finish.',
+          onRetry: () => engine.startLan(syncSettings: true),
+          onDone: engine.reset,
+        ),
+      ];
+    }
+    if (state.isTransferring || state.phase == 'transferring') {
+      return [_TransferCard(engine: engine, state: state, onCancel: engine.cancel)];
+    }
+    return [
+      _DiscoveryCard(controller: controller, engine: engine, state: state),
+    ];
+  }
+
+  // -------------------------------------------------------------------- QR
+
+  List<Widget> _qrChildren(SyncEngine engine) {
+    final p = context.vp;
+    final state = engine.state;
+    final activeQr = state.mode == 'qr' && state.phase != 'idle' && state.phase != 'cancelled' && state.phase != 'expired' && state.phase != 'error' && state.phase != 'done';
+    if (activeQr || (state.mode == 'qr' && state.phase == 'done')) {
+      if (state.phase == 'done') return [_DoneCard(state: state, onDone: engine.reset)];
+      if (state.isTransferring || state.phase == 'transferring') {
+        return [_TransferCard(engine: engine, state: state, onCancel: engine.cancel)];
+      }
+      if (state.role == 'host' && state.phase == 'confirming' && state.peerName != null) {
+        return [_ConfirmGuestCard(engine: engine, state: state)];
+      }
+      if (state.role == 'host' && state.phase == 'waiting' && state.qrPayload != null) {
+        return [_QrHostCard(engine: engine, state: state)];
+      }
+      if (state.role == 'guest' && (state.phase == 'connecting' || state.phase == 'awaiting-host')) {
+        return [_GuestWaitCard(engine: engine, state: state)];
+      }
+    }
+    return [
+      if (state.mode == 'qr' && state.phase == 'error')
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _ErrorCard(message: state.error ?? 'The invite did not work.', onDone: engine.reset),
+        ),
+      if (state.mode == 'qr' && (state.phase == 'cancelled' || state.phase == 'expired'))
+        Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: _EndedCard(title: state.phase == 'expired' ? 'Invite expired' : 'Invite closed', message: state.message ?? 'Start a new invite when you are ready.', onDone: engine.reset),
+        ),
+      _ModeIntro(
+        icon: Icons.qr_code_2_rounded,
+        eyebrow: 'PAIR TWO PHONES',
+        title: 'Show a QR',
+        body: 'Turn this phone into the host. The other phone scans the code, you confirm it, and both vaults sync. The host is the source of truth for settings.',
+        bullets: const [
+          'The invite is valid for 5 minutes and can be used once.',
+          'Both phones show the same 6-character safety code before data moves.',
+          'Works over the local network, or a relay if your build has one configured.',
+        ],
+        buttonLabel: 'Create QR invite',
+        onStart: () => engine.startQrHost(syncSettings: true),
+        preview: controller.mode == 'preview',
+      ),
+      const SizedBox(height: 12),
+      VaultCard(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 42,
+                  height: 42,
+                  decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(13)),
+                  alignment: Alignment.center,
+                  child: Icon(Icons.qr_code_scanner_rounded, size: 21, color: p.accent),
+                ),
+                const SizedBox(width: 11),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Scan a QR', style: context.sans(size: 14.5, weight: FontWeight.w800)),
+                      const SizedBox(height: 2),
+                      Text('Join another phone that is showing its invite.', style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted, height: 1.35)),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 13),
+            VaultButton(
+              label: 'Scan with camera',
+              icon: Icons.qr_code_scanner_rounded,
+              variant: VaultButtonVariant.primary,
+              expand: true,
+              onTap: _scan,
+            ),
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Expanded(child: Container(height: 1, color: p.border)),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  child: Text('OR PASTE THE INVITE', style: context.eyebrow(size: 8.8, color: p.muted)),
+                ),
+                Expanded(child: Container(height: 1, color: p.border)),
+              ],
+            ),
+            const SizedBox(height: 10),
+            TextField(
+              controller: _manual,
+              style: context.mono(size: 12, weight: FontWeight.w600),
+              decoration: InputDecoration(
+                hintText: 'vaulttrade://pair?sid=…',
+                hintStyle: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12, color: p.faint),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+                filled: true,
+                fillColor: p.isDark ? p.surfaceAlt.withValues(alpha: 0.65) : p.surface,
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.border)),
+                focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.accent, width: 1.5)),
+              ),
+            ),
+            const SizedBox(height: 8),
+            VaultButton(label: 'Use invite link', icon: Icons.link_rounded, variant: VaultButtonVariant.secondary, expand: true, onTap: _pasteInvite),
+          ],
+        ),
+      ),
+    ];
+  }
+}
+
+class _ModeIntro extends StatelessWidget {
+  const _ModeIntro({
+    required this.icon,
+    required this.eyebrow,
+    required this.title,
+    required this.body,
+    required this.bullets,
+    required this.buttonLabel,
+    required this.onStart,
+    this.preview = false,
+  });
+
+  final IconData icon;
+  final String eyebrow;
+  final String title;
+  final String body;
+  final List<String> bullets;
+  final String buttonLabel;
+  final VoidCallback onStart;
+  final bool preview;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return VaultCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 32,
+                height: 32,
+                decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(8)),
+                alignment: Alignment.center,
+                child: Icon(icon, size: 17, color: p.accent),
+              ),
+              const SizedBox(width: 9),
+              Expanded(child: Text(eyebrow, style: context.eyebrow(size: 8.6, color: p.muted))),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(title, style: context.sans(size: 18, weight: FontWeight.w800, letterSpacing: -0.2, height: 1.15)),
+          const SizedBox(height: 5),
+          Text(body, style: context.sans(size: 11.8, weight: FontWeight.w500, color: p.muted, height: 1.45)),
+          const SizedBox(height: 9),
+          for (final b in bullets)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 5),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Padding(padding: const EdgeInsets.only(top: 5), child: Container(width: 4, height: 4, decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle))),
+                  const SizedBox(width: 7),
+                  Expanded(child: Text(b, style: context.sans(size: 11.5, weight: FontWeight.w500, color: p.inkDim, height: 1.4))),
+                ],
+              ),
+            ),
+          const SizedBox(height: 7),
+          VaultButton(label: buttonLabel, icon: icon, variant: preview ? VaultButtonVariant.secondary : VaultButtonVariant.primary, expand: true, onTap: preview ? null : onStart),
+          if (preview) ...[
+            const SizedBox(height: 8),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(9),
+              decoration: BoxDecoration(color: p.isDark ? p.surfaceAlt : const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(8), border: Border.all(color: p.border)),
+              child: Text(
+                'This is the browser preview. LAN sockets, the camera and the QR host run only in the installed phone app.',
+                style: context.sans(size: 10.8, weight: FontWeight.w500, color: p.muted, height: 1.4),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _DiscoveryCard extends StatelessWidget {
+  const _DiscoveryCard({required this.controller, required this.engine, required this.state});
+  final VaultController controller;
+  final SyncEngine engine;
+  final SyncState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    final incoming = state.phase == 'peer-wants' && state.peerName != null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        VaultCard(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+          child: Row(
+            children: [
+              Container(
+                width: 42,
+                height: 42,
+                decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(13)),
+                alignment: Alignment.center,
+                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(state.phase == 'waiting-peer' ? 'Waiting for ${state.peerName ?? 'the other device'}…' : 'Looking for devices…', style: context.sans(size: 14, weight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text('This device: ${controller.device.name}', style: context.sans(size: 11.5, weight: FontWeight.w500, color: p.muted), maxLines: 1, overflow: TextOverflow.ellipsis),
+                  ],
+                ),
+              ),
+              VaultButton(label: 'Cancel', size: VaultButtonSize.xs, variant: VaultButtonVariant.ghost, onTap: engine.cancel),
+            ],
+          ),
+        ),
+        if (incoming) ...[
+          const SizedBox(height: 10),
+          Container(
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(18), border: Border.all(color: p.accent.withValues(alpha: 0.4))),
+            child: Row(
+              children: [
+                Icon(Icons.waving_hand_rounded, size: 20, color: p.accent),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text('${state.peerName} selected you. Select it below to start the sync.', style: context.sans(size: 12.5, weight: FontWeight.w700, color: p.ink, height: 1.4)),
+                ),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        Row(
+          children: [
+            Expanded(child: Text('DEVICES ON THIS NETWORK', style: context.eyebrow(color: p.accent))),
+            Text('${state.peers.length} found', style: context.mono(size: 10.5, weight: FontWeight.w700, color: p.muted)),
+          ],
+        ),
+        const SizedBox(height: 8),
+        if (state.peers.isEmpty)
+          VaultCard(
+            padding: const EdgeInsets.all(18),
+            shadow: false,
+            child: Column(
+              children: [
+                Icon(Icons.wifi_find_rounded, size: 28, color: p.muted),
+                const SizedBox(height: 8),
+                Text('No other Vault Trade device yet', style: context.sans(size: 14, weight: FontWeight.w800)),
+                const SizedBox(height: 4),
+                Text(
+                  'Keep Vault Trade open on the other phone, join the same Wi-Fi, and make sure the network allows local device discovery.',
+                  textAlign: TextAlign.center,
+                  style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted, height: 1.45),
+                ),
+              ],
+            ),
+          )
+        else
+          for (final peer in state.peers) ...[
+            _PeerTile(engine: engine, state: state, peer: peer),
+            const SizedBox(height: 8),
+          ],
+      ],
+    );
+  }
+}
+
+class _PeerTile extends StatelessWidget {
+  const _PeerTile({required this.engine, required this.state, required this.peer});
+  final SyncEngine engine;
+  final SyncState state;
+  final SyncPeerInfo peer;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    final selected = state.selectedPeerId == peer.deviceId;
+    final locked = state.phase == 'waiting-peer' || state.selectedPeerId != null;
+    return VaultCard(
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
+      child: Row(
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(color: p.surfaceAlt.withValues(alpha: p.isDark ? 0.7 : 0.7), borderRadius: BorderRadius.circular(13)),
+            alignment: Alignment.center,
+            child: Icon(peer.platform == 'Web' ? Icons.public_rounded : Icons.smartphone_rounded, size: 20, color: p.inkDim),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(child: Text(peer.deviceName, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 14, weight: FontWeight.w800))),
+                    if (peer.wantsSync) ...[
+                      const SizedBox(width: 6),
+                      Pill(label: 'Wants sync', fg: p.accent, bg: p.accentSoft, fontSize: 9, height: 19, padding: 6),
+                    ],
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Text('${peer.platform} · ${peer.deviceId.length > 12 ? peer.deviceId.substring(0, 12) : peer.deviceId}…', style: context.mono(size: 10, weight: FontWeight.w600, color: p.muted)),
+              ],
+            ),
+          ),
+          const SizedBox(width: 8),
+          if (selected)
+            Pill(label: 'Selected', fg: p.accent, bg: p.accentSoft, fontSize: 11, height: 32, padding: 10, icon: Icons.check_rounded)
+          else
+            VaultButton(
+              label: 'Select',
+              size: VaultButtonSize.sm,
+              variant: peer.wantsSync ? VaultButtonVariant.primary : VaultButtonVariant.secondary,
+              onTap: locked ? null : () => engine.selectPeer(peer.deviceId),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TransferCard extends StatelessWidget {
+  const _TransferCard({required this.engine, required this.state, required this.onCancel});
+  final SyncEngine engine;
+  final SyncState state;
+  final VoidCallback onCancel;
+
+  String _bytes(int value) {
+    if (value < 1024) return '$value B';
+    if (value < 1024 * 1024) return '${(value / 1024).toStringAsFixed(1)} KB';
+    return '${(value / (1024 * 1024)).toStringAsFixed(1)} MB';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    final progress = state.progress;
+    final ratio = progress != null && progress.total > 0 ? progress.done / progress.total : null;
+    final code = state.safetyCode;
+    return VaultCard(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(14)),
+                alignment: Alignment.center,
+                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent)),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Syncing with ${state.peerName ?? 'device'}', style: context.sans(size: 15, weight: FontWeight.w800)),
+                    const SizedBox(height: 2),
+                    Text(state.isTransferring ? 'Keep both phones open and on the same screen.' : (state.message ?? 'Preparing…'), style: context.sans(size: 11.5, weight: FontWeight.w500, color: p.muted, height: 1.35)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (code != null && code.trim().isNotEmpty) ...[
+            const SizedBox(height: 16),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+              decoration: BoxDecoration(color: p.surfaceAlt.withValues(alpha: p.isDark ? 0.5 : 0.55), borderRadius: BorderRadius.circular(16)),
+              child: Column(
+                children: [
+                  Text('SAFETY CODE · MUST MATCH ON BOTH PHONES', style: context.eyebrow(size: 8.6, color: p.muted)),
+                  const SizedBox(height: 6),
+                  Text(_groupCode(code), textAlign: TextAlign.center, style: context.mono(size: 20, weight: FontWeight.w800, letterSpacing: 2, color: p.ink)),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 16),
+          Text((progress?.label ?? (state.message ?? 'Starting')).toUpperCase(), style: context.eyebrow(size: 9, color: p.accent)),
+          const SizedBox(height: 6),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(99),
+            child: LinearProgressIndicator(
+              value: ratio?.clamp(0.0, 1.0),
+              minHeight: 9,
+              backgroundColor: p.surfaceAlt.withValues(alpha: 0.7),
+              color: p.accent,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Row(
+            children: [
+              Text(
+                progress != null && progress.bytesTotal > 0 ? '${_bytes(progress.bytesDone)} / ${_bytes(progress.bytesTotal)}' : 'Working…',
+                style: context.mono(size: 10.5, weight: FontWeight.w600, color: p.muted),
+              ),
+              const Spacer(),
+              if (progress != null && progress.total > 0) Text('${progress.done} / ${progress.total} steps', style: context.mono(size: 10.5, weight: FontWeight.w600, color: p.muted)),
+            ],
+          ),
+          if (state.held) ...[
+            const SizedBox(height: 12),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(color: p.goldSoft, borderRadius: BorderRadius.circular(13)),
+              child: Text('The invite window has passed. This transfer keeps going until it finishes.', style: context.sans(size: 11.5, weight: FontWeight.w600, color: p.inkDim, height: 1.4)),
+            ),
+          ],
+          const SizedBox(height: 14),
+          VaultButton(label: 'Stop sync', icon: Icons.stop_rounded, variant: VaultButtonVariant.danger, expand: true, onTap: onCancel),
+        ],
+      ),
+    );
+  }
+}
+
+String _groupCode(String code) {
+  final clean = code.replaceAll(RegExp(r'[^A-Za-z0-9]'), '').toUpperCase();
+  final out = <String>[];
+  for (var i = 0; i < clean.length; i += 3) {
+    out.add(clean.substring(i, math.min(i + 3, clean.length)));
+  }
+  return out.join(' ');
+}
+
+class _ConfirmGuestCard extends StatelessWidget {
+  const _ConfirmGuestCard({required this.engine, required this.state});
+  final SyncEngine engine;
+  final SyncState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    final remaining = state.remainingMs;
+    return VaultCard(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(14)),
+                alignment: Alignment.center,
+                child: Icon(Icons.devices_rounded, size: 23, color: p.accent),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('${state.peerName} wants to sync', style: context.sans(size: 15, weight: FontWeight.w800, height: 1.3)),
+                    const SizedBox(height: 2),
+                    Text('Only accept if you recognise this device.', style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text(
+            'Accepting shares this vault with ${state.peerName}. Your settings win, and this phone applies the merge rules to trades, playbook, watchlist and screenshots.',
+            style: context.sans(size: 12.5, weight: FontWeight.w500, color: p.inkDim, height: 1.5),
+          ),
+          if (remaining != null) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                Icon(Icons.timer_outlined, size: 15, color: remaining < 30000 ? p.red : p.muted),
+                const SizedBox(width: 5),
+                Text('Invite window ${formatCountdown(remaining)}', style: context.mono(size: 11, weight: FontWeight.w700, color: remaining < 30000 ? p.red : p.muted)),
+              ],
+            ),
+          ],
+          const SizedBox(height: 16),
+          Row(
+            children: [
+              Expanded(
+                child: VaultButton(label: 'Reject', variant: VaultButtonVariant.danger, expand: true, onTap: () => engine.confirmGuest(false)),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 2,
+                child: VaultButton(label: 'Accept & sync', icon: Icons.check_rounded, variant: VaultButtonVariant.primary, expand: true, onTap: () => engine.confirmGuest(true)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _QrHostCard extends StatelessWidget {
+  const _QrHostCard({required this.engine, required this.state});
+  final SyncEngine engine;
+  final SyncState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    final remaining = state.remainingMs ?? 0;
+    final total = 300000.0;
+    final urgent = remaining < 30000;
+    final size = math.min(236.0, MediaQuery.sizeOf(context).width - 140);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        VaultCard(
+          padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+          child: Column(
+            children: [
+              Row(
+                children: [
+                  Expanded(child: Text('SCAN THIS CODE', style: context.eyebrow(size: 9.2, color: p.accent))),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(color: (urgent ? p.red : p.accent).withValues(alpha: 0.12), borderRadius: BorderRadius.circular(99)),
+                    child: Row(
+                      children: [
+                        Icon(Icons.timer_outlined, size: 13, color: urgent ? p.red : p.accent),
+                        const SizedBox(width: 4),
+                        Text(formatCountdown(remaining), style: context.mono(size: 11.5, weight: FontWeight.w800, color: urgent ? p.red : p.accent)),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 18, offset: Offset(0, 6))]),
+                child: QrImageView(
+                  data: state.qrPayload!,
+                  version: QrVersions.auto,
+                  size: size,
+                  backgroundColor: Colors.white,
+                  errorCorrectionLevel: QrErrorCorrectLevel.M,
+                  padding: EdgeInsets.zero,
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text('Open Vault Trade on the other phone, go to Settings → Sync → QR code, and scan this code.', textAlign: TextAlign.center, style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted, height: 1.42)),
+              const SizedBox(height: 10),
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(value: (remaining / total).clamp(0.0, 1.0), minHeight: 5, backgroundColor: p.surfaceAlt.withValues(alpha: 0.7), color: urgent ? p.red : p.accent),
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Expanded(
+                    child: VaultButton(
+                      label: 'Copy invite link',
+                      icon: Icons.copy_rounded,
+                      size: VaultButtonSize.sm,
+                      variant: VaultButtonVariant.secondary,
+                      onTap: () async {
+                        await Clipboard.setData(ClipboardData(text: state.qrPayload!));
+                        if (context.mounted) {
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invite link copied.'), behavior: SnackBarBehavior.floating));
+                        }
+                      },
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(child: VaultButton(label: 'Cancel', size: VaultButtonSize.sm, variant: VaultButtonVariant.ghost, onTap: engine.cancel)),
+                ],
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        Center(child: Text('Waiting for a device to scan… This invite works once and expires in 5 minutes.', textAlign: TextAlign.center, style: context.sans(size: 11.5, weight: FontWeight.w500, color: p.muted, height: 1.4))),
+      ],
+    );
+  }
+}
+
+class _GuestWaitCard extends StatelessWidget {
+  const _GuestWaitCard({required this.engine, required this.state});
+  final SyncEngine engine;
+  final SyncState state;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    final remaining = state.remainingMs;
+    return VaultCard(
+      padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(14)),
+                alignment: Alignment.center,
+                child: SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent)),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(state.phase == 'awaiting-host' ? 'Waiting for ${state.peerName ?? 'the host'} to confirm…' : 'Connecting to the host…', style: context.sans(size: 15, weight: FontWeight.w800, height: 1.3)),
+                    const SizedBox(height: 2),
+                    Text('Ask the other phone to accept the request.', style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted)),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          if (remaining != null) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(Icons.timer_outlined, size: 15, color: p.muted),
+                const SizedBox(width: 5),
+                Text('Invite window ${formatCountdown(remaining)}', style: context.mono(size: 11, weight: FontWeight.w700, color: p.muted)),
+              ],
+            ),
+          ],
+          const SizedBox(height: 14),
+          VaultButton(label: 'Cancel', icon: Icons.stop_rounded, variant: VaultButtonVariant.danger, expand: true, onTap: engine.cancel),
+        ],
+      ),
+    );
+  }
+}
+
+class _DoneCard extends StatelessWidget {
+  const _DoneCard({required this.state, required this.onDone});
+  final SyncState state;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    final r = state.result;
+    return VaultCard(
+      padding: const EdgeInsets.fromLTRB(18, 22, 18, 18),
+      child: Column(
+        children: [
+          Container(
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(color: p.greenSoft, borderRadius: BorderRadius.circular(19)),
+            alignment: Alignment.center,
+            child: Icon(Icons.check_rounded, size: 30, color: p.green),
+          ),
+          const SizedBox(height: 12),
+          Text('Sync complete', style: context.display(size: 30)),
+          const SizedBox(height: 5),
+          Text(
+            r == null ? 'Both vaults are up to date.' : syncSummaryMessage(r),
+            textAlign: TextAlign.center,
+            style: context.sans(size: 13, weight: FontWeight.w600, color: p.inkDim, height: 1.48),
+          ),
+          if (r != null) ...[
+            const SizedBox(height: 16),
+            Row(
+              children: [
+                Expanded(child: _CountTile(label: 'Trades in', value: r.receivedTrades)),
+                const SizedBox(width: 7),
+                Expanded(child: _CountTile(label: 'Trades out', value: r.sentTrades)),
+              ],
+            ),
+            const SizedBox(height: 7),
+            Row(
+              children: [
+                Expanded(child: _CountTile(label: 'Strategies in', value: r.receivedStrategies)),
+                const SizedBox(width: 7),
+                Expanded(child: _CountTile(label: 'Strategies out', value: r.sentStrategies)),
+              ],
+            ),
+            const SizedBox(height: 7),
+            Row(
+              children: [
+                Expanded(child: _CountTile(label: 'Stocks in', value: r.receivedWatchlist)),
+                const SizedBox(width: 7),
+                Expanded(child: _CountTile(label: 'Stocks out', value: r.sentWatchlist)),
+              ],
+            ),
+            const SizedBox(height: 7),
+            Row(
+              children: [
+                Expanded(child: _CountTile(label: 'Screenshots in', value: r.receivedScreenshots)),
+                const SizedBox(width: 7),
+                Expanded(child: _CountTile(label: 'Screenshots out', value: r.sentScreenshots)),
+              ],
+            ),
+            if (r.settingsApplied) ...[
+              const SizedBox(height: 10),
+              Pill(label: 'Settings synced from the other device', fg: p.accent, bg: p.accentSoft, fontSize: 11, height: 28, padding: 11, icon: Icons.tune_rounded),
+            ],
+          ],
+          const SizedBox(height: 18),
+          VaultButton(label: 'Done', icon: Icons.check_rounded, variant: VaultButtonVariant.primary, expand: true, onTap: onDone),
+        ],
+      ),
+    );
+  }
+}
+
+class _CountTile extends StatelessWidget {
+  const _CountTile({required this.label, required this.value});
+  final String label;
+  final int value;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+      decoration: BoxDecoration(color: p.surfaceAlt.withValues(alpha: p.isDark ? 0.45 : 0.5), borderRadius: BorderRadius.circular(13)),
+      child: Row(
+        children: [
+          Expanded(child: Text(label, style: context.sans(size: 11.5, weight: FontWeight.w600, color: p.muted))),
+          Text('$value', style: context.mono(size: 13, weight: FontWeight.w800)),
+        ],
+      ),
+    );
+  }
+}
+
+class _ErrorCard extends StatelessWidget {
+  const _ErrorCard({required this.message, this.onRetry, required this.onDone});
+  final String message;
+  final VoidCallback? onRetry;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return VaultCard(
+      padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+      child: Column(
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(color: p.redSoft, borderRadius: BorderRadius.circular(18)),
+            alignment: Alignment.center,
+            child: Icon(Icons.portable_wifi_off_rounded, size: 27, color: p.red),
+          ),
+          const SizedBox(height: 12),
+          Text('Sync did not finish', style: context.display(size: 28)),
+          const SizedBox(height: 6),
+          Text(message, textAlign: TextAlign.center, style: context.sans(size: 13, weight: FontWeight.w500, color: p.inkDim, height: 1.48)),
+          const SizedBox(height: 16),
+          if (onRetry != null) ...[
+            VaultButton(label: 'Try again', icon: Icons.refresh_rounded, variant: VaultButtonVariant.primary, expand: true, onTap: onRetry),
+            const SizedBox(height: 8),
+          ],
+          VaultButton(label: 'Close', variant: VaultButtonVariant.secondary, expand: true, onTap: onDone),
+        ],
+      ),
+    );
+  }
+}
+
+class _EndedCard extends StatelessWidget {
+  const _EndedCard({required this.title, required this.message, this.onRetry, required this.onDone});
+  final String title;
+  final String message;
+  final VoidCallback? onRetry;
+  final VoidCallback onDone;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return VaultCard(
+      padding: const EdgeInsets.fromLTRB(18, 20, 18, 18),
+      child: Column(
+        children: [
+          Container(
+            width: 54,
+            height: 54,
+            decoration: BoxDecoration(color: p.goldSoft, borderRadius: BorderRadius.circular(18)),
+            alignment: Alignment.center,
+            child: Icon(Icons.timer_off_outlined, size: 27, color: p.gold),
+          ),
+          const SizedBox(height: 12),
+          Text(title, style: context.display(size: 28), textAlign: TextAlign.center),
+          const SizedBox(height: 6),
+          Text(message, textAlign: TextAlign.center, style: context.sans(size: 13, weight: FontWeight.w500, color: p.inkDim, height: 1.48)),
+          const SizedBox(height: 16),
+          if (onRetry != null) ...[
+            VaultButton(label: 'Start again', icon: Icons.refresh_rounded, variant: VaultButtonVariant.primary, expand: true, onTap: onRetry),
+            const SizedBox(height: 8),
+          ],
+          VaultButton(label: 'Close', variant: VaultButtonVariant.secondary, expand: true, onTap: onDone),
+        ],
+      ),
+    );
+  }
+}

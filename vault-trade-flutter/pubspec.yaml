@@ -1,0 +1,59 @@
+name: vault_trade_flutter
+description: "Vault Trade Journal — local-first trading journal for mobile. Flutter port of the Vault Trade Journal desktop app."
+publish_to: 'none'
+version: 3.0.0+3
+
+environment:
+  sdk: ^3.14.0
+
+dependencies:
+  flutter:
+    sdk: flutter
+  material_ui: ^1.1.0
+  cupertino_icons: ^1.0.8
+  archive: ^4.7.1
+  file_picker: ^13.6.3
+  image_picker: ^1.2.4
+  path: ^1.9.1
+  path_provider: ^2.1.6
+  share_plus: ^13.3.1
+  web: ^1.1.2
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^7.5.1
+  flutter_local_notifications: ^23.2.0
+  timezone: ^0.11.2
+  flutter_timezone: ^5.1.1
+  cryptography: ^2.9.0
+  crypto: ^3.0.8
+  http: ^1.7.0
+  pdf: ^3.14.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/monogram_dark.png
+    - assets/monogram_light.png
+    - assets/app_icon.png
+    - assets/fonts/InstrumentSerif-Regular.ttf
+    - assets/fonts/Manrope.ttf
+    - assets/fonts/JetBrainsMono.ttf
+    - LICENSE
+    - THIRD-PARTY-NOTICES.md
+    - licenses/InstrumentSerif-OFL.txt
+    - licenses/Manrope-OFL.txt
+    - licenses/JetBrainsMono-OFL.txt
+  fonts:
+    - family: InstrumentSerif
+      fonts:
+        - asset: assets/fonts/InstrumentSerif-Regular.ttf
+    - family: Manrope
+      fonts:
+        - asset: assets/fonts/Manrope.ttf
+    - family: JetBrainsMono
+      fonts:
+        - asset: assets/fonts/JetBrainsMono.ttf
