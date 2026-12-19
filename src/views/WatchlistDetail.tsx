@@ -5,11 +5,12 @@
  * Made by AS Works.
  */
 import { Fragment, useEffect, useRef, useState, type DragEvent, type KeyboardEvent } from 'react';
-import { ArrowLeft, Check, ImagePlus, Share2, Star, Trash2, X } from 'lucide-react';
+import { ArrowLeft, Bell, Check, ImagePlus, Share2, Star, Trash2, X } from 'lucide-react';
 import { uid } from '../../shared/defaults';
 import { WATCH_LIMITS, type WatchItem } from '../../shared/watchlist';
 import { Select } from '../components/Select';
 import { timestamp } from '../services/format';
+import { formatReminderSlot, parseReminderSlot } from '../services/reminders';
 import { attachImageFiles } from '../services/imageAttach';
 import {
   BIAS_OPTIONS,
@@ -113,6 +114,107 @@ function PriceLadder({ item }: { item: WatchItem }) {
         </Fragment>
       ))}
     </div>
+  );
+}
+
+function ReminderCard({ item, onUpdate }: { item: WatchItem; onUpdate: (patch: Partial<WatchItem>) => void }) {
+  const slot = parseReminderSlot(item.reminderDate, item.reminderTime);
+  const key = slot ? slot.key : '';
+  const sent = item.reminderOn && key !== '' && item.reminderFiredFor === key;
+  const past = slot !== null && slot.at.getTime() < Date.now();
+  // Editing any reminder field re-arms it: the fired marker is cleared.
+  const update = (patch: Partial<WatchItem>) => onUpdate({ ...patch, reminderFiredFor: '' });
+
+  let status = 'Turn on the switch and pick a date and time.';
+  let tone = 'is-muted';
+  if (item.reminderOn) {
+    if (!slot) {
+      status =
+        item.reminderDate || item.reminderTime
+          ? 'Add both a date and a time.'
+          : 'Pick a date and time for this reminder.';
+      tone = 'is-warn';
+    } else if (sent) {
+      status = `Reminder sent for ${formatReminderSlot(slot)}.`;
+    } else if (past) {
+      status = `${formatReminderSlot(slot)} has passed. Pick a new date or time to re-arm it.`;
+      tone = 'is-warn';
+    } else {
+      status = `Scheduled for ${formatReminderSlot(slot)}.`;
+    }
+  }
+
+  return (
+    <section className="card wl-detail-card wl-reminder-card">
+      <header className="wl-card-head">
+        <h3>
+          <Bell size={13} className="wl-reminder-icon" />
+          Reminder
+        </h3>
+        <label
+          className={`switch${item.reminderOn ? ' is-on' : ''}`}
+          title={item.reminderOn ? 'Turn this reminder off' : 'Turn this reminder on'}
+        >
+          <input
+            type="checkbox"
+            role="switch"
+            checked={item.reminderOn}
+            aria-label={`Remind me about ${item.symbol}`}
+            onChange={(event) => {
+              const on = event.target.checked;
+              if (on && typeof Notification !== 'undefined' && Notification.permission === 'default') {
+                void Notification.requestPermission().catch(() => undefined);
+              }
+              update({ reminderOn: on });
+            }}
+          />
+          <span className="switch-thumb" />
+        </label>
+      </header>
+      <div className="wl-card-body wl-reminder-body">
+        <div className="wl-reminder-row">
+          <label className="wl-field">
+            <span className="eyebrow">Date</span>
+            <input
+              className="wl-input"
+              type="date"
+              value={item.reminderDate}
+              aria-label="Reminder date"
+              onChange={(event) => update({ reminderDate: event.target.value })}
+            />
+          </label>
+          <label className="wl-field">
+            <span className="eyebrow">Time</span>
+            <input
+              className="wl-input mono"
+              type="time"
+              value={item.reminderTime}
+              aria-label="Reminder time"
+              onChange={(event) => update({ reminderTime: event.target.value })}
+            />
+          </label>
+        </div>
+        <label className="wl-field">
+          <span className="eyebrow">Note (optional)</span>
+          <input
+            className="wl-input"
+            value={item.reminderNote}
+            maxLength={WATCH_LIMITS.reminderNote}
+            placeholder="e.g. Check the open above 112.40"
+            aria-label="Reminder note"
+            autoComplete="off"
+            onChange={(event) => update({ reminderNote: event.target.value })}
+          />
+        </label>
+        <p className={`wl-reminder-status ${tone}`} role="status">
+          {status}
+        </p>
+        <p className="wl-reminder-hint">
+          Uses this computer&apos;s clock while Vault Trade is open. The mobile app will schedule the same
+          reminder.
+        </p>
+      </div>
+    </section>
   );
 }
 
@@ -459,6 +561,8 @@ export function WatchlistDetail({
         </div>
 
         <aside className="wl-detail-side">
+          <ReminderCard item={item} onUpdate={onUpdate} />
+
           <section className="card wl-detail-card">
             <header className="wl-card-head">
               <h3>Waiting for</h3>

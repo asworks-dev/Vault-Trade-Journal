@@ -10,7 +10,7 @@
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-2f855a?style=flat-square" alt="License: GPL-3.0-only"></a>
-    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v2.1.0"><img src="https://img.shields.io/badge/release-2.1.0-0f766e?style=flat-square" alt="Release 2.1.0"></a>
+    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v2.2.0"><img src="https://img.shields.io/badge/release-2.2.0-0f766e?style=flat-square" alt="Release 2.2.0"></a>
     <img src="https://img.shields.io/badge/platform-Windows%20x64-334155?style=flat-square" alt="Platform: Windows x64">
   </p>
 
@@ -78,10 +78,10 @@ Get the latest release from [github.com/asworks-dev/Vault-Trade-Journal/releases
 
 | Release asset | What it is |
 | --- | --- |
-| `Vault-Trade-Journal-Setup-2.1.0.exe` | **Windows installer (EXE).** Per-user setup for Windows 10/11 x64. No administrator rights needed, and uninstalling keeps your journal data. |
-| `Vault-Trade-Journal-2.1.0-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
-| `Vault-Trade-Journal-2.1.0-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
-| `Vault-Trade-Journal-2.1.0-source.tar.gz` | **Source snapshot.** Clean `git archive` of tag `v2.1.0`; no `node_modules`, build output, local data or development files. |
+| `Vault-Trade-Journal-Setup-2.2.0.exe` | **Windows installer (EXE).** Per-user setup for Windows 10/11 x64. No administrator rights needed, and uninstalling keeps your journal data. |
+| `Vault-Trade-Journal-2.2.0-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
+| `Vault-Trade-Journal-2.2.0-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
+| `Vault-Trade-Journal-2.2.0-source.tar.gz` | **Source snapshot.** Clean `git archive` of tag `v2.2.0`; no `node_modules`, build output, local data or development files. |
 | `SHA256SUMS.txt` | **Checksums.** SHA-256 hashes for the four files above. |
 
 **First launch**
@@ -93,8 +93,8 @@ Get the latest release from [github.com/asworks-dev/Vault-Trade-Journal/releases
 The Windows builds are not code-signed, so SmartScreen may ask you to confirm the first launch. To check a download, compare its hash with `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\Vault-Trade-Journal-Setup-2.1.0.exe -Algorithm SHA256
-Get-FileHash .\Vault-Trade-Journal-2.1.0-win-x64.msi -Algorithm SHA256
+Get-FileHash .\Vault-Trade-Journal-Setup-2.2.0.exe -Algorithm SHA256
+Get-FileHash .\Vault-Trade-Journal-2.2.0-win-x64.msi -Algorithm SHA256
 ```
 
 ## Features
@@ -104,6 +104,7 @@ Get-FileHash .\Vault-Trade-Journal-2.1.0-win-x64.msi -Algorithm SHA256
 - **Playbook & Rules.** Build a strategy library with a thesis, market profile, rule sections, a pre-trade checklist and reference screenshots. Create, edit, delete and share any strategy as a PDF.
 - **All-Time Analysis.** Review your full history or a 12-month, 90-day or 30-day window with net P&L, expectancy, drawdown, recovery factor, best and worst day, equity curve, outcome mix, monthly and weekday rhythm, streaks, R-multiple buckets and a symbol leaderboard. Export any range as a PDF.
 - **Watchlist.** Track stocks through Planned, Watching, Entered, Exited and Passed states with bias, session, catalyst, review date, entry/stop/take-profit/exit levels, triggers, notes and screenshots. Search, filter, sort, pin and export the list or a stock sheet as a PDF.
+- **Watchlist reminders.** Set a reminder on any stock with a local date, time and optional note. While the app is open on the computer, it checks the local clock and pops up a reminder (and a system notification when allowed) with the ticker, status, levels and your note. Reminders only fire while the app is running; the mobile app integration is specified in [docs/reminders.md](docs/reminders.md).
 - **Consistency map.** A full-year activity heat map with previous and next year browsing, so your history keeps working year after year.
 - **Trade composer.** Record the signed result, symbol, entry price, stop loss, shares, percentage of the move captured, up to ten take-profit targets, entry and exit times and notes. The highest target is the exit price; leave risk/reward empty and it is calculated from entry, stop loss and the highest target. The journal uses a long-only trade model.
 - **Screenshots.** Attach multiple screenshots to a trade or reference image by file picker, drag and drop or paste (PNG, JPEG or WebP, up to 8 MB each). Open the full-screen gallery and move through images with the arrow keys.
@@ -151,7 +152,7 @@ npm run verify    # source, documentation and build checks (run after npm run bu
 
 ```bash
 npm run make
-npm run source:archive   # release/Vault-Trade-Journal-2.1.0-source.tar.gz from git HEAD
+npm run source:archive   # release/Vault-Trade-Journal-2.2.0-source.tar.gz from git HEAD
 npm run checksums        # release/SHA256SUMS.txt for the EXE, MSI, ZIP and source archive
 npm run verify
 node scripts/verify-release.mjs assets
@@ -182,12 +183,12 @@ build/         Application icon used by electron-builder
 licenses/      Third-party license texts
 public/        Favicon
 scripts/       Packaging, source archive, checksum, relay and verification scripts
-docs/          README screenshots and the sync protocol document
+docs/          README screenshots, the sync protocol document and the reminders spec
 ```
 
 ## Tech stack
 
-Electron 33, React 18, TypeScript 5, Vite 6, lucide-react, jsQR and qrcode-generator, with no UI framework and no cloud backend. Data is stored atomically as JSON files on disk. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled components and licenses.
+Electron 33, React 18, TypeScript 5, Vite 6, lucide-react, jsQR and qrcode-generator, with no UI framework and no cloud backend. Data is stored atomically as JSON files on disk. Exported PDFs embed Roboto and Roboto Mono so every viewer draws the same characters. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled components and licenses.
 
 ## License
 
@@ -201,4 +202,4 @@ Third-party components keep their own licenses; see [THIRD-PARTY-NOTICES.md](THI
 
 ## Credits
 
-Designed and built by **AS Works** ([github.com/asworks-dev](https://github.com/asworks-dev)). Made with Electron, React, Vite, lucide-react, jsQR and qrcode-generator. Vault Trade Journal is an independent project and is not affiliated with any broker, exchange or market-data provider.
+Designed and built by **AS Works** ([github.com/asworks-dev](https://github.com/asworks-dev)). Made with Electron, React, Vite, lucide-react, jsQR, qrcode-generator, Roboto and Roboto Mono. Vault Trade Journal is an independent project and is not affiliated with any broker, exchange or market-data provider.
