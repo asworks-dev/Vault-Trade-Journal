@@ -218,15 +218,40 @@ class _WatchEditorScreenState extends State<WatchEditorScreen> {
         child: Column(
           children: [
             Container(
-              height: 58,
-              padding: const EdgeInsets.fromLTRB(8, 0, 10, 0),
-              decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border.withValues(alpha: 0.6)))),
+              height: 52,
+              padding: const EdgeInsets.fromLTRB(6, 0, 10, 0),
+              decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border))),
               child: Row(
                 children: [
-                  IconBtn(icon: Icons.close_rounded, semanticLabel: 'Close stock editor', onTap: () => Navigator.of(context).maybePop()),
+                  IconBtn(icon: Icons.arrow_back_ios_new_rounded, semanticLabel: 'Close stock editor', size: 38, iconSize: 16, onTap: () => Navigator.of(context).maybePop()),
                   const SizedBox(width: 4),
-                  Expanded(child: Text(_isEdit ? 'Edit stock' : 'New stock', style: context.display(size: 26, height: 1))),
-                  VaultButton(label: _saving ? 'Saving…' : 'Save', icon: Icons.check_rounded, size: VaultButtonSize.sm, variant: VaultButtonVariant.primary, busy: _saving, onTap: _save),
+                  Expanded(
+                    child: Text(
+                      _isEdit ? 'Edit stock' : 'New stock',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: context.sans(size: 16, weight: FontWeight.w800, letterSpacing: -0.2, height: 1.1),
+                    ),
+                  ),
+                  Semantics(
+                    button: true,
+                    label: _saving ? 'Saving' : 'Done',
+                    child: Pressable(
+                      onTap: _saving ? null : _save,
+                      excludeSemantics: true,
+                      pressedScale: 0.95,
+                      child: Container(
+                        height: 36,
+                        constraints: const BoxConstraints(minWidth: 64),
+                        padding: const EdgeInsets.symmetric(horizontal: 15),
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(color: p.accent, borderRadius: BorderRadius.circular(10)),
+                        child: _saving
+                            ? SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: p.onAccent))
+                            : Text('Done', style: context.sans(size: 13, weight: FontWeight.w800, color: p.onAccent, height: 1.1)),
+                      ),
+                    ),
+                  ),
                 ],
               ),
             ),

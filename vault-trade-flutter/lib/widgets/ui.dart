@@ -80,9 +80,13 @@ class _PressableState extends State<Pressable> {
         selected: widget.selected,
         label: widget.semanticLabel,
         hint: widget.semanticHint,
-        child: widget.excludeSemantics ? ExcludeSemantics(child: child) : child,
+        onTap: enabled ? widget.onTap : null,
+        onLongPress: enabled ? widget.onLongPress : null,
+        // The label describes the control, so the visual children stay quiet.
+        child: ExcludeSemantics(child: child),
       );
     }
+    if (widget.excludeSemantics) return ExcludeSemantics(child: child);
     if (!widget.button) return child;
     return Semantics(button: true, enabled: enabled, container: true, child: child);
   }
@@ -117,11 +121,11 @@ class VaultButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.vp;
-    final height = switch (size) { VaultButtonSize.md => 44.0, VaultButtonSize.sm => 36.0, VaultButtonSize.xs => 30.0 };
-    final hPad = switch (size) { VaultButtonSize.md => 16.0, VaultButtonSize.sm => 12.0, VaultButtonSize.xs => 9.0 };
-    final fontSize = switch (size) { VaultButtonSize.md => 13.0, VaultButtonSize.sm => 12.0, VaultButtonSize.xs => 11.0 };
-    final iconSize = switch (size) { VaultButtonSize.md => 16.0, VaultButtonSize.sm => 14.0, VaultButtonSize.xs => 12.0 };
-    final radius = 9.0;
+    final height = switch (size) { VaultButtonSize.md => 46.0, VaultButtonSize.sm => 38.0, VaultButtonSize.xs => 32.0 };
+    final hPad = switch (size) { VaultButtonSize.md => 18.0, VaultButtonSize.sm => 13.0, VaultButtonSize.xs => 10.0 };
+    final fontSize = switch (size) { VaultButtonSize.md => 13.5, VaultButtonSize.sm => 12.5, VaultButtonSize.xs => 11.5 };
+    final iconSize = switch (size) { VaultButtonSize.md => 17.0, VaultButtonSize.sm => 15.0, VaultButtonSize.xs => 13.0 };
+    final radius = 12.0;
 
     Color bg;
     Color fg;
@@ -140,9 +144,9 @@ class VaultButton extends StatelessWidget {
         fg = p.inkDim;
         border = Colors.transparent;
       case VaultButtonVariant.danger:
-        bg = p.redSoft;
+        bg = p.isDark ? p.red.withValues(alpha: 0.12) : p.redSoft;
         fg = p.red;
-        border = p.red.withValues(alpha: p.isDark ? 0.4 : 0.28);
+        border = p.red.withValues(alpha: p.isDark ? 0.45 : 0.3);
     }
 
     final enabled = onTap != null && !busy;
@@ -225,7 +229,7 @@ class IconBtn extends StatelessWidget {
     final visual = Container(
       width: size,
       height: size,
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(10), border: Border.all(color: border)),
+      decoration: BoxDecoration(color: bg, shape: BoxShape.circle, border: Border.all(color: border)),
       alignment: Alignment.center,
       child: badge == null
           ? Icon(icon, size: iconSize, color: fg)
@@ -305,7 +309,7 @@ class SegmentedControl extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.semanticLabel,
-    this.height = 42,
+    this.height = 44,
   });
 
   final List<SegmentOption> options;
@@ -321,8 +325,8 @@ class SegmentedControl extends StatelessWidget {
       height: height,
       padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
-        color: p.isDark ? p.surfaceAlt : p.surface,
-        borderRadius: BorderRadius.circular(10),
+        color: p.isDark ? p.surfaceAlt.withValues(alpha: 0.75) : p.surface,
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(color: p.border),
       ),
       child: Row(
@@ -340,9 +344,9 @@ class SegmentedControl extends StatelessWidget {
                   curve: Curves.easeOutCubic,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: option.value == value ? (p.isDark ? p.surface : p.accentSoft) : Colors.transparent,
-                    borderRadius: BorderRadius.circular(7),
-                    border: Border.all(color: option.value == value ? p.accent.withValues(alpha: p.isDark ? 0.45 : 0.25) : Colors.transparent),
+                    color: option.value == value ? p.accentSoft : Colors.transparent,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: option.value == value ? p.accent.withValues(alpha: 0.38) : Colors.transparent),
                   ),
                   child: Text(
                     option.label,
@@ -351,7 +355,7 @@ class SegmentedControl extends StatelessWidget {
                     style: context.sans(
                       size: 12.5,
                       weight: option.value == value ? FontWeight.w700 : FontWeight.w600,
-                      color: option.value == value ? p.ink : p.muted,
+                      color: option.value == value ? (p.isDark ? p.accent : p.accent) : p.muted,
                     ),
                   ),
                 ),
@@ -369,8 +373,8 @@ class VaultCard extends StatelessWidget {
   const VaultCard({
     super.key,
     required this.child,
-    this.padding = const EdgeInsets.all(14),
-    this.radius = 14,
+    this.padding = const EdgeInsets.all(16),
+    this.radius = 16,
     this.color,
     this.borderColor,
     this.onTap,
@@ -509,8 +513,8 @@ class VaultSheet extends StatelessWidget {
       constraints: BoxConstraints(maxHeight: media.size.height * 0.92),
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(18)),
-        border: Border(top: BorderSide(color: p.border)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+        border: Border(top: BorderSide(color: p.borderStrong)),
       ),
       child: SafeArea(
         top: false,
@@ -523,9 +527,9 @@ class VaultSheet extends StatelessWidget {
               padding: const EdgeInsets.fromLTRB(20, 14, 12, 12),
               child: Row(
                 children: [
-                  Expanded(child: Text(title, style: context.display(size: 27))),
+                  Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 18, weight: FontWeight.w800, letterSpacing: -0.3))),
                   ?trailing,
-                  IconBtn(icon: Icons.close_rounded, semanticLabel: 'Close', onTap: () => Navigator.of(context).maybePop(), size: 40),
+                  IconBtn(icon: Icons.close_rounded, semanticLabel: 'Close', onTap: () => Navigator.of(context).maybePop(), size: 38, iconSize: 19),
                 ],
               ),
             ),
@@ -566,58 +570,104 @@ Future<bool> showConfirmDialog({
   String cancelLabel = 'Cancel',
   bool destructive = false,
 }) async {
-  final p = context.vp;
-  final result = await showDialog<bool>(
+  final result = await showVaultSheet<bool>(
     context: context,
-    barrierColor: Colors.black.withValues(alpha: 0.5),
-    builder: (ctx) => Semantics(
-      namesRoute: true,
-      container: true,
-      label: '$title. $message',
-      child: Dialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-        backgroundColor: p.surface,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14), side: BorderSide(color: p.border)),
-        child: Padding(
-          padding: const EdgeInsets.all(18),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(title, style: context.display(size: 26)),
-              const SizedBox(height: 8),
-              Text(message, style: context.sans(size: 13.5, color: p.inkDim, height: 1.45, weight: FontWeight.w500)),
-              const SizedBox(height: 18),
-              Row(
-                children: [
-                  Expanded(
-                    child: VaultButton(
-                      label: cancelLabel,
-                      variant: VaultButtonVariant.secondary,
-                      size: VaultButtonSize.sm,
-                      expand: true,
-                      onTap: () => Navigator.of(ctx).pop(false),
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: VaultButton(
-                      label: confirmLabel,
-                      variant: destructive ? VaultButtonVariant.danger : VaultButtonVariant.primary,
-                      size: VaultButtonSize.sm,
-                      expand: true,
-                      onTap: () => Navigator.of(ctx).pop(true),
-                    ),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ),
-      ),
+    builder: (ctx) => _ConfirmSheet(
+      title: title,
+      message: message,
+      confirmLabel: confirmLabel,
+      cancelLabel: cancelLabel,
+      destructive: destructive,
     ),
   );
   return result ?? false;
+}
+
+class _ConfirmSheet extends StatelessWidget {
+  const _ConfirmSheet({required this.title, required this.message, required this.confirmLabel, required this.cancelLabel, required this.destructive});
+  final String title, message, confirmLabel, cancelLabel;
+  final bool destructive;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return Semantics(
+      namesRoute: true,
+      container: true,
+      label: '$title. $message',
+      child: Container(
+        decoration: BoxDecoration(
+          color: p.surface,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          border: Border(top: BorderSide(color: p.borderStrong)),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(20, 10, 20, 22),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(child: Container(width: 38, height: 4, decoration: BoxDecoration(color: p.borderStrong, borderRadius: BorderRadius.circular(99)))),
+                const SizedBox(height: 18),
+                Text(title, style: context.sans(size: 18, weight: FontWeight.w800, letterSpacing: -0.25, height: 1.2)),
+                const SizedBox(height: 8),
+                Text(message, style: context.sans(size: 13, color: p.muted, height: 1.5, weight: FontWeight.w500)),
+                const SizedBox(height: 20),
+                Row(
+                  children: [
+                    Expanded(
+                      child: VaultButton(
+                        label: cancelLabel,
+                        variant: VaultButtonVariant.secondary,
+                        expand: true,
+                        onTap: () => Navigator.of(context).pop(false),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: destructive
+                          ? _DangerButton(label: confirmLabel, onTap: () => Navigator.of(context).pop(true))
+                          : VaultButton(
+                              label: confirmLabel,
+                              variant: VaultButtonVariant.primary,
+                              expand: true,
+                              onTap: () => Navigator.of(context).pop(true),
+                            ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Solid red destructive action (radius 12, height 46).
+class _DangerButton extends StatelessWidget {
+  const _DangerButton({required this.label, required this.onTap});
+  final String label;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: label,
+      excludeSemantics: true,
+      child: Container(
+        height: 46,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(color: p.red, borderRadius: BorderRadius.circular(12)),
+        child: Text(label, style: context.sans(size: 13.5, weight: FontWeight.w700, color: Colors.white, height: 1.1)),
+      ),
+    );
+  }
 }
 
 class VaultField extends StatelessWidget {
@@ -675,6 +725,7 @@ class VaultField extends StatelessWidget {
       textCapitalization: textCapitalization,
       autofocus: autofocus,
       enabled: enabled,
+      maxLines: maxLines,
       maxLength: maxLength,
       onChanged: onChanged,
       inputFormatters: inputFormatters,
@@ -697,21 +748,21 @@ class VaultField extends StatelessWidget {
         errorStyle: context.sans(size: 11.5, color: p.red, weight: FontWeight.w600),
         counterText: '',
         hintStyle: context.sans(size: 14.5, color: p.faint, weight: FontWeight.w500),
-        contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+        contentPadding: EdgeInsets.symmetric(horizontal: 13, vertical: maxLines > 1 ? 12 : 13),
         filled: true,
-        fillColor: enabled ? p.surfaceAlt : p.surfaceAlt.withValues(alpha: 0.5),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.border)),
-        disabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.border.withValues(alpha: 0.5))),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.accent, width: 1.5)),
-        errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.red)),
-        focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.red, width: 1.5)),
+        fillColor: enabled ? p.surface : p.surfaceAlt.withValues(alpha: 0.5),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.borderStrong.withValues(alpha: p.isDark ? 0.85 : 1))),
+        disabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.border)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.accent, width: 1.5)),
+        errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.red)),
+        focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.red, width: 1.5)),
       ),
     );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label.toUpperCase(), style: context.eyebrow(size: 10)),
+        Text(label.toUpperCase(), style: context.eyebrow(size: 10.5)),
         const SizedBox(height: 6),
         field,
       ],
@@ -744,22 +795,22 @@ class VaultDropdown<T> extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label.toUpperCase(), style: context.eyebrow(size: 9.5)),
-        const SizedBox(height: 5),
+        Text(label.toUpperCase(), style: context.eyebrow(size: 10.5)),
+        const SizedBox(height: 6),
         Container(
-          height: 40,
-          padding: const EdgeInsets.symmetric(horizontal: 11),
+          height: 46,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
-            color: p.isDark ? p.surfaceAlt : p.surface,
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: p.border),
+            color: p.surface,
+            borderRadius: BorderRadius.circular(12),
+            border: Border.all(color: p.borderStrong.withValues(alpha: p.isDark ? 0.85 : 1)),
           ),
           child: DropdownButtonHideUnderline(
             child: DropdownButton<T>(
               value: value,
               isExpanded: true,
               dropdownColor: p.surface,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BorderRadius.circular(12),
               icon: Icon(Icons.keyboard_arrow_down_rounded, color: p.muted, size: 19),
               style: context.sans(size: 13.5, weight: FontWeight.w600, color: p.ink),
               items: [
@@ -928,6 +979,7 @@ class VaultListTile extends StatelessWidget {
     this.trailing,
     this.onTap,
     this.danger = false,
+    this.radius = 14,
   });
 
   final IconData icon;
@@ -936,28 +988,29 @@ class VaultListTile extends StatelessWidget {
   final Widget? trailing;
   final VoidCallback? onTap;
   final bool danger;
+  final double radius;
 
   @override
   Widget build(BuildContext context) {
     final p = context.vp;
     final fg = danger ? p.red : p.ink;
     final row = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
       decoration: BoxDecoration(
         color: p.surface,
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(radius),
         border: Border.all(color: p.border),
       ),
       child: Row(
         children: [
           Container(
-            width: 30,
-            height: 30,
-            decoration: BoxDecoration(color: danger ? p.redSoft : p.accentSoft, borderRadius: BorderRadius.circular(8)),
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(color: danger ? p.redSoft : p.accentSoft, borderRadius: BorderRadius.circular(10)),
             alignment: Alignment.center,
-            child: Icon(icon, size: 16, color: danger ? p.red : p.accent),
+            child: Icon(icon, size: 17, color: danger ? p.red : p.accent),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 11),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -997,21 +1050,21 @@ class VaultSwitch extends StatelessWidget {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
         curve: Curves.easeOutCubic,
-        width: 42,
-        height: 24,
+        width: 44,
+        height: 26,
         padding: const EdgeInsets.all(3),
         decoration: BoxDecoration(
           color: value ? p.accent : p.surfaceAlt,
           borderRadius: BorderRadius.circular(99),
-          border: Border.all(color: value ? p.accent : p.borderStrong.withValues(alpha: 0.7)),
+          border: Border.all(color: value ? p.accent : p.borderStrong.withValues(alpha: 0.8)),
         ),
         child: AnimatedAlign(
           duration: const Duration(milliseconds: 180),
           curve: Curves.easeOutCubic,
           alignment: value ? Alignment.centerRight : Alignment.centerLeft,
           child: Container(
-            width: 17,
-            height: 17,
+            width: 18,
+            height: 18,
             decoration: BoxDecoration(
               color: value ? p.onAccent : p.surface,
               shape: BoxShape.circle,

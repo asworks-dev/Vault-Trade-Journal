@@ -201,11 +201,11 @@ class _PeriodAnalysisScreenState extends State<PeriodAnalysisScreen> {
           children: [
             Container(
               height: 54,
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-              decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border.withValues(alpha: 0.7)))),
+              padding: const EdgeInsets.fromLTRB(6, 0, 10, 0),
+              decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border))),
               child: Row(
                 children: [
-                  IconBtn(icon: Icons.arrow_back_rounded, semanticLabel: 'Back', size: 36, iconSize: 18, onTap: () => Navigator.of(context).maybePop()),
+                  IconBtn(icon: Icons.arrow_back_ios_new_rounded, semanticLabel: 'Back', size: 38, iconSize: 16, onTap: () => Navigator.of(context).maybePop()),
                   const SizedBox(width: 4),
                   Expanded(
                     child: Column(
@@ -226,7 +226,7 @@ class _PeriodAnalysisScreenState extends State<PeriodAnalysisScreen> {
                   IconBtn(
                     icon: Icons.ios_share_rounded,
                     semanticLabel: 'Share period report as PDF',
-                    size: 36,
+                    size: 38,
                     iconSize: 18,
                     onTap: controller.pdfBusy ? null : _share,
                   ),

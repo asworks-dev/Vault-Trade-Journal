@@ -10,10 +10,10 @@ import '../logic/currencies.dart';
 import '../logic/format.dart';
 import '../theme/tokens.dart';
 import '../widgets/ui.dart';
-import 'sync_screen.dart';
 
-/// Settings: appearance, currency, watchlist toggle, sync, reminders, backup
-/// and restore, PDF exports, local vault facts and licence information.
+/// Settings (page 6): appearance, preferences, backup & reports, unboxed vault
+/// summary with a quiet fact ledger, about, and the licence sheet. Sync lives
+/// in the page top bars beside the Settings gear, not here.
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key, required this.controller});
   final VaultController controller;
@@ -24,36 +24,56 @@ class SettingsScreen extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setSheetState) {
+          final p = ctx.vp;
           final results = searchCurrencies(search.text);
           return VaultSheet(
             title: 'Display currency',
             scrollable: false,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
             child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Padding(
-                  padding: const EdgeInsets.only(bottom: 10),
-                  child: TextField(
-                    controller: search,
-                    autofocus: false,
-                    onChanged: (_) => setSheetState(() {}),
-                    style: context.sans(size: 14.5, weight: FontWeight.w600),
-                    decoration: InputDecoration(
-                      hintText: 'Search code or name…',
-                      prefixIcon: Icon(Icons.search_rounded, size: 19, color: context.vp.muted),
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                      filled: true,
-                      fillColor: context.vp.isDark ? context.vp.surfaceAlt.withValues(alpha: 0.65) : context.vp.surface,
-                      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide(color: context.vp.border)),
-                      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide(color: context.vp.accent, width: 1.5)),
-                    ),
+                  padding: const EdgeInsets.only(bottom: 10, top: 2),
+                  child: Text('${results.length} of ${kCurrencies.length} · labels only, no FX math', style: ctx.sans(size: 11.5, weight: FontWeight.w500, color: p.muted)),
+                ),
+                Container(
+                  height: 42,
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(color: p.isDark ? p.surfaceAlt : p.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.borderStrong)),
+                  child: Row(
+                    children: [
+                      Icon(Icons.search_rounded, size: 16, color: p.muted),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: TextField(
+                          controller: search,
+                          onChanged: (_) => setSheetState(() {}),
+                          style: ctx.sans(size: 13.5, weight: FontWeight.w600),
+                          decoration: InputDecoration(
+                            isCollapsed: true,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            filled: false,
+                            contentPadding: EdgeInsets.zero,
+                            hintText: 'Search USD, Euro, Yen…',
+                            hintStyle: ctx.sans(size: 13.5, weight: FontWeight.w500, color: p.faint),
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-                Text('${results.length} of ${kCurrencies.length} currencies · labels only, no conversion', style: context.sans(size: 11, weight: FontWeight.w600, color: context.vp.muted)),
-                const SizedBox(height: 8),
+                const SizedBox(height: 10),
                 Flexible(
                   child: results.isEmpty
-                      ? Center(child: Padding(padding: const EdgeInsets.all(24), child: Text('No currency matches that search.', style: context.sans(size: 13, weight: FontWeight.w500, color: context.vp.muted))))
+                      ? Center(
+                          child: Padding(
+                            padding: const EdgeInsets.all(24),
+                            child: Text('No matching currencies.', style: ctx.sans(size: 13, weight: FontWeight.w500, color: p.muted)),
+                          ),
+                        )
                       : ListView.separated(
                           shrinkWrap: true,
                           itemCount: results.length,
@@ -69,20 +89,20 @@ class SettingsScreen extends StatelessWidget {
                               semanticLabel: '${c.code}, ${c.name}',
                               selected: selected,
                               excludeSemantics: true,
-                              pressedScale: 0.99,
+                              pressedScale: 0.98,
                               child: Container(
                                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                 decoration: BoxDecoration(
-                                  color: selected ? context.vp.accentSoft : context.vp.surface,
-                                  borderRadius: BorderRadius.circular(14),
-                                  border: Border.all(color: selected ? context.vp.accent.withValues(alpha: 0.45) : context.vp.border),
+                                  color: selected ? p.accentSoft : Colors.transparent,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: selected ? p.accent.withValues(alpha: 0.5) : p.border),
                                 ),
                                 child: Row(
                                   children: [
-                                    SizedBox(width: 42, child: Text(c.symbol.trim(), style: context.mono(size: 14, weight: FontWeight.w800, color: context.vp.accent))),
-                                    SizedBox(width: 46, child: Text(c.code, style: context.mono(size: 13, weight: FontWeight.w800))),
-                                    Expanded(child: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 13, weight: FontWeight.w600, color: context.vp.inkDim))),
-                                    if (selected) Icon(Icons.check_circle_rounded, size: 19, color: context.vp.accent),
+                                    SizedBox(width: 40, child: Text(c.symbol.trim().isEmpty ? c.code : c.symbol.trim(), style: ctx.mono(size: 13, weight: FontWeight.w700, color: p.accent))),
+                                    SizedBox(width: 44, child: Text(c.code, style: ctx.mono(size: 13, weight: FontWeight.w800))),
+                                    Expanded(child: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: ctx.sans(size: 13, weight: FontWeight.w600, color: p.inkDim))),
+                                    if (selected) Icon(Icons.check_rounded, size: 16, color: p.accent),
                                   ],
                                 ),
                               ),
@@ -102,62 +122,72 @@ class SettingsScreen extends StatelessWidget {
   void _openLicence(BuildContext context) {
     showVaultSheet<void>(
       context: context,
-      builder: (ctx) => VaultSheet(
-        title: 'Licence & notices',
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            VaultCard(
-              padding: const EdgeInsets.all(16),
-              shadow: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('VAULT TRADE JOURNAL', style: context.eyebrow(size: 9.5, color: context.vp.accent)),
-                  const SizedBox(height: 6),
-                  Text('GNU General Public License v3.0 only', style: context.sans(size: 14.5, weight: FontWeight.w800)),
-                  const SizedBox(height: 7),
-                  Text(
-                    'Copyright (c) 2026 AS Works. Made by AS Works.\n\nThis app is free software: you can redistribute it and modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 3 only. It comes with no warranty, to the extent permitted by law.',
-                    style: context.sans(size: 12.5, weight: FontWeight.w500, color: context.vp.inkDim, height: 1.5),
-                  ),
-                ],
+      builder: (ctx) {
+        final p = ctx.vp;
+        return VaultSheet(
+          title: 'Licence & notices',
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('Vault Trade Journal v${controller.appVersion} · AS Works', style: ctx.sans(size: 11.5, weight: FontWeight.w500, color: p.muted)),
+              const SizedBox(height: 14),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: p.surfaceAlt.withValues(alpha: p.isDark ? 0.55 : 0.6), borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('SOFTWARE LICENCE', style: ctx.eyebrow(size: 9, color: p.muted)),
+                    const SizedBox(height: 5),
+                    Text('GNU General Public License v3.0 only', style: ctx.sans(size: 14, weight: FontWeight.w800, height: 1.25)),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Copyright (c) 2026 AS Works. Made by AS Works.\n\nThis app is free software: you can redistribute it and modify it under the terms of the GNU General Public License as published by the Free Software Foundation, version 3 only. It comes with no warranty, to the extent permitted by law.',
+                      style: ctx.sans(size: 12, weight: FontWeight.w500, color: p.inkDim, height: 1.5),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 10),
-            VaultCard(
-              padding: const EdgeInsets.all(16),
-              shadow: false,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('BUNDLED TYPEFACES', style: context.eyebrow(size: 9.5, color: context.vp.accent)),
-                  const SizedBox(height: 6),
-                  Text(
-                    'Instrument Serif, Manrope and JetBrains Mono are bundled under the SIL Open Font License 1.1. Their licence files are included in the project under licenses/.',
-                    style: context.sans(size: 12.5, weight: FontWeight.w500, color: context.vp.inkDim, height: 1.5),
-                  ),
-                ],
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(color: p.surfaceAlt.withValues(alpha: p.isDark ? 0.55 : 0.6), borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('TYPOGRAPHY', style: ctx.eyebrow(size: 9, color: p.muted)),
+                    const SizedBox(height: 5),
+                    Text('Instrument Serif, Manrope & JetBrains Mono', style: ctx.sans(size: 14, weight: FontWeight.w800, height: 1.25)),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Bundled locally under the SIL Open Font License 1.1. Their licence files are included in the project under licenses/.',
+                      style: ctx.sans(size: 12, weight: FontWeight.w500, color: p.inkDim, height: 1.5),
+                    ),
+                  ],
+                ),
               ),
-            ),
-            const SizedBox(height: 12),
-            VaultButton(
-              label: 'Open-source package licences',
-              icon: Icons.description_outlined,
-              variant: VaultButtonVariant.secondary,
-              expand: true,
-              onTap: () => showLicensePage(
-                context: ctx,
-                applicationName: kAppName,
-                applicationVersion: 'v${controller.appVersion}',
-                applicationLegalese: 'Copyright (c) 2026 AS Works · GPL-3.0-only',
+              const SizedBox(height: 12),
+              VaultButton(
+                label: 'Open-source package licences',
+                icon: Icons.description_outlined,
+                variant: VaultButtonVariant.secondary,
+                expand: true,
+                onTap: () => showLicensePage(
+                  context: ctx,
+                  applicationName: kAppName,
+                  applicationVersion: 'v${controller.appVersion}',
+                  applicationLegalese: 'Copyright (c) 2026 AS Works · GPL-3.0-only',
+                ),
               ),
-            ),
-            const SizedBox(height: 8),
-            Center(child: Text('$kAppName · v${controller.appVersion} · $kMakerMark', style: context.sans(size: 11, weight: FontWeight.w600, color: context.vp.muted))),
-          ],
-        ),
-      ),
+              const SizedBox(height: 10),
+              Center(child: Text('$kAppName · v${controller.appVersion} · $kMakerMark', style: ctx.sans(size: 11, weight: FontWeight.w600, color: p.muted))),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -169,166 +199,299 @@ class SettingsScreen extends StatelessWidget {
         final p = context.vp;
         final c = currencyFor(controller.currency);
         final isDark = controller.settings.isDark;
-        final syncActive = controller.syncReady && controller.syncEngine.state.isActive;
+        final ccyLabel = c.symbol.trim().isEmpty ? c.code : '${c.symbol.trim()} ${c.code}';
+        final topInset = MediaQuery.paddingOf(context).top;
         return Scaffold(
           backgroundColor: p.bg,
-          body: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                Container(
+          body: Column(
+            children: [
+              Container(
+                padding: EdgeInsets.only(top: topInset),
+                decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border))),
+                child: SizedBox(
                   height: 50,
-                  padding: const EdgeInsets.fromLTRB(8, 0, 10, 0),
-                  decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border.withValues(alpha: 0.8)))),
-                  child: Row(
-                    children: [
-                      IconBtn(icon: Icons.arrow_back_rounded, semanticLabel: 'Back', size: 36, iconSize: 18, onTap: () => Navigator.of(context).maybePop()),
-                      const SizedBox(width: 4),
-                      Expanded(child: Text('Settings', style: context.sans(size: 16, weight: FontWeight.w800, letterSpacing: -0.2, height: 1.1))),
-                      const AppLogo(size: 20),
-                    ],
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(6, 0, 12, 0),
+                    child: Row(
+                      children: [
+                        IconBtn(icon: Icons.arrow_back_ios_new_rounded, semanticLabel: 'Back', size: 38, iconSize: 16, onTap: () => Navigator.of(context).maybePop()),
+                        const SizedBox(width: 4),
+                        Expanded(child: Text('Settings', style: context.sans(size: 16, weight: FontWeight.w800, letterSpacing: -0.2, height: 1.1))),
+                        const AppLogo(size: 22),
+                      ],
+                    ),
                   ),
                 ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 12, 40),
-                    children: [
-                      const SectionHeader('Appearance', subtitle: 'Daylight or obsidian · the desktop palette on your phone'),
-                      const SizedBox(height: 7),
-                      Row(
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.only(top: 20, bottom: 36),
+                  children: [
+                    // 1. Appearance.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(child: _ThemeOption(label: 'Paper', sub: 'Daylight', dark: false, selected: !isDark, onTap: () => controller.setTheme('light'))),
-                          const SizedBox(width: 8),
-                          Expanded(child: _ThemeOption(label: 'Ink', sub: 'Obsidian', dark: true, selected: isDark, onTap: () => controller.setTheme('dark'))),
+                          const _SecHead('Appearance', sub: 'Desktop palette tuned for mobile legibility'),
+                          Row(
+                            children: [
+                              Expanded(child: _ThemeOption(label: 'Daylight', sub: 'Clean slate', dark: false, selected: !isDark, onTap: () => controller.setTheme('light'))),
+                              const SizedBox(width: 10),
+                              Expanded(child: _ThemeOption(label: 'Obsidian', sub: 'Deep OLED ink', dark: true, selected: isDark, onTap: () => controller.setTheme('dark'))),
+                            ],
+                          ),
                         ],
                       ),
-                      const SizedBox(height: 14),
-                      const SectionHeader('Currency & features'),
-                      const SizedBox(height: 7),
-                      VaultListTile(
-                        icon: Icons.payments_outlined,
-                        title: 'Display currency',
-                        subtitle: '${c.code} · ${c.name} · labels only, no conversion',
-                        trailing: Text(c.symbol.trim().isEmpty ? c.code : '${c.symbol.trim()} ${c.code}', style: context.mono(size: 12.5, weight: FontWeight.w800, color: p.accent)),
-                        onTap: () => _pickCurrency(context),
+                    ),
+
+                    // 2. Preferences.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 20),
+                          const _SecHead('Preferences'),
+                          _Ledger(children: [
+                            _SetRow(
+                              icon: Icons.payments_outlined,
+                              title: 'Display currency',
+                              subtitle: '${c.name} · label only, no FX math',
+                              trailing: Text(ccyLabel, style: context.mono(size: 12, weight: FontWeight.w700, color: p.accent)),
+                              onTap: () => _pickCurrency(context),
+                            ),
+                            _SetRow(
+                              icon: Icons.star_outline_rounded,
+                              title: 'Watchlist tab',
+                              subtitle: controller.settings.watchlist ? 'Visible in bottom navigation bar' : 'Hidden · toggle on anytime',
+                              trailing: VaultSwitch(value: controller.settings.watchlist, label: 'Watchlist tab', onChanged: controller.setWatchlistEnabled),
+                            ),
+                            _SetRow(
+                              icon: Icons.notifications_active_outlined,
+                              title: 'Phone reminders',
+                              subtitle: controller.mode == 'preview' ? 'Preview shows in-app alerts only' : 'Verify watchlist open-bell notifications',
+                              trailing: controller.mode == 'preview' ? null : Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
+                              onTap: controller.mode == 'preview' ? null : controller.testReminder,
+                            ),
+                          ]),
+                        ],
                       ),
-                      const SizedBox(height: 7),
-                      VaultListTile(
-                        icon: Icons.star_outline_rounded,
-                        title: 'Watchlist',
-                        subtitle: controller.settings.watchlist ? 'Fifth tab with stock reminders' : 'Hidden. Turn on to restore stocks and reminders.',
-                        trailing: VaultSwitch(value: controller.settings.watchlist, label: 'Watchlist feature', onChanged: controller.setWatchlistEnabled),
+                    ),
+
+                    // 3. Backup & Reports.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 20),
+                          const _SecHead('Backup & Reports', sub: 'Full vault ZIP includes all 4 JSON files and chart screenshots'),
+                          _Ledger(children: [
+                            _SetRow(
+                              icon: Icons.archive_outlined,
+                              title: controller.exporting ? 'Preparing archive…' : 'Export full vault',
+                              subtitle: 'ZIP backup of journal, playbook, watchlist & media',
+                              trailing: controller.exporting
+                                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                  : Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
+                              onTap: controller.exporting ? null : controller.exportVault,
+                            ),
+                            _SetRow(
+                              icon: Icons.unarchive_outlined,
+                              title: controller.importing ? 'Merging backup…' : 'Import & merge backup',
+                              subtitle: 'Restores missing rows while keeping newer local entries',
+                              trailing: controller.importing
+                                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                  : Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
+                              onTap: controller.importing ? null : controller.importVault,
+                            ),
+                            _SetRow(
+                              icon: Icons.file_download_outlined,
+                              title: 'Share watchlist as PDF',
+                              subtitle: 'Printable prep list without live price tracking',
+                              trailing: Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
+                              onTap: controller.pdfBusy ? null : () => controller.shareWatchlistPdf(),
+                            ),
+                          ]),
+                        ],
                       ),
-                      const SizedBox(height: 14),
-                      const SectionHeader('Sync & reminders'),
-                      const SizedBox(height: 7),
-                      VaultListTile(
-                        icon: Icons.sync_rounded,
-                        title: 'Sync with another device',
-                        subtitle: 'LAN or QR pairing · end-to-end encrypted',
-                        trailing: syncActive
-                            ? Pill(label: 'Active', fg: p.accent, bg: p.accentSoft, fontSize: 10, height: 24, padding: 8)
-                            : null,
-                        onTap: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SyncScreen(controller: controller))),
-                      ),
-                      const SizedBox(height: 7),
-                      VaultListTile(
-                        icon: Icons.notifications_active_outlined,
-                        title: 'Phone reminders',
-                        subtitle: controller.mode == 'preview'
-                            ? 'Preview shows in-app alerts only'
-                            : 'Allow notifications and test the channel',
-                        trailing: controller.mode == 'preview' ? null : Icon(Icons.chevron_right_rounded, color: p.muted, size: 20),
-                        onTap: controller.testReminder,
-                      ),
-                      const SizedBox(height: 14),
-                      const SectionHeader('Backup & PDF reports', subtitle: 'Backups hold the whole vault, not only the journal'),
-                      const SizedBox(height: 7),
-                      VaultListTile(
-                        icon: Icons.archive_outlined,
-                        title: controller.exporting ? 'Exporting vault…' : 'Export full vault',
-                        subtitle: 'ZIP · manifest, 4 files and all screenshots',
-                        trailing: controller.exporting ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : null,
-                        onTap: controller.exporting ? null : controller.exportVault,
-                      ),
-                      const SizedBox(height: 7),
-                      VaultListTile(
-                        icon: Icons.unarchive_outlined,
-                        title: controller.importing ? 'Importing backup…' : 'Import & merge backup',
-                        subtitle: 'Restores missing data. Rows already here win.',
-                        trailing: controller.importing ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2)) : null,
-                        onTap: controller.importing ? null : controller.importVault,
-                      ),
-                      const SizedBox(height: 7),
-                      VaultListTile(
-                        icon: Icons.picture_as_pdf_outlined,
-                        title: 'Share watchlist as PDF',
-                        subtitle: 'The full radar in a printable sheet',
-                        onTap: controller.pdfBusy ? null : () => controller.shareWatchlistPdf(),
-                      ),
-                      const SizedBox(height: 14),
-                      const SectionHeader('Your vault'),
-                      const SizedBox(height: 7),
-                      VaultCard(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                        child: Column(
-                          children: [
-                            Row(
+                    ),
+
+                    // 4. Your Vault (unboxed strip + quiet fact ledger).
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 20),
+                          const _SecHead('Your Vault'),
+                          Container(
+                            decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: p.border))),
+                            padding: const EdgeInsets.symmetric(vertical: 12),
+                            child: Row(
                               children: [
-                                Expanded(child: MiniStat(label: 'Trades', value: '${controller.trades.length}')),
-                                Expanded(child: MiniStat(label: 'Strategies', value: '${controller.strategies.length}')),
-                                Expanded(child: MiniStat(label: 'Stocks', value: '${controller.watchlist.length}')),
-                                Expanded(child: MiniStat(label: 'Currency', value: controller.currency, alignEnd: true)),
+                                _VaultCell(value: '${controller.trades.length}', label: 'Trades'),
+                                _VaultCell(value: '${controller.strategies.length}', label: 'Strategies'),
+                                _VaultCell(value: '${controller.watchlist.length}', label: 'Watchlist'),
+                                _VaultCell(value: controller.currency, label: 'Currency', last: true),
                               ],
                             ),
-                            const SizedBox(height: 12),
-                            VaultDivider(opacity: 0.65),
-                            const SizedBox(height: 10),
-                            _FactRow(label: 'Storage', value: controller.mode == 'preview' ? 'Browser preview storage' : 'On-device vault'),
-                            _FactRow(label: 'Device', value: '${controller.device.name} · ${controller.device.platform}'),
-                            _FactRow(label: 'Folder', value: controller.dataDir.isEmpty ? '—' : controller.dataDir),
-                            _FactRow(label: 'Files', value: 'journal.json · strategies.json · watchlist.json · settings.json · screenshots/'),
-                            _FactRow(label: 'Last journal write', value: relativeTime(controller.updatedAt)),
-                          ],
-                        ),
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(0, 12, 0, 2),
+                            child: Column(
+                              children: [
+                                _Fact(label: 'Storage', value: controller.mode == 'preview' ? 'Browser preview storage' : 'On-device local vault'),
+                                _Fact(label: 'Files', value: 'journal · strategies · watchlist · settings', mono: true),
+                                _Fact(label: 'Last saved', value: relativeTime(controller.updatedAt)),
+                                _Fact(label: 'Device', value: '${controller.device.name} · ${controller.device.platform}'),
+                                if (controller.dataDir.isNotEmpty) _Fact(label: 'Folder', value: controller.dataDir, mono: true),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      const SizedBox(height: 14),
-                      const SectionHeader('About'),
-                      const SizedBox(height: 7),
-                      VaultListTile(
-                        icon: Icons.workspace_premium_outlined,
-                        title: 'Licence & notices',
-                        subtitle: 'GPL-3.0-only · AS Works · bundled font licences',
-                        onTap: () => _openLicence(context),
+                    ),
+
+                    // 5. About.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 20),
+                          const _SecHead('About'),
+                          _Ledger(children: [
+                            _SetRow(
+                              icon: Icons.balance_rounded,
+                              title: 'Licence & notices',
+                              subtitle: 'GPL-3.0-only · AS Works · Open-source font notices',
+                              trailing: Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
+                              onTap: () => _openLicence(context),
+                            ),
+                            _SetRow(
+                              icon: Icons.info_outline_rounded,
+                              title: 'App version',
+                              subtitle: 'Vault Trade Journal · Mobile',
+                              trailing: Text('v${controller.appVersion}', style: context.mono(size: 12, weight: FontWeight.w700, color: p.accent)),
+                            ),
+                          ]),
+                        ],
                       ),
-                      const SizedBox(height: 7),
-                      VaultListTile(
-                        icon: Icons.info_outline_rounded,
-                        title: 'App version',
-                        subtitle: 'Vault Trade Journal for mobile',
-                        trailing: Text('v${controller.appVersion}', style: context.mono(size: 12, weight: FontWeight.w700, color: p.muted)),
+                    ),
+
+                    // Colophon.
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 28, 20, 10),
+                      child: Column(
+                        children: [
+                          const AppLogo(size: 22),
+                          const SizedBox(height: 6),
+                          Text('Vault Trade Journal', style: context.sans(size: 12, weight: FontWeight.w700, color: p.inkDim)),
+                          const SizedBox(height: 3),
+                          Text('Local-first · No account · No cloud', style: context.sans(size: 11, weight: FontWeight.w500, color: p.faint)),
+                        ],
                       ),
-                      const SizedBox(height: 16),
-                      Center(
-                        child: Column(
-                          children: [
-                            const AppLogo(size: 26, showWordmark: true),
-                            const SizedBox(height: 8),
-                            Text('$kMakerMark · GPL-3.0-only', style: context.sans(size: 11, weight: FontWeight.w600, color: p.muted)),
-                            const SizedBox(height: 2),
-                            Text('Local-first. No account. No cloud.', style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.faint)),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
     );
+  }
+}
+
+class _SecHead extends StatelessWidget {
+  const _SecHead(this.title, {this.sub});
+  final String title;
+  final String? sub;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title, style: context.sans(size: 13, weight: FontWeight.w700, letterSpacing: -0.1, color: p.ink, height: 1.2)),
+          if (sub != null) ...[
+            const SizedBox(height: 3),
+            Text(sub!, style: context.sans(size: 11.5, weight: FontWeight.w500, color: p.muted, height: 1.4)),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// Calm hairline ledger with top and bottom rules; rows draw their own bottom hairline.
+class _Ledger extends StatelessWidget {
+  const _Ledger({required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return Container(
+      decoration: BoxDecoration(border: Border.symmetric(vertical: BorderSide(color: p.border))),
+      child: Column(
+        children: [
+          for (var i = 0; i < children.length; i++)
+            Container(
+              decoration: BoxDecoration(border: i == children.length - 1 ? null : Border(bottom: BorderSide(color: p.border))),
+              child: children[i],
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SetRow extends StatelessWidget {
+  const _SetRow({required this.icon, required this.title, required this.subtitle, this.trailing, this.onTap});
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final Widget? trailing;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    final content = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 12),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 34),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: p.muted),
+            const SizedBox(width: 13),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(title, style: context.sans(size: 13.5, weight: FontWeight.w600, color: p.ink, height: 1.3)),
+                  const SizedBox(height: 2),
+                  Text(subtitle, style: context.sans(size: 11.5, weight: FontWeight.w500, color: p.muted, height: 1.35)),
+                ],
+              ),
+            ),
+            if (trailing != null) ...[
+              const SizedBox(width: 10),
+              trailing!,
+            ],
+          ],
+        ),
+      ),
+    );
+    if (onTap == null) return content;
+    return Pressable(onTap: onTap, semanticLabel: '$title. $subtitle', excludeSemantics: true, pressedScale: 0.99, child: content);
   }
 }
 
@@ -341,65 +504,64 @@ class _ThemeOption extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.vp;
-    final preview = VaultPalette.of(dark);
     return Pressable(
       onTap: onTap,
       semanticLabel: '$label theme, $sub${selected ? ', selected' : ''}',
       selected: selected,
       excludeSemantics: true,
-      pressedScale: 0.98,
+      pressedScale: 0.97,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        padding: const EdgeInsets.all(8),
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: p.surface,
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: selected ? p.accent : p.border, width: selected ? 1.5 : 1),
+          color: selected ? p.accentSoft : p.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: selected ? p.accent : p.border),
         ),
         child: Row(
           children: [
+            // Miniature theme preview: bar on top, green/red bars bottom.
             Container(
-              width: 42,
-              height: 42,
-              decoration: BoxDecoration(color: preview.bg, borderRadius: BorderRadius.circular(8), border: Border.all(color: preview.border)),
+              width: 36,
+              height: 36,
               padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: dark ? const Color(0xFF09090B) : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: dark ? const Color(0x24FFFFFF) : const Color(0x1F0F172A)),
+              ),
               child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Container(width: 8, height: 8, decoration: BoxDecoration(color: preview.accent, borderRadius: BorderRadius.circular(2))),
-                      const SizedBox(width: 3),
-                      Expanded(child: Container(height: 3, decoration: BoxDecoration(color: preview.muted.withValues(alpha: 0.55), borderRadius: BorderRadius.circular(99)))),
-                    ],
-                  ),
+                  Container(width: 18, height: 4, decoration: BoxDecoration(color: dark ? const Color(0xFF00F0FF) : const Color(0xFF1D4ED8), borderRadius: BorderRadius.circular(99))),
                   Row(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Container(width: 8, height: 12, decoration: BoxDecoration(color: preview.green, borderRadius: BorderRadius.circular(2))),
+                      Container(width: 7, height: 11, decoration: BoxDecoration(color: const Color(0xFF10B981), borderRadius: BorderRadius.circular(2))),
                       const SizedBox(width: 3),
-                      Container(width: 8, height: 8, decoration: BoxDecoration(color: preview.red, borderRadius: BorderRadius.circular(2))),
-                      const SizedBox(width: 3),
-                      Expanded(child: Container(height: 3, decoration: BoxDecoration(color: preview.muted.withValues(alpha: 0.35), borderRadius: BorderRadius.circular(99)))),
+                      Container(width: 7, height: 7, decoration: BoxDecoration(color: const Color(0xFFF05252), borderRadius: BorderRadius.circular(2))),
                     ],
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label, style: context.sans(size: 12.5, weight: FontWeight.w800, height: 1.2)),
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 13, weight: FontWeight.w700, color: p.ink, height: 1.2)),
                   const SizedBox(height: 2),
-                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 9.8, weight: FontWeight.w600, color: p.muted)),
+                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 11, weight: FontWeight.w500, color: p.muted, height: 1.2)),
                 ],
               ),
             ),
-            if (selected) Icon(Icons.check_circle_rounded, size: 17, color: p.accent),
+            if (selected) ...[
+              const SizedBox(width: 4),
+              Icon(Icons.check_rounded, size: 15, color: p.accent),
+            ],
           ],
         ),
       ),
@@ -407,10 +569,41 @@ class _ThemeOption extends StatelessWidget {
   }
 }
 
-class _FactRow extends StatelessWidget {
-  const _FactRow({required this.label, required this.value});
-  final String label;
-  final String value;
+class _VaultCell extends StatelessWidget {
+  const _VaultCell({required this.value, required this.label, this.last = false});
+  final String value, label;
+  final bool last;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return Expanded(
+      child: Container(
+        decoration: BoxDecoration(border: last ? null : Border(right: BorderSide(color: p.border))),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(value, style: context.mono(size: 16, weight: FontWeight.w700, color: p.ink, height: 1.1)),
+            ),
+            const SizedBox(height: 3),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(label, style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.muted, height: 1.2)),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Fact extends StatelessWidget {
+  const _Fact({required this.label, required this.value, this.mono = false});
+  final String label, value;
+  final bool mono;
 
   @override
   Widget build(BuildContext context) {
@@ -418,11 +611,22 @@ class _FactRow extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 4),
       child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.baseline,
+        textBaseline: TextBaseline.alphabetic,
         children: [
-          Expanded(child: Text(value, style: context.sans(size: 11.8, weight: FontWeight.w700, color: p.ink, height: 1.35))),
-          const SizedBox(width: 10),
-          SizedBox(width: 96, child: Text(label, textAlign: TextAlign.right, style: context.sans(size: 11.3, weight: FontWeight.w600, color: p.muted, height: 1.35))),
+          Text(label, style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted)),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Text(
+              value,
+              textAlign: TextAlign.right,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: mono
+                  ? context.mono(size: 10.5, weight: FontWeight.w600, color: p.inkDim, height: 1.4)
+                  : context.sans(size: 11.5, weight: FontWeight.w600, color: p.inkDim, height: 1.4),
+            ),
+          ),
         ],
       ),
     );
