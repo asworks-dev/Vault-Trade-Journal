@@ -312,6 +312,22 @@ void main() {
       expect(message, contains('Bullish'));
       expect(message, contains('Check the open'));
     });
+
+    test('merges reminder fields of the same stock the same way on both sides', () {
+      final none = makeWatch(id: 'w1', reminderOn: false, reminderDate: '', reminderTime: '');
+      final early = makeWatch(id: 'w1', reminderDate: '2026-12-21', reminderTime: '09:00');
+      final late = makeWatch(id: 'w1', reminderDate: '2026-12-22', reminderTime: '09:00');
+      expect(mergeReminderFields(none, early).reminderOn, isTrue);
+      expect(mergeReminderFields(none, early).reminderDate, '2026-12-21');
+      expect(mergeReminderFields(early, none).reminderDate, '2026-12-21');
+      expect(mergeReminderFields(early, late).reminderDate, '2026-12-21');
+      expect(mergeReminderFields(late, early).reminderDate, '2026-12-21');
+      expect(mergeReminderFields(early, late).thesis, 'Watching the opening range.');
+      final fired = makeWatch(id: 'w1', reminderOn: false, reminderDate: '', reminderTime: '', reminderFiredFor: '2026-12-20T09:30');
+      expect(mergeReminderFields(none, fired).reminderFiredFor, '2026-12-20T09:30');
+      expect(mergeReminderFields(fired, none).reminderFiredFor, '2026-12-20T09:30');
+      expect(identical(mergeReminderFields(none, none), none), isTrue);
+    });
   });
 
   group('vault transfer', () {
@@ -357,6 +373,38 @@ void main() {
       expect(merged.settingsRestored, isTrue);
       expect(merged.journal.trades.single.screenshots!.single, startsWith('vt-media://screenshots/'));
       expect(stored.length, 3);
+    });
+
+    test('zip import fills in a reminder for a stock already on the device', () async {
+      final incoming = makeWatch(id: 'w1', reminderDate: '2026-12-22', reminderTime: '15:45');
+      final files = await buildVaultBackup(
+        journal: JournalData(trades: [makeTrade(id: 't1')], updatedAt: '2026-12-19T10:00:00.000Z'),
+        settings: const Settings(),
+        strategies: [makeStrategy()],
+        watchlist: [incoming],
+        readScreenshot: (url) async => null,
+        appVersion: '3.1.0',
+        now: DateTime.utc(2026, 12, 19),
+      );
+      final parsed = parseVaultBytes('backup.zip', encodeZip(files));
+      expect(parsed.ok, isTrue);
+      final localWatch = makeWatch(id: 'w1', reminderOn: false, reminderDate: '', reminderTime: '').copyWith(thesis: 'Local thesis');
+      final merged = await mergeVaultData(
+        localJournal: JournalData(trades: [makeTrade(id: 't1')], updatedAt: '2026-12-19T10:00:00.000Z'),
+        localSettings: const Settings(),
+        localStrategies: [makeStrategy(name: 'Local name')],
+        localWatchlist: [localWatch],
+        incoming: parsed.vault!,
+        storeMedia: (name, bytes) async => 'vt-media://screenshots/$name',
+      );
+      expect(merged.addedWatchlist, 0);
+      expect(merged.watchlist, hasLength(1));
+      expect(merged.watchlist.single.reminderOn, isTrue);
+      expect(merged.watchlist.single.reminderDate, '2026-12-22');
+      expect(merged.watchlist.single.reminderTime, '15:45');
+      expect(merged.watchlist.single.thesis, 'Local thesis');
+      expect(merged.strategies.single.name, 'Local name');
+      expect(merged.skipped, 3);
     });
 
     test('rejects zip path traversal and malformed archives', () {
@@ -739,6 +787,80 @@ void main() {
         },
       );
       expect(prompted, isFalse);
+    });
+
+    test('sync carries strategies, screenshots and reminders, including on a stock both sides have', () async {
+      const aliceDevice = DeviceInfo(id: 'dev_alice', name: 'Alice', platform: 'android');
+      const bobDevice = DeviceInfo(id: 'dev_bob', name: 'Bob', platform: 'windows');
+      final shotBytes = Uint8List.fromList([1, 2, 3, 4]);
+      final shots = <String, Uint8List>{
+        'vt-media://screenshots/t1.png': shotBytes,
+        'vt-media://screenshots/st-setup.png': shotBytes,
+        'vt-media://screenshots/w2.png': shotBytes,
+      };
+      final aliceStrategy = makeStrategy(
+        id: 's1',
+        name: 'ORB desk',
+        screenshots: const [StrategyScreenshot(url: 'vt-media://screenshots/st-setup.png', caption: 'Chart')],
+      );
+      final aliceStock = makeWatch(id: 'w1', reminderDate: '2026-12-22', reminderTime: '15:45');
+      final aliceNew = makeWatch(id: 'w2', symbol: 'AAPL', reminderOn: false, reminderDate: '', reminderTime: '')
+          .copyWith(screenshots: const ['vt-media://screenshots/w2.png']);
+      final snap = await snapshotFor(
+        device: aliceDevice,
+        updatedAt: '2026-12-19T10:00:00.000Z',
+        trades: [makeTrade(id: 't1', screenshots: const ['vt-media://screenshots/t1.png'])],
+        strategies: [aliceStrategy],
+        watchlist: [aliceStock, aliceNew],
+        screenshots: shots,
+      );
+      final media = {for (final e in snap.snapshot.media.entries) e.key: e.value.bytes};
+      expect(media.length, 3);
+      final bobLocal = makeWatch(id: 'w1', reminderOn: false, reminderDate: '', reminderTime: '').copyWith(thesis: 'Bob thesis');
+      final outcome = mergeSyncVault(
+        localJournal: JournalData.empty(),
+        localSettings: const Settings(),
+        localStrategies: [makeStrategy(id: 's1', name: 'Bob strategy')],
+        localWatchlist: [bobLocal],
+        incomingDocs: snap.snapshot.docs,
+        incomingMedia: media,
+        remoteManifest: snap.manifest,
+        localDevice: bobDevice,
+        mediaUrl: (name) => 'vt-media://screenshots/$name',
+      );
+      expect(outcome.addedTrades, 1);
+      expect(outcome.journal.trades.single.screenshots!.single, 'vt-media://screenshots/t1.png');
+      expect(outcome.addedStrategies, 0);
+      expect(outcome.strategies.single.name, 'Bob strategy');
+      expect(outcome.addedWatchlist, 1);
+      expect(outcome.updatedWatchlist, 1);
+      expect(outcome.screenshots, 3);
+      final w1 = outcome.watchlist.firstWhere((w) => w.id == 'w1');
+      expect(w1.reminderOn, isTrue);
+      expect(w1.reminderDate, '2026-12-22');
+      expect(w1.reminderTime, '15:45');
+      expect(w1.thesis, 'Bob thesis');
+      final w2 = outcome.watchlist.firstWhere((w) => w.id == 'w2');
+      expect(w2.screenshots, ['vt-media://screenshots/w2.png']);
+
+      // The initiator's conflict choice replaces existing playbook rows too.
+      final replaced = mergeSyncVault(
+        localJournal: JournalData.empty(),
+        localSettings: const Settings(),
+        localStrategies: [makeStrategy(id: 's1', name: 'Bob strategy')],
+        localWatchlist: [bobLocal],
+        incomingDocs: snap.snapshot.docs,
+        incomingMedia: media,
+        remoteManifest: snap.manifest,
+        localDevice: bobDevice,
+        mediaUrl: (name) => 'vt-media://screenshots/$name',
+        choices: const {'strategies': 'remote', 'watchlist': 'remote'},
+      );
+      expect(replaced.updatedStrategies, 1);
+      expect(replaced.strategies.single.name, 'ORB desk');
+      expect(replaced.strategies.single.screenshots.single.url, 'vt-media://screenshots/st-setup.png');
+      expect(replaced.updatedWatchlist, 1);
+      expect(replaced.watchlist.firstWhere((w) => w.id == 'w1').thesis, 'Watching the opening range.');
     });
 
     test('rejects tampered manifests and mismatched envelopes', () async {

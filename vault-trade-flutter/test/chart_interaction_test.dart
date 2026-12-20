@@ -176,4 +176,14 @@ void main() {
       expect(find.text(day), findsOneWidget, reason: 'weekday rail label $day');
     }
   });
+  testWidgets('bottom menu pill clears a 48dp system navigation bar', (tester) async {
+    tester.view.padding = const FakeViewPadding(bottom: 48);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+    await _pump(tester);
+    final icon = find.byIcon(Icons.grid_view_rounded).last;
+    expect(icon, findsOneWidget);
+    // Pill gap is 10dp: the icon must end at least 48 + 10 dp above the screen edge.
+    expect(tester.getRect(icon).bottom, lessThanOrEqualTo(844 - 48 - 10));
+  });
+
 }

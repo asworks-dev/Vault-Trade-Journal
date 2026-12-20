@@ -19,8 +19,11 @@ import 'qr_scan_screen.dart';
 /// where one phone shows a code and the other scans it. Both transports use
 /// the desktop wire protocol and encryption.
 class SyncScreen extends StatefulWidget {
-  const SyncScreen({super.key, required this.controller});
+  const SyncScreen({super.key, required this.controller, this.initialInvite});
   final VaultController controller;
+
+  /// A `vaulttrade://pair?…` invite from a deep link; joined as a guest on open.
+  final String? initialInvite;
 
   @override
   State<SyncScreen> createState() => _SyncScreenState();
@@ -36,6 +39,15 @@ class _SyncScreenState extends State<SyncScreen> {
   void initState() {
     super.initState();
     _tab = controller.syncReady && controller.syncEngine.state.mode == 'qr' ? 'qr' : 'lan';
+    final invite = widget.initialInvite;
+    if (invite != null && invite.isNotEmpty) {
+      _tab = 'qr';
+      WidgetsBinding.instance.addPostFrameCallback((_) async {
+        if (!mounted || !controller.syncReady) return;
+        // Same join flow as scanning the QR code with the in-app scanner.
+        await controller.syncEngine.scanQr(invite);
+      });
+    }
   }
 
   @override

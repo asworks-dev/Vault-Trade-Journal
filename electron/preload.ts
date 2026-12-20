@@ -6,6 +6,7 @@
  */
 import { contextBridge, ipcRenderer } from 'electron';
 import type { Strategy } from '../shared/playbook';
+import type { ReminderFiredEvent } from '../shared/reminders';
 import type { SyncState } from '../shared/syncState';
 import type { Settings, Trade, VaultApi } from '../shared/types';
 import type { WatchItem } from '../shared/watchlist';
@@ -37,6 +38,13 @@ const api: VaultApi = {
     ipcRenderer.on('vt:sync:state', handler);
     return () => ipcRenderer.removeListener('vt:sync:state', handler);
   },
+  onReminderFired: (listener: (event: ReminderFiredEvent) => void) => {
+    const handler = (_event: Electron.IpcRendererEvent, event: ReminderFiredEvent) => listener(event);
+    ipcRenderer.on('vt:reminder:fired', handler);
+    return () => ipcRenderer.removeListener('vt:reminder:fired', handler);
+  },
+  showTestReminder: () => ipcRenderer.invoke('vt:reminder:test'),
+  loadDemoData: () => ipcRenderer.invoke('vt:demo:load'),
 };
 
 contextBridge.exposeInMainWorld('vaultTrade', api);

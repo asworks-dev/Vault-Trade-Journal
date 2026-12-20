@@ -8,6 +8,7 @@ import 'dart:typed_data';
 import '../models/models.dart';
 import 'defaults.dart';
 import 'normalizers.dart';
+import 'reminders.dart';
 import 'sync_crypto.dart';
 
 const String kSyncFormat = 'vault-trade.sync';
@@ -1132,6 +1133,15 @@ SyncMergeOutcome mergeSyncVault({
     } else if (preferIncomingWatch) {
       if (jsonEncode(watchlist[existing].toJson()) != jsonEncode(next.toJson())) {
         watchlist[existing] = next;
+        updatedWatch++;
+      }
+    } else {
+      // Local row wins, except reminder fields: a reminder set on one device
+      // is carried to the same stock on the other device.
+      final current = watchlist[existing];
+      final merged = mergeReminderFields(current, w);
+      if (!identical(merged, current)) {
+        watchlist[existing] = merged;
         updatedWatch++;
       }
     }

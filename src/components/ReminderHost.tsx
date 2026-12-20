@@ -15,6 +15,7 @@ import {
   REMINDER_TICK_MS,
   type ReminderSlot,
 } from '../services/reminders';
+import { getApi } from '../services/api';
 import { useVault } from '../store';
 
 interface ShownReminder {
@@ -26,20 +27,56 @@ interface ShownReminder {
 }
 
 /**
- * Watches the watchlist while the app is open and pops up a reminder at the
- * stock's local date + time. The slot is stored on the item as fired so it
- * never repeats, even after a reload.
+ * Shows watchlist reminders at the stock's local date + time.
+ *
+ * Desktop (native): the Electron main process owns the clock and the Windows
+ * notification, so a reminder fires even when the window is closed to the
+ * tray. This component listens for `vt:reminder:fired` and shows the popup.
+ *
+ * Browser preview: the tab checks the clock while it is open and marks the
+ * slot fired in localStorage, exactly as before.
  */
 export function ReminderHost() {
-  const { watchlist, actions } = useVault();
+  const { watchlist, actions, mode } = useVault();
+  const native = mode === 'native';
   const [shown, setShown] = useState<ShownReminder[]>([]);
   const watchlistRef = useRef(watchlist);
   watchlistRef.current = watchlist;
   const busyRef = useRef(false);
   const claimedRef = useRef(new Set<string>());
 
+  const push = useCallback((entries: ShownReminder[]) => {
+    setShown((current) => {
+      const known = new Set(current.map((entry) => entry.id));
+      const fresh = entries.filter((entry) => !known.has(entry.id));
+      return fresh.length ? [...current, ...fresh] : current;
+    });
+  }, []);
+
+  useEffect(() => {
+    if (!native) return undefined;
+    return getApi().onReminderFired((event) => {
+      // The main process already saved reminderFiredFor; mirror it on screen.
+      actions.applyWatchlist(event.items);
+      push([
+        {
+          id: event.id,
+          symbol: event.symbol,
+          title: event.title,
+          body: event.body,
+          slot: {
+            date: event.slotKey.slice(0, 10),
+            time: event.slotKey.slice(11, 16),
+            key: event.slotKey,
+            at: new Date(event.slotAt),
+          },
+        },
+      ]);
+    });
+  }, [native, actions, push]);
+
   const check = useCallback(async () => {
-    if (busyRef.current) return;
+    if (native || busyRef.current) return;
     const now = new Date();
     const items = watchlistRef.current;
     const due = dueReminders(items, now).filter(
@@ -59,31 +96,27 @@ export function ReminderHost() {
         for (const { item, slot } of due) claimedRef.current.delete(`${item.id}|${slot.key}`);
         return;
       }
-      const fresh: ShownReminder[] = due.map(({ item, slot }) => {
-        const title = reminderTitle(item);
-        const body = reminderMessage(item);
-        if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-          try {
-            new Notification(title, { body });
-          } catch {
-            /* The in-app reminder still shows. */
+      push(
+        due.map(({ item, slot }) => {
+          const title = reminderTitle(item);
+          const body = reminderMessage(item);
+          if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+            try {
+              new Notification(title, { body });
+            } catch {
+              /* The in-app reminder still shows. */
+            }
           }
-        }
-        return {
-          id: `${item.id}|${slot.key}`,
-          symbol: item.symbol,
-          title,
-          body,
-          slot,
-        };
-      });
-      setShown((current) => [...current, ...fresh]);
+          return { id: `${item.id}|${slot.key}`, symbol: item.symbol, title, body, slot };
+        }),
+      );
     } finally {
       busyRef.current = false;
     }
-  }, [actions]);
+  }, [native, actions, push]);
 
   useEffect(() => {
+    if (native) return undefined;
     void check();
     const timer = window.setInterval(() => void check(), REMINDER_TICK_MS);
     const onFocus = () => void check();
@@ -94,7 +127,7 @@ export function ReminderHost() {
       window.removeEventListener('focus', onFocus);
       document.removeEventListener('visibilitychange', onFocus);
     };
-  }, [check]);
+  }, [native, check]);
 
   if (!shown.length) return null;
 

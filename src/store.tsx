@@ -56,6 +56,10 @@ export interface VaultActions {
   readImage: (url: string) => Promise<string | null>;
   /** Applies the merged vault a finished sync returned to the screen. */
   applySyncVault: (vault: SyncVaultUpdate) => void;
+  /** Applies the watchlist the main process saved after a reminder fired. */
+  applyWatchlist: (items: WatchItem[]) => void;
+  /** Loads the built-in December 2026 sample vault. */
+  loadDemoData: () => Promise<void>;
   notify: (message: string, tone?: ToastTone) => void;
 }
 
@@ -345,6 +349,20 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     setWatchlist(vault.watchlist);
   }, []);
 
+  const applyWatchlist = useCallback((items: WatchItem[]) => {
+    const next = normalizeWatchlist(items);
+    watchlistRef.current = next;
+    setWatchlist(next);
+  }, []);
+
+  const loadDemoData = useCallback(async () => {
+    try {
+      applyTransfer(await getApi().loadDemoData());
+    } catch (demoError) {
+      notify(messageOf(demoError), 'error');
+    }
+  }, [applyTransfer, notify]);
+
   const actions = useMemo<VaultActions>(
     () => ({
       saveTrades,
@@ -360,6 +378,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       savePdf,
       readImage,
       applySyncVault,
+      applyWatchlist,
+      loadDemoData,
       notify,
     }),
     [
@@ -376,6 +396,8 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       savePdf,
       readImage,
       applySyncVault,
+      applyWatchlist,
+      loadDemoData,
       notify,
     ],
   );

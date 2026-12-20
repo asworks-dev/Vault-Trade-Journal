@@ -6,6 +6,8 @@
  */
 import { base64ToBytes, bytesToBase64 } from '../../shared/base64';
 import { isCurrencyCode } from '../../shared/currencies';
+import { buildDemoRows, demoCountSummary } from '../../shared/demoData';
+import type { ReminderFiredEvent } from '../../shared/reminders';
 import { isSafeImageUrl, normalizeJournal } from '../../shared/defaults';
 import { normalizeStrategies } from '../../shared/playbook';
 import {
@@ -405,6 +407,74 @@ class PreviewApi implements VaultApi {
 
   onSyncState(listener: (state: SyncState) => void): () => void {
     return this.sync.onState(listener);
+  }
+
+  onReminderFired(_listener: (event: ReminderFiredEvent) => void): () => void {
+    // The preview runs its reminder clock in ReminderHost while the tab is open.
+    return () => undefined;
+  }
+
+  async showTestReminder(): Promise<{ ok: boolean; error?: string }> {
+    if (typeof Notification === 'undefined') {
+      return { ok: false, error: 'This browser cannot show notifications.' };
+    }
+    try {
+      if (Notification.permission !== 'granted') {
+        const asked = await Notification.requestPermission();
+        if (asked !== 'granted') return { ok: false, error: 'Notifications are blocked in this browser.' };
+      }
+      new Notification('Vault Trade test reminder', {
+        body: 'Watchlist alerts are working in the preview. A real reminder shows the stock, levels and your note.',
+      });
+      return { ok: true };
+    } catch (error) {
+      return { ok: false, error: error instanceof Error ? error.message : String(error) };
+    }
+  }
+
+  async loadDemoData(): Promise<VaultTransferResult> {
+    const demo = buildDemoRows(new Date());
+    const tradeIds = new Set(this.state.journal.trades.map((trade) => trade.id));
+    const strategyIds = new Set(this.state.strategies.map((strategy) => strategy.id));
+    const watchIds = new Set(this.state.watchlist.map((item) => item.id));
+    const watchSymbols = new Set(this.state.watchlist.map((item) => item.symbol));
+    const trades = demo.trades.filter((trade) => !tradeIds.has(trade.id));
+    const strategies = demo.strategies.filter((strategy) => !strategyIds.has(strategy.id));
+    const watchlist = demo.watchlist.filter(
+      (item) => !watchIds.has(item.id) && !watchSymbols.has(item.symbol),
+    );
+    if (!trades.length && !strategies.length && !watchlist.length) {
+      return emptyVaultResult('The sample vault is already loaded.');
+    }
+    const prior = this.state;
+    this.state = {
+      journal: { trades: [...prior.journal.trades, ...trades], updatedAt: new Date().toISOString() },
+      settings: prior.settings,
+      strategies: [...prior.strategies, ...strategies],
+      watchlist: [...prior.watchlist, ...watchlist],
+    };
+    if (!this.commit()) {
+      this.state = prior;
+      return emptyVaultResult('The sample data could not be saved: browser storage is full.');
+    }
+    return {
+      ok: true,
+      message: `Loaded sample data: ${demoCountSummary({
+        trades: trades.length,
+        strategies: strategies.length,
+        watchlist: watchlist.length,
+      })} for December 2026.`,
+      trades: trades.length,
+      strategies: strategies.length,
+      watchlist: watchlist.length,
+      screenshots: 0,
+      skippedTrades: 0,
+      skippedStrategies: 0,
+      skippedWatchlist: 0,
+      journal: this.state.journal,
+      strategiesData: this.state.strategies,
+      watchlistData: this.state.watchlist,
+    };
   }
 }
 

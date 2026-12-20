@@ -12,6 +12,7 @@ import { Sidebar, type Route } from './components/Sidebar';
 import { StatusBar } from './components/StatusBar';
 import { SyncModal } from './components/SyncModal';
 import { ToastHost } from './components/ToastHost';
+import { getApi } from './services/api';
 import { useVault } from './store';
 import { AllTimeAnalysisView } from './views/AllTimeAnalysisView';
 import { ConsistencyView } from './views/ConsistencyView';
@@ -53,6 +54,15 @@ export default function App() {
       /* Storage can be blocked; the sidebar still works for this session. */
     }
   }, [collapsed]);
+
+  // Another device asked to sync: open the Sync dialog so the approval card
+  // (Accept & sync) is on screen even if the dialog was closed before.
+  useEffect(() => {
+    return getApi().onSyncState((state) => {
+      if (state.phase !== 'confirming') return;
+      setSyncTab((current) => current ?? (state.mode === 'qr' ? 'qr' : 'lan'));
+    });
+  }, []);
 
   // The Watchlist page leaves the app when its Settings toggle is off.
   useEffect(() => {

@@ -408,7 +408,7 @@ class SettingsScreen extends StatelessWidget {
                             _SetRow(
                               icon: Icons.notifications_active_outlined,
                               title: 'Phone reminders',
-                              subtitle: controller.mode == 'preview' ? 'Preview shows in-app alerts only' : 'Verify watchlist open-bell notifications',
+                              subtitle: controller.mode == 'preview' ? 'Preview shows in-app alerts only' : 'Send a test notification, or fix permissions',
                               trailing: controller.mode == 'preview' ? null : Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
                               onTap: controller.mode == 'preview' ? null : controller.testReminder,
                             ),

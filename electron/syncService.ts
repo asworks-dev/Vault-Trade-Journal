@@ -29,6 +29,7 @@ import {
   validatePairInvite,
   SYNC_LIMITS,
   type PairInvite,
+  type SyncChoices,
   type SyncDevice,
   type SyncDocName,
   type SyncManifest,
@@ -625,6 +626,7 @@ export class SyncService {
     docs: Map<SyncDocName, Uint8Array>,
     media: Map<string, Uint8Array>,
     remoteManifest: SyncManifest,
+    choices?: SyncChoices,
   ): Promise<{ applied: SyncApplied; vault: SyncVaultUpdate }> {
     const docsObject: Partial<Record<SyncDocName, Uint8Array>> = {};
     for (const [name, bytes] of docs) docsObject[name] = bytes;
@@ -646,6 +648,7 @@ export class SyncService {
           localUpdatedAt: this.store.journal.updatedAt,
           remoteUpdatedAt: built.remoteUpdatedAt,
           mediaUrl: (name) => (isSafeSyncMediaName(name) ? `vt-media://screenshots/${name}` : null),
+          choices,
         },
       );
       let saved: ReturnType<JournalStore['saveVault']>;
@@ -671,8 +674,8 @@ export class SyncService {
       return {
         applied: {
           trades: merged.addedTrades + merged.updatedTrades,
-          strategies: merged.addedStrategies,
-          watchlist: merged.addedWatchlist,
+          strategies: merged.addedStrategies + merged.updatedStrategies,
+          watchlist: merged.addedWatchlist + merged.updatedWatchlist,
           screenshots: media.size,
           settingsApplied: Boolean(built.incoming.settings),
         },
@@ -1149,7 +1152,7 @@ export class SyncService {
       },
       commit: async (input) => {
         try {
-          const result = await this.applyIncomingData(input.docs, input.media, input.remoteManifest);
+          const result = await this.applyIncomingData(input.docs, input.media, input.remoteManifest, input.choices);
           this.responderCommit = { applied: result.applied, vault: result.vault };
           this.lastVaultUpdate = result.vault;
           if (this.finalizeTimer) clearTimeout(this.finalizeTimer);
@@ -1620,6 +1623,7 @@ export class SyncService {
             new Map(Object.entries(input.docs) as Array<[SyncDocName, Uint8Array]>),
             input.media,
             input.remoteManifest,
+            input.choices,
           );
           this.lastVaultUpdate = result.vault;
           return result.applied;

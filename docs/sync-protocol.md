@@ -157,6 +157,14 @@ Both modes use the same encrypted RPC layer:
 - **Merge rules:** trades with the same id use the newer `journal.updatedAt`
   (tie → smaller device id wins) so both devices converge. Strategies and
   watchlist items keep the local copy on an id conflict; new ids are added.
+  The mobile initiator can ask the user which side wins a differing section
+  (`journal`, `strategies`, `watchlist`) and sends `choices` with `commit`
+  (`local` or `remote`); the desktop responder and both merge
+  implementations honour `remote` by replacing existing rows and `local` by
+  keeping them. A watchlist stock that exists on both devices always merges
+  its reminder fields (pending beats none, two pending keep the earlier slot,
+  then the later fired slot) so a reminder set on one device reaches the same
+  stock on the other device without depending on the conflict choice.
   Settings are whitelisted as above.
 
 ## Transport and relay hygiene

@@ -547,7 +547,7 @@ class VaultController extends ChangeNotifier implements SyncContext {
   Future<bool> rescheduleReminder(WatchItem item, {bool askPermission = false}) =>
       _rescheduleItem(item, askPermission: askPermission);
 
-  Future<bool> _rescheduleItem(WatchItem item, {bool askPermission = false}) async {
+  Future<bool> _rescheduleItem(WatchItem item, {bool askPermission = false, bool quiet = false}) async {
     if (mode == 'preview') return false;
     final id = NotificationService.idForItem(item.id);
     final slot = parseReminderSlot(item.reminderDate, item.reminderTime);
@@ -564,18 +564,26 @@ class VaultController extends ChangeNotifier implements SyncContext {
         return false;
       }
     }
-    return notifications.schedule(
+    final scheduled = await notifications.schedule(
       id: id,
       at: slot.at,
       title: reminderTitle(item),
       body: reminderMessage(item),
       payload: item.id,
     );
+    if (!scheduled && !quiet && item.reminderOn) {
+      final detail = notifications.lastError;
+      showToast(
+        'This reminder could not be scheduled on this phone${detail == null ? '.' : ': $detail'}. Tap Phone reminders in Settings to test alerts.',
+        tone: 'error',
+      );
+    }
+    return scheduled;
   }
 
   Future<void> _rescheduleAll({bool askPermission = false}) async {
     for (final item in _watchlist) {
-      await _rescheduleItem(item, askPermission: askPermission);
+      await _rescheduleItem(item, askPermission: askPermission, quiet: true);
     }
   }
 
@@ -585,11 +593,27 @@ class VaultController extends ChangeNotifier implements SyncContext {
       return;
     }
     final granted = await notifications.requestPermission();
+    if (!granted) {
+      final detail = notifications.lastError;
+      if (notifications.ready) {
+        // Notifications were refused: take the user to this app's system page.
+        showToast('Notifications are off. Turn them on for Vault Trade in system settings.', tone: 'info');
+        await notifications.openSystemSettings();
+      } else {
+        showToast('Notifications could not start${detail == null ? '.' : ': $detail'}', tone: 'error');
+      }
+      return;
+    }
+    final sent = await notifications.showNow(
+      id: 900001,
+      title: 'Vault Trade test reminder',
+      body: 'Watchlist alerts are working on this phone. A real reminder looks like this.',
+    );
     showToast(
-      granted
-          ? 'Notifications are allowed. Scheduled reminders will fire at their set time.'
-          : 'Notifications are off. Allow them in system settings.',
-      tone: granted ? 'success' : 'info',
+      sent
+          ? 'Test notification sent. Check your notification shade.'
+          : 'The test notification could not be shown${notifications.lastError == null ? '.' : ': ${notifications.lastError}'}',
+      tone: sent ? 'success' : 'error',
     );
   }
 

@@ -5,7 +5,7 @@
  * Licensed under the GNU General Public License v3.0 only. See LICENSE.
  * Made by AS Works.
  *
- * Release verification gates for Vault Trade Journal 2.2.0.
+ * Release verification gates for Vault Trade Journal 2.3.0.
  *
  * Usage:
  *   node scripts/verify-release.mjs source
@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = '2.2.0';
+const VERSION = '2.3.0';
 const INSTALLER = `Vault-Trade-Journal-Setup-${VERSION}.exe`;
 const MSI = `Vault-Trade-Journal-${VERSION}-win-x64.msi`;
 const PORTABLE = `Vault-Trade-Journal-${VERSION}-win-x64.zip`;
@@ -248,7 +248,7 @@ function verifySource() {
   const repoFiles = repositoryFiles();
   const dataFile = /^(journal|settings|licen[cs]e)\.json$|\.bak$|\.corrupt-/i;
   const allowedImage =
-    /^(build\/icon\.png|public\/favicon\.png|src\/assets\/monogram-(dark|light)\.png|docs\/screenshots\/[a-z0-9-]+\.png)$/;
+    /^(build\/icon\.png|public\/favicon\.png|src\/assets\/monogram-(dark|light)\.png|docs\/screenshots\/[a-z0-9-]+\.png|vault-trade-flutter\/.+\.png)$/i;
   for (const file of repoFiles) {
     const relative = rel(file);
     const base = path.basename(file);
@@ -659,6 +659,9 @@ function verifyAssets() {
         'docs/sync-protocol.md',
         'docs/reminders.md',
         'shared/watchlist.ts',
+        'shared/reminders.ts',
+        'shared/demoData.ts',
+        'electron/reminders.ts',
         'src/services/reminders.ts',
         'src/components/ReminderHost.tsx',
         'licenses/Roboto-Apache-2.0.txt',

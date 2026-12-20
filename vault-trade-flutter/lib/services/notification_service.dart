@@ -17,10 +17,19 @@ import 'package:timezone/timezone.dart' as tz;
 class NotificationService {
   NotificationService();
 
+  /// White-on-transparent drawable in res/drawable/ic_stat_vt.png. Android
+  /// needs a drawable resource name here: a `@mipmap/...` value fails the
+  /// plugin's icon check during initialize and no notification is ever posted.
+  static const String androidIcon = 'ic_stat_vt';
+  static const String channelId = 'watchlist_reminders';
+
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
   bool _tzReady = false;
+  String? lastError;
   void Function(String? payload)? onTap;
+
+  bool get ready => _ready;
 
   Future<void> init() async {
     if (_ready || kIsWeb) return;
@@ -36,23 +45,46 @@ class NotificationService {
         _tzReady = true;
       }
       const settings = InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings(androidIcon),
         iOS: DarwinInitializationSettings(
           requestAlertPermission: false,
           requestBadgePermission: false,
           requestSoundPermission: false,
         ),
       );
-      await _plugin.initialize(
+      final started = await _plugin.initialize(
         settings: settings,
         onDidReceiveNotificationResponse: (response) => onTap?.call(response.payload),
       );
-      _ready = true;
-    } catch (_) {
+      _ready = started != false;
+      lastError = _ready ? null : 'the notification service did not start';
+    } catch (error) {
       _ready = false;
+      lastError = '$error';
     }
   }
 
+  AndroidNotificationDetails _androidDetails() => const AndroidNotificationDetails(
+        channelId,
+        'Watchlist reminders',
+        channelDescription: 'Reminders set on watchlist stocks',
+        icon: androidIcon,
+        importance: Importance.high,
+        priority: Priority.high,
+        category: AndroidNotificationCategory.reminder,
+        visibility: NotificationVisibility.public,
+        ticker: 'Watchlist reminder',
+        styleInformation: BigTextStyleInformation(''),
+      );
+
+  NotificationDetails get _details => NotificationDetails(
+        android: _androidDetails(),
+        iOS: const DarwinNotificationDetails(presentAlert: true, presentSound: true, presentBadge: true),
+      );
+
+  /// Asks for notification permission (Android 13+ / iOS) and, when Android
+  /// needs it, for the exact-alarm grant so a reminder fires at its minute.
+  /// Returns false when notifications are blocked or the service failed to start.
   Future<bool> requestPermission() async {
     if (kIsWeb) return false;
     await init();
@@ -61,7 +93,14 @@ class NotificationService {
       if (defaultTargetPlatform == TargetPlatform.android) {
         final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
         final granted = await android?.requestNotificationsPermission();
-        return granted ?? true;
+        if (granted == false) return false;
+        try {
+          final exact = await android?.canScheduleExactNotifications();
+          if (exact == false) await android?.requestExactAlarmsPermission();
+        } catch (_) {
+          // No exact-alarm grant: reminders fall back to an inexact schedule.
+        }
+        return true;
       }
       if (defaultTargetPlatform == TargetPlatform.iOS) {
         final ios = _plugin.resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>();
@@ -69,9 +108,18 @@ class NotificationService {
         return granted ?? true;
       }
       return true;
-    } catch (_) {
+    } catch (error) {
+      lastError = '$error';
       return false;
     }
+  }
+
+  /// Opens this app's notification settings page so the user can allow them.
+  Future<void> openSystemSettings() async {
+    if (kIsWeb || !_ready) return;
+    try {
+      await _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.openAppNotificationSettings();
+    } catch (_) {}
   }
 
   Future<String?> launchPayload() async {
@@ -81,6 +129,27 @@ class NotificationService {
       if (details?.didNotificationLaunchApp == true) return details?.notificationResponse?.payload;
     } catch (_) {}
     return null;
+  }
+
+  /// Posts a notification right away; used by the Settings test action so the
+  /// user can see that alerts really arrive on this phone.
+  Future<bool> showNow({
+    required int id,
+    required String title,
+    required String body,
+    String? payload,
+  }) async {
+    if (kIsWeb) return false;
+    await init();
+    if (!_ready) return false;
+    try {
+      await _plugin.show(id: id, title: title, body: body, payload: payload, notificationDetails: _details);
+      lastError = null;
+      return true;
+    } catch (error) {
+      lastError = '$error';
+      return false;
+    }
   }
 
   /// Schedules one reminder at its local date + time. Returns false when the
@@ -102,18 +171,7 @@ class NotificationService {
           body: body,
           payload: payload,
           androidScheduleMode: mode,
-          notificationDetails: const NotificationDetails(
-            android: AndroidNotificationDetails(
-              'watchlist_reminders',
-              'Watchlist reminders',
-              channelDescription: 'Reminders set on watchlist stocks',
-              importance: Importance.high,
-              priority: Priority.high,
-              category: AndroidNotificationCategory.reminder,
-              styleInformation: BigTextStyleInformation(''),
-            ),
-            iOS: DarwinNotificationDetails(presentAlert: true, presentSound: true, presentBadge: true),
-          ),
+          notificationDetails: _details,
         );
     try {
       try {
@@ -123,8 +181,10 @@ class NotificationService {
         // fire in Doze mode, so a reminder is never silently lost.
         await scheduleWith(AndroidScheduleMode.inexactAllowWhileIdle);
       }
+      lastError = null;
       return true;
-    } catch (_) {
+    } catch (error) {
+      lastError = '$error';
       return false;
     }
   }

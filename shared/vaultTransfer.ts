@@ -9,6 +9,7 @@ import { isCurrencyCode } from './currencies';
 import { normalizeJournal, normalizeTrade } from './defaults';
 import { normalizeStrategies } from './playbook';
 import type { Strategy } from './playbook';
+import { mergeReminderFields } from './reminders';
 import type { JournalData, Settings, Trade } from './types';
 import { normalizeWatchlist } from './watchlist';
 import type { WatchItem } from './watchlist';
@@ -659,16 +660,22 @@ export function mergeVaultData(
     addedStrategies += 1;
   }
 
-  const watchIds = new Set(existing.watchlist.map((item) => item.id));
+  const watchIds = new Map(existing.watchlist.map((item, index) => [item.id, index]));
   const watchlist: WatchItem[] = [...existing.watchlist];
   let addedWatchlist = 0;
   let skippedWatchlist = 0;
   for (const item of incoming.watchlist ?? []) {
-    if (watchIds.has(item.id)) {
+    const existingIndex = watchIds.get(item.id);
+    if (existingIndex !== undefined) {
+      // The local row keeps its fields, but a reminder that exists on only
+      // one side (e.g. a time set on the phone) is filled in here too.
+      const current = watchlist[existingIndex];
+      const merged = mergeReminderFields(current, item);
+      if (merged !== current) watchlist[existingIndex] = merged;
       skippedWatchlist += 1;
       continue;
     }
-    watchIds.add(item.id);
+    watchIds.set(item.id, watchlist.length);
     const shots = item.screenshots
       .map((url) => restoreRef(url))
       .filter((url): url is string => url !== null);

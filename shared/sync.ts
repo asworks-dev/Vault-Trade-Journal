@@ -9,6 +9,7 @@
    electron and preview transports both use this file, so the rules cannot
    drift between them. */
 import { normalizeJournal, normalizeTrade } from './defaults';
+import { mergeReminderFields } from './reminders';
 import { normalizeStrategies } from './playbook';
 import type { Strategy } from './playbook';
 import { normalizeWatchlist } from './watchlist';
@@ -129,7 +130,10 @@ export interface SyncMergeOutcome {
   addedTrades: number;
   updatedTrades: number;
   addedStrategies: number;
+  updatedStrategies: number;
   addedWatchlist: number;
+  /** Same-id stocks whose reminder fields were filled in or replaced. */
+  updatedWatchlist: number;
   missingScreenshots: number;
 }
 
@@ -649,6 +653,15 @@ export interface SyncIncoming {
   settings: Settings | null;
 }
 
+export type SyncChoice = 'local' | 'remote';
+
+/** Per-section conflict choices the initiator asked the user to make. */
+export interface SyncChoices {
+  journal?: SyncChoice;
+  strategies?: SyncChoice;
+  watchlist?: SyncChoice;
+}
+
 export interface SyncMergeOptions {
   localDeviceId: string;
   remoteDeviceId: string;
@@ -656,13 +669,17 @@ export interface SyncMergeOptions {
   remoteUpdatedAt: string;
   /** Maps a media file name to the local URL that resolves it (or null when missing). */
   mediaUrl: (name: string) => string | null;
+  /** Set when the initiator asked which side wins a differing section. */
+  choices?: SyncChoices;
 }
 
 /**
  * Merges an incoming sync into the local vault. Trades with the same id follow
  * the newer journal.updatedAt (tie -> smaller device id), so both devices pick
  * the same winner. Strategies and watchlist stocks keep the local copy on an
- * id conflict. Settings are applied only when the initiator sent them.
+ * id conflict unless the initiator sent a `remote` choice for that section;
+ * either way a reminder that exists on one side is filled in on the same-id
+ * stock on the other side. Settings are applied only when the initiator sent them.
  */
 export function mergeSyncVault(
   local: SyncVaultData,
@@ -692,10 +709,17 @@ export function mergeSyncVault(
     return out;
   };
 
+  const journalChoice = options.choices?.journal;
   const preferRemoteTrade =
-    options.remoteUpdatedAt > options.localUpdatedAt ||
-    (options.remoteUpdatedAt === options.localUpdatedAt &&
-      options.remoteDeviceId < options.localDeviceId);
+    journalChoice === 'remote'
+      ? true
+      : journalChoice === 'local'
+        ? false
+        : options.remoteUpdatedAt > options.localUpdatedAt ||
+          (options.remoteUpdatedAt === options.localUpdatedAt &&
+            options.remoteDeviceId < options.localDeviceId);
+  const preferRemoteStrategy = options.choices?.strategies === 'remote';
+  const preferRemoteWatchlist = options.choices?.watchlist === 'remote';
 
   const trades: Trade[] = [...local.journal.trades];
   const tradeIndex = new Map<string, number>();
@@ -723,32 +747,55 @@ export function mergeSyncVault(
   trades.sort((a, b) => (a.date === b.date ? 0 : a.date < b.date ? -1 : 1));
 
   const strategies: Strategy[] = [...local.strategies];
-  const strategyIds = new Set(strategies.map((strategy) => strategy.id));
+  const strategyIndex = new Map(strategies.map((strategy, index) => [strategy.id, index]));
   let addedStrategies = 0;
+  let updatedStrategies = 0;
   for (const strategy of incoming.strategies ?? []) {
-    if (strategyIds.has(strategy.id)) continue;
-    strategyIds.add(strategy.id);
-    strategies.push({
+    const next: Strategy = {
       ...strategy,
       screenshots: strategy.screenshots.map((shot) => {
         if (!shot.url) return { url: '', caption: shot.caption };
         return { url: restoreRef(shot.url) ?? '', caption: shot.caption };
       }),
-    });
-    addedStrategies += 1;
+    };
+    const existingIndex = strategyIndex.get(strategy.id);
+    if (existingIndex === undefined) {
+      strategyIndex.set(strategy.id, strategies.length);
+      strategies.push(next);
+      addedStrategies += 1;
+    } else if (preferRemoteStrategy) {
+      const current = strategies[existingIndex];
+      if (JSON.stringify(current) !== JSON.stringify(next)) {
+        strategies[existingIndex] = next;
+        updatedStrategies += 1;
+      }
+    }
   }
 
   const watchlist: WatchItem[] = [...local.watchlist];
-  const watchIds = new Set(watchlist.map((item) => item.id));
+  const watchIndex = new Map(watchlist.map((item, index) => [item.id, index]));
   let addedWatchlist = 0;
+  let updatedWatchlist = 0;
   for (const item of incoming.watchlist ?? []) {
-    if (watchIds.has(item.id)) continue;
-    watchIds.add(item.id);
-    watchlist.push({ ...item, screenshots: restoreShots(item.screenshots) });
-    addedWatchlist += 1;
+    const existingIndex = watchIndex.get(item.id);
+    if (existingIndex === undefined) {
+      watchIndex.set(item.id, watchlist.length);
+      watchlist.push({ ...item, screenshots: restoreShots(item.screenshots) });
+      addedWatchlist += 1;
+      continue;
+    }
+    const current = watchlist[existingIndex];
+    const next = preferRemoteWatchlist
+      ? { ...item, screenshots: restoreShots(item.screenshots) }
+      : mergeReminderFields(current, item);
+    if (next !== current && JSON.stringify(current) !== JSON.stringify(next)) {
+      watchlist[existingIndex] = next;
+      updatedWatchlist += 1;
+    }
   }
 
-  const changed = addedTrades + updatedTrades + addedStrategies + addedWatchlist > 0;
+  const changed =
+    addedTrades + updatedTrades + addedStrategies + updatedStrategies + addedWatchlist + updatedWatchlist > 0;
   return {
     vault: {
       journal: {
@@ -762,7 +809,9 @@ export function mergeSyncVault(
     addedTrades,
     updatedTrades,
     addedStrategies,
+    updatedStrategies,
     addedWatchlist,
+    updatedWatchlist,
     missingScreenshots,
   };
 }

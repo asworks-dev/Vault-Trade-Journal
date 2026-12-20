@@ -17,3 +17,7 @@ settings.json
 *.bak
 .DS_Store
 Thumbs.db
+
+# Local-only screenshot folders (never pushed)
+github photos/
+vault-trade-flutter/desktop github screenshot/

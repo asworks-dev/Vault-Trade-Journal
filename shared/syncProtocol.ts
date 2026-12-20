@@ -20,6 +20,7 @@ import {
   SYNC_DOCS,
   SYNC_DOC_LIMITS,
   SYNC_LIMITS,
+  type SyncChoices,
   type SyncDevice,
   type SyncDocName,
   type SyncIncoming,
@@ -202,6 +203,8 @@ export interface SyncApplyInput {
   docs: Partial<Record<SyncDocName, Uint8Array>>;
   media: Map<string, Uint8Array>;
   remoteManifest: SyncManifest;
+  /** Conflict choices the initiator's user made ('local' or 'remote' per section). */
+  choices?: SyncChoices;
 }
 
 export interface InitiatorOptions {
@@ -482,6 +485,7 @@ export interface ResponderOptions {
     media: Map<string, Uint8Array>;
     remoteManifest: SyncManifest;
     syncSettings: boolean;
+    choices?: SyncChoices;
   }) => Promise<{ received: SyncApplied }>;
   onProgress?: (progress: SyncProgress) => void;
   onFinalize?: (sent: { trades: number; strategies: number; watchlist: number; screenshots: number }) => void;
@@ -690,11 +694,21 @@ export class SyncResponder {
         if (!remote) throw new SyncRpcError('The manifest was not exchanged yet.');
         this.committed = true;
         this.progress(1, 1, 1, 1, 'Applying changes');
+        const rawChoices =
+          payload.choices && typeof payload.choices === 'object' && !Array.isArray(payload.choices)
+            ? (payload.choices as Record<string, unknown>)
+            : {};
+        const choices: SyncChoices = {};
+        for (const section of ['journal', 'strategies', 'watchlist'] as const) {
+          const pick = rawChoices[section];
+          if (pick === 'local' || pick === 'remote') choices[section] = pick;
+        }
         const result = await this.options.commit({
           docs: new Map(this.stagedDocs),
           media: new Map(this.stagedMedia),
           remoteManifest: remote,
           syncSettings: this.syncSettings,
+          choices,
         });
         const received = result.received;
         return {

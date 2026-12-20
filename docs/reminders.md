@@ -18,21 +18,27 @@ Older records without these fields are read with the defaults (`reminderOn: fals
 
 ## Desktop behaviour
 
-- The app checks its own clock every 10 seconds while it is open.
-- A reminder fires when the local time reaches `reminderDate` + `reminderTime`, within a 5-minute grace window. The window covers timer jitter and a briefly minimised window.
-- If the computer was off or the app was closed when the time passed, the reminder does **not** fire later.
-- When a reminder fires, the slot is saved to `reminderFiredFor` before the popup shows, so it fires once and does not repeat after a restart or reload.
-- The popup shows the ticker, status, bias, catalyst, any entry/stop/target levels, the reminder note (or the next open trigger / thesis when no note is set), and the scheduled local time.
-- A system notification with the same title and body is sent when the operating system allows notifications for the app.
+- The Electron main process checks the clock every 10 seconds. It keeps running when the window is closed: closing the window hides it to the notification-area tray icon, and reminders keep firing until you choose **Quit** in the tray menu (or exit from the taskbar). If no tray icon can be created, the window closes and exits as before.
+- A reminder fires when the local time reaches `reminderDate` + `reminderTime`, within a 5-minute grace window.
+- If the computer was off or the app was not running when the time passed, the reminder does **not** fire later.
+- When a reminder fires, the slot is saved to `reminderFiredFor` before anything is shown, so it fires once and does not repeat after a restart or reload.
+- A native Windows notification is shown for every reminder, even when the window is hidden in the tray. Clicking it brings the window back. The window app also shows the in-app popup (ticker, status, bias, catalyst, entry/stop/target levels, the reminder note or the next open trigger / thesis, and the scheduled local time) as soon as it is visible.
+- The packaged app sets the Windows AppUserModelId `com.vaulttrade.journal`, which Windows needs to show toasts for an installed app.
+- **Settings → Reminders & alerts → Test alert** sends a test notification through the same channel, so you can confirm Windows notifications are allowed. If nothing appears, turn notifications on under Windows Settings → System → Notifications → Vault Trade Journal.
+- **Settings → Backup & restore → Load sample data** adds sample stocks with upcoming reminders (three of the six) so reminders can be tried without typing.
 
-## Mobile app integration (required)
+## Mobile behaviour
 
-**NOTE: the mobile app must integrate the same reminder fields.** The desktop app can only check while the PC is on; the mobile app is what makes reminders arrive when the PC is off.
+- The Flutter app schedules a local device notification for every armed reminder with `flutter_local_notifications` (see `vault-trade-flutter/docs/reminders-mobile.md`). Notifications use the `ic_stat_vt` drawable, a high-importance `watchlist_reminders` channel and public lock-screen visibility, so they arrive when the app is closed or the phone is locked.
+- Android first tries an exact alarm and falls back to an inexact allow-while-idle alarm when the exact-alarm grant is refused. The plugin's boot receiver re-schedules pending reminders after a reboot.
+- **Settings → Phone reminders** (in the app: Settings → Phone reminders) asks for the permissions and immediately posts a test notification, so you can confirm alerts work on the device.
 
-When the mobile app is built it must:
+## Reminders through sync and ZIP backups
 
-1. Read and write the same fields on each watchlist item, so reminders set on desktop or mobile survive sync and ZIP backup.
-2. Interpret `reminderDate` + `reminderTime` in the device's local time zone and schedule a local device notification for that moment.
-3. Treat `reminderFiredFor` as the fired slot key: set it to `YYYY-MM-DDTHH:MM` after notifying, do not notify twice for the same slot, and clear it when the reminder fields are edited.
-4. Use the same message parts: ticker, status, bias, catalyst, levels, and the note (or next open trigger / thesis).
-5. Keep a reminder off when `reminderOn` is false or when the date/time is missing or invalid.
+The five reminder fields live on the watchlist item, so they are part of `watchlist.json` in both the ZIP backup and the encrypted sync snapshot. When a sync or a backup import meets a stock that already exists on the device (same id), the local row keeps its other fields, and the reminder fields are merged with the same rule on both platforms:
+
+- a pending reminder (switched on, valid slot, `reminderFiredFor` does not match the slot) wins over no pending reminder;
+- if both copies have a different pending reminder, the earlier slot is kept on both devices;
+- if neither is pending, the copy with the later `reminderFiredFor` wins.
+
+The rule does not depend on which device is local, so repeated syncs converge and never ping-pong. The database is not consulted for the merge (a past slot still counts as pending until it fires), so the result is the same whenever the merge runs.
