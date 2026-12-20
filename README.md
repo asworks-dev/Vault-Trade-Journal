@@ -108,7 +108,7 @@ The Flutter phone app lives in [`vault-trade-flutter/`](vault-trade-flutter) and
   <img src="vault-trade-flutter/docs/screenshots/watchlist.png" alt="Mobile watchlist" width="24%">
 </p>
 
-- **Android APK:** [Vault-Trade-Journal-Mobile-3.0.0.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.0.0/Vault-Trade-Journal-Mobile-3.0.0.apk) (80.5 MB)
+- **Android APK:** [Vault-Trade-Journal-Mobile-3.0.0.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.0.0/Vault-Trade-Journal-Mobile-3.0.0.apk) (81.0 MB)
 - **Mobile source archive:** [Vault-Trade-Journal-Mobile-3.0.0-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.0.0/Vault-Trade-Journal-Mobile-3.0.0-source.tar.gz)
 - **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.0.0/SHA256SUMS.txt)
 - **Source and build steps:** [`vault-trade-flutter/README.md`](vault-trade-flutter/README.md)
