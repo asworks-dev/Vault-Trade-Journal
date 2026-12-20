@@ -793,15 +793,33 @@ class _FormBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.vp;
     return Container(
-      height: 58,
-      padding: const EdgeInsets.fromLTRB(8, 0, 12, 0),
-      decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border.withValues(alpha: 0.6)))),
+      height: 52,
+      padding: const EdgeInsets.fromLTRB(6, 0, 10, 0),
+      decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border))),
       child: Row(
         children: [
-          IconBtn(icon: Icons.close_rounded, semanticLabel: 'Close ticket', onTap: onClose),
+          IconBtn(icon: Icons.arrow_back_ios_new_rounded, semanticLabel: 'Close ticket', size: 38, iconSize: 16, onTap: onClose),
           const SizedBox(width: 4),
-          Expanded(child: Text(title, style: context.display(size: 26, height: 1))),
-          VaultButton(label: saving ? 'Saving…' : 'Save', icon: Icons.check_rounded, size: VaultButtonSize.sm, variant: VaultButtonVariant.primary, busy: saving, onTap: onSave),
+          Expanded(child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 16, weight: FontWeight.w800, letterSpacing: -0.2, height: 1.1))),
+          Semantics(
+            button: true,
+            label: saving ? 'Saving' : 'Done',
+            child: Pressable(
+              onTap: onSave,
+              excludeSemantics: true,
+              pressedScale: 0.95,
+              child: Container(
+                height: 36,
+                constraints: const BoxConstraints(minWidth: 64),
+                padding: const EdgeInsets.symmetric(horizontal: 15),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(color: onSave == null ? p.accent.withValues(alpha: 0.5) : p.accent, borderRadius: BorderRadius.circular(10)),
+                child: saving
+                    ? SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: p.onAccent))
+                    : Text('Done', style: context.sans(size: 13, weight: FontWeight.w800, color: p.onAccent, height: 1.1)),
+              ),
+            ),
+          ),
         ],
       ),
     );

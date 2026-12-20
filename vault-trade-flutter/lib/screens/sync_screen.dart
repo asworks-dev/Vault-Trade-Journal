@@ -88,14 +88,15 @@ class _SyncScreenState extends State<SyncScreen> {
         child: Column(
           children: [
             Container(
-              height: 58,
-              padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-              decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border.withValues(alpha: 0.6)))),
+              height: 52,
+              padding: const EdgeInsets.fromLTRB(6, 0, 12, 0),
+              decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border))),
               child: Row(
                 children: [
-                  IconBtn(icon: Icons.arrow_back_rounded, semanticLabel: 'Back', onTap: () => Navigator.of(context).maybePop()),
+                  IconBtn(icon: Icons.arrow_back_ios_new_rounded, semanticLabel: 'Back', size: 38, iconSize: 16, onTap: () => Navigator.of(context).maybePop()),
                   const SizedBox(width: 4),
-                  Expanded(child: Text('Sync', style: context.display(size: 26, height: 1))),
+                  Expanded(child: Text('Sync', style: context.sans(size: 16, weight: FontWeight.w800, letterSpacing: -0.2, height: 1.1))),
+                  const AppLogo(size: 22),
                 ],
               ),
             ),
@@ -107,7 +108,7 @@ class _SyncScreenState extends State<SyncScreen> {
                       builder: (context, _) {
                         final engine = controller.syncEngine;
                         return ListView(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 30),
+                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 34),
                           children: [
                             SegmentedControl(
                               semanticLabel: 'Sync method',
@@ -115,7 +116,26 @@ class _SyncScreenState extends State<SyncScreen> {
                               options: const [SegmentOption('Nearby (LAN)', 'lan'), SegmentOption('QR code', 'qr')],
                               onChanged: _switchTab,
                             ),
-                            const SizedBox(height: 14),
+                            const SizedBox(height: 9),
+                            Padding(
+                              padding: const EdgeInsets.symmetric(horizontal: 4),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(Icons.lock_outline_rounded, size: 13, color: p.faint),
+                                  const SizedBox(width: 5),
+                                  Flexible(
+                                    child: Text(
+                                      'End-to-end encrypted · no cloud or account in the middle',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: context.sans(size: 11, weight: FontWeight.w600, color: p.muted),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(height: 16),
                             if (_tab == 'lan') ..._lanChildren(engine) else ..._qrChildren(engine),
                           ],
                         );
@@ -235,26 +255,26 @@ class _SyncScreenState extends State<SyncScreen> {
             Row(
               children: [
                 Container(
-                  width: 42,
-                  height: 42,
-                  decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(13)),
+                  width: 44,
+                  height: 44,
+                  decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.accent.withValues(alpha: 0.22))),
                   alignment: Alignment.center,
-                  child: Icon(Icons.qr_code_scanner_rounded, size: 21, color: p.accent),
+                  child: Icon(Icons.qr_code_scanner_rounded, size: 22, color: p.accent),
                 ),
                 const SizedBox(width: 11),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('Scan a QR', style: context.sans(size: 14.5, weight: FontWeight.w800)),
-                      const SizedBox(height: 2),
+                      Text('Scan a QR', style: context.sans(size: 15.5, weight: FontWeight.w800, letterSpacing: -0.2)),
+                      const SizedBox(height: 3),
                       Text('Join another phone that is showing its invite.', style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted, height: 1.35)),
                     ],
                   ),
                 ),
               ],
             ),
-            const SizedBox(height: 13),
+            const SizedBox(height: 14),
             VaultButton(
               label: 'Scan with camera',
               icon: Icons.qr_code_scanner_rounded,
@@ -262,7 +282,7 @@ class _SyncScreenState extends State<SyncScreen> {
               expand: true,
               onTap: _scan,
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 14),
             Row(
               children: [
                 Expanded(child: Container(height: 1, color: p.border)),
@@ -273,21 +293,21 @@ class _SyncScreenState extends State<SyncScreen> {
                 Expanded(child: Container(height: 1, color: p.border)),
               ],
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             TextField(
               controller: _manual,
-              style: context.mono(size: 12, weight: FontWeight.w600),
+              style: context.mono(size: 12.5, weight: FontWeight.w600),
               decoration: InputDecoration(
                 hintText: 'vaulttrade://pair?sid=…',
-                hintStyle: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12, color: p.faint),
-                contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 12),
+                hintStyle: TextStyle(fontFamily: 'JetBrainsMono', fontSize: 12.5, color: p.faint),
+                contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
                 filled: true,
                 fillColor: p.isDark ? p.surfaceAlt.withValues(alpha: 0.65) : p.surface,
-                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.border)),
+                enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.borderStrong)),
                 focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.accent, width: 1.5)),
               ),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
             VaultButton(label: 'Use invite link', icon: Icons.link_rounded, variant: VaultButtonVariant.secondary, expand: true, onTap: _pasteInvite),
           ],
         ),
@@ -321,51 +341,79 @@ class _ModeIntro extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.vp;
     return VaultCard(
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(8)),
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.accent.withValues(alpha: 0.22))),
                 alignment: Alignment.center,
-                child: Icon(icon, size: 17, color: p.accent),
+                child: Icon(icon, size: 22, color: p.accent),
               ),
-              const SizedBox(width: 9),
-              Expanded(child: Text(eyebrow, style: context.eyebrow(size: 8.6, color: p.muted))),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(eyebrow, style: context.eyebrow(size: 9, color: p.accent)),
+                    const SizedBox(height: 3),
+                    Text(title, style: context.sans(size: 19, weight: FontWeight.w800, letterSpacing: -0.3, height: 1.15)),
+                  ],
+                ),
+              ),
             ],
           ),
-          const SizedBox(height: 8),
-          Text(title, style: context.sans(size: 18, weight: FontWeight.w800, letterSpacing: -0.2, height: 1.15)),
-          const SizedBox(height: 5),
-          Text(body, style: context.sans(size: 11.8, weight: FontWeight.w500, color: p.muted, height: 1.45)),
-          const SizedBox(height: 9),
-          for (final b in bullets)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 5),
+          const SizedBox(height: 11),
+          Text(body, style: context.sans(size: 12.5, weight: FontWeight.w500, color: p.muted, height: 1.5)),
+          const SizedBox(height: 12),
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 11, 12, 6),
+            decoration: BoxDecoration(
+              color: p.isDark ? p.surfaceAlt.withValues(alpha: 0.5) : const Color(0xFFF8FAFC),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: p.border),
+            ),
+            child: Column(
+              children: [
+                for (final b in bullets)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Padding(padding: const EdgeInsets.only(top: 1.5), child: Icon(Icons.check_rounded, size: 13, color: p.accent)),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(b, style: context.sans(size: 11.5, weight: FontWeight.w600, color: p.inkDim, height: 1.42))),
+                      ],
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 14),
+          VaultButton(label: buttonLabel, icon: icon, variant: preview ? VaultButtonVariant.secondary : VaultButtonVariant.primary, expand: true, onTap: preview ? null : onStart),
+          if (preview) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(color: p.goldSoft, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.gold.withValues(alpha: 0.22))),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Padding(padding: const EdgeInsets.only(top: 5), child: Container(width: 4, height: 4, decoration: BoxDecoration(color: p.accent, shape: BoxShape.circle))),
-                  const SizedBox(width: 7),
-                  Expanded(child: Text(b, style: context.sans(size: 11.5, weight: FontWeight.w500, color: p.inkDim, height: 1.4))),
+                  Icon(Icons.info_outline_rounded, size: 15, color: p.gold),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'This is the browser preview. LAN sockets, the camera and the QR host run only in the installed phone app.',
+                      style: context.sans(size: 11, weight: FontWeight.w600, color: p.inkDim, height: 1.42),
+                    ),
+                  ),
                 ],
-              ),
-            ),
-          const SizedBox(height: 7),
-          VaultButton(label: buttonLabel, icon: icon, variant: preview ? VaultButtonVariant.secondary : VaultButtonVariant.primary, expand: true, onTap: preview ? null : onStart),
-          if (preview) ...[
-            const SizedBox(height: 8),
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.all(9),
-              decoration: BoxDecoration(color: p.isDark ? p.surfaceAlt : const Color(0xFFF8FAFC), borderRadius: BorderRadius.circular(8), border: Border.all(color: p.border)),
-              child: Text(
-                'This is the browser preview. LAN sockets, the camera and the QR host run only in the installed phone app.',
-                style: context.sans(size: 10.8, weight: FontWeight.w500, color: p.muted, height: 1.4),
               ),
             ),
           ],
@@ -440,18 +488,24 @@ class _DiscoveryCard extends StatelessWidget {
         const SizedBox(height: 8),
         if (state.peers.isEmpty)
           VaultCard(
-            padding: const EdgeInsets.all(18),
+            padding: const EdgeInsets.fromLTRB(18, 22, 18, 22),
             shadow: false,
             child: Column(
               children: [
-                Icon(Icons.wifi_find_rounded, size: 28, color: p.muted),
-                const SizedBox(height: 8),
-                Text('No other Vault Trade device yet', style: context.sans(size: 14, weight: FontWeight.w800)),
-                const SizedBox(height: 4),
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(color: p.surfaceAlt.withValues(alpha: p.isDark ? 0.6 : 0.8), borderRadius: BorderRadius.circular(15)),
+                  alignment: Alignment.center,
+                  child: Icon(Icons.wifi_find_rounded, size: 24, color: p.muted),
+                ),
+                const SizedBox(height: 10),
+                Text('No other Vault Trade device yet', style: context.sans(size: 14.5, weight: FontWeight.w800)),
+                const SizedBox(height: 5),
                 Text(
                   'Keep Vault Trade open on the other phone, join the same Wi-Fi, and make sure the network allows local device discovery.',
                   textAlign: TextAlign.center,
-                  style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted, height: 1.45),
+                  style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted, height: 1.48),
                 ),
               ],
             ),
@@ -603,7 +657,8 @@ class _TransferCard extends StatelessWidget {
                 style: context.mono(size: 10.5, weight: FontWeight.w600, color: p.muted),
               ),
               const Spacer(),
-              if (progress != null && progress.total > 0) Text('${progress.done} / ${progress.total} steps', style: context.mono(size: 10.5, weight: FontWeight.w600, color: p.muted)),
+              if (progress != null && progress.total > 0)
+                Text('${ratio == null ? '' : '${(ratio.clamp(0.0, 1.0) * 100).round()}% · '}${progress.done} / ${progress.total} steps', style: context.mono(size: 10.5, weight: FontWeight.w600, color: p.muted)),
             ],
           ),
           if (state.held) ...[
@@ -740,7 +795,7 @@ class _QrHostCard extends StatelessWidget {
               const SizedBox(height: 14),
               Container(
                 padding: const EdgeInsets.all(14),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22), boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 18, offset: Offset(0, 6))]),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(24), boxShadow: const [BoxShadow(color: Color(0x1F000000), blurRadius: 18, offset: Offset(0, 6))]),
                 child: QrImageView(
                   data: state.qrPayload!,
                   version: QrVersions.auto,
@@ -761,21 +816,21 @@ class _QrHostCard extends StatelessWidget {
               Row(
                 children: [
                   Expanded(
-                    child: VaultButton(
+                    child:                             VaultButton(
                       label: 'Copy invite link',
                       icon: Icons.copy_rounded,
-                      size: VaultButtonSize.sm,
                       variant: VaultButtonVariant.secondary,
+                      expand: true,
                       onTap: () async {
                         await Clipboard.setData(ClipboardData(text: state.qrPayload!));
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Invite link copied.'), behavior: SnackBarBehavior.floating));
+                          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Invite link copied.', style: context.sans(size: 13, weight: FontWeight.w600)), behavior: SnackBarBehavior.floating, shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14))));
                         }
                       },
                     ),
                   ),
                   const SizedBox(width: 8),
-                  Expanded(child: VaultButton(label: 'Cancel', size: VaultButtonSize.sm, variant: VaultButtonVariant.ghost, onTap: engine.cancel)),
+                  Expanded(child: VaultButton(label: 'Cancel', variant: VaultButtonVariant.ghost, expand: true, onTap: engine.cancel)),
                 ],
               ),
             ],

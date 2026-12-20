@@ -87,11 +87,11 @@ class VaultPalette extends ThemeExtension<VaultPalette> {
     faint: Color(0xFF607084),
     border: Color(0xFFE2E8F0),
     borderStrong: Color(0xFFCBD5E1),
-    accent: Color(0xFF2563EB),
+    accent: Color(0xFF1D4ED8),
     onAccent: Color(0xFFFFFFFF),
-    accentSoft: Color(0x142563EB),
-    gold: Color(0xFFD97706),
-    goldSoft: Color(0x17D97706),
+    accentSoft: Color(0x1F1D4ED8),
+    gold: Color(0xFFB45309),
+    goldSoft: Color(0x1FB45309),
     green: Color(0xFF047857),
     greenSoft: Color(0x17059669),
     red: Color(0xFFDC2626),
@@ -99,7 +99,7 @@ class VaultPalette extends ThemeExtension<VaultPalette> {
     shadow: Color(0x1415172A),
     heat: HeatColors(
       empty: Color(0xFFEEF2F7),
-      win: [Color(0xFFD1FAE5), Color(0xFF6EE7B7), Color(0xFF34D399), Color(0xFF059669)],
+      win: [Color(0xFFD1FAE5), Color(0xFFA7F3D0), Color(0xFF34D399), Color(0xFF047857)],
       loss: [Color(0xFFFEE2E2), Color(0xFFFCA5A5), Color(0xFFF87171), Color(0xFFDC2626)],
       even: [Color(0xFFFEF3C7), Color(0xFFFCD34D), Color(0xFFF59E0B), Color(0xFFB45309)],
     ),
@@ -110,14 +110,14 @@ class VaultPalette extends ThemeExtension<VaultPalette> {
   static const VaultPalette dark = VaultPalette(
     brightness: Brightness.dark,
     bg: Color(0xFF09090B),
-    surface: Color(0xFF121214),
-    surfaceAlt: Color(0xFF1A1A1E),
+    surface: Color(0xFF121215),
+    surfaceAlt: Color(0xFF1C1C21),
     ink: Color(0xFFFAFAFA),
     inkDim: Color(0xFFD4D4D8),
-    muted: Color(0xFFA1A1AA),
-    faint: Color(0xFF86868F),
-    border: Color(0xFF27272C),
-    borderStrong: Color(0xFF3D3D45),
+    muted: Color(0xFF9B9BA6),
+    faint: Color(0xFF676773),
+    border: Color(0x14FFFFFF),
+    borderStrong: Color(0x29FFFFFF),
     accent: Color(0xFF00F0FF),
     onAccent: Color(0xFF04121A),
     accentSoft: Color(0x1F00F0FF),
@@ -129,10 +129,10 @@ class VaultPalette extends ThemeExtension<VaultPalette> {
     redSoft: Color(0x1FF05252),
     shadow: Color(0xB3000000),
     heat: HeatColors(
-      empty: Color(0xFF1A1A1E),
-      win: [Color(0xFF103A2F), Color(0xFF0E5C46), Color(0xFF0F8A62), Color(0xFF10B981)],
-      loss: [Color(0xFF451A1A), Color(0xFF6E2727), Color(0xFFB03636), Color(0xFFF05252)],
-      even: [Color(0xFF382A10), Color(0xFF614413), Color(0xFF9C6610), Color(0xFFF59E0B)],
+      empty: Color(0xFF18181D),
+      win: [Color(0xFF0D3326), Color(0xFF0F543D), Color(0xFF0E835C), Color(0xFF10B981)],
+      loss: [Color(0xFF3B1A1D), Color(0xFF642428), Color(0xFFA63235), Color(0xFFF05252)],
+      even: [Color(0xFF3A2A12), Color(0xFF634517), Color(0xFF9F6D1B), Color(0xFFF59E0B)],
     ),
   );
 
@@ -182,25 +182,25 @@ ThemeData buildVaultTheme(VaultPalette p) {
       modalBackgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(18))),
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
     ),
     dialogTheme: DialogThemeData(
       backgroundColor: p.surface,
       surfaceTintColor: Colors.transparent,
       elevation: 0,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
-      fillColor: p.surfaceAlt,
+      fillColor: p.surface,
       hintStyle: TextStyle(color: p.faint, fontSize: 15),
       labelStyle: TextStyle(color: p.muted, fontSize: 13),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.border)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.border)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.accent, width: 1.5)),
-      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.red)),
-      focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: BorderSide(color: p.red, width: 1.5)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 13, vertical: 13),
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.borderStrong)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.borderStrong)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.accent, width: 1.5)),
+      errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.red)),
+      focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.red, width: 1.5)),
     ),
   );
 }
@@ -270,6 +270,30 @@ extension VaultThemeX on BuildContext {
 }
 
 double moneyTone(double value) => value > 0.004 ? 1 : (value < -0.004 ? -1 : 0);
+
+/// Color-coded rulebook tones from the Playbook design package.
+Color playbookRuleTone(VaultPalette p, String key) {
+  if (p.isDark) {
+    return switch (key) {
+      'entry' => const Color(0xFF10B981),
+      'exit' => const Color(0xFF60A5FA),
+      'risk' => const Color(0xFFF05252),
+      'manage' => const Color(0xFFA78BFA),
+      'nogo' => const Color(0xFFF59E0B),
+      'mind' => const Color(0xFF2DD4BF),
+      _ => const Color(0xFF94A3B8),
+    };
+  }
+  return switch (key) {
+    'entry' => const Color(0xFF047857),
+    'exit' => const Color(0xFF1D4ED8),
+    'risk' => const Color(0xFFDC2626),
+    'manage' => const Color(0xFF7C3AED),
+    'nogo' => const Color(0xFFB45309),
+    'mind' => const Color(0xFF0F766E),
+    _ => const Color(0xFF475569),
+  };
+}
 
 Color toneColor(VaultPalette p, double value) {
   if (value > 0.004) return p.green;

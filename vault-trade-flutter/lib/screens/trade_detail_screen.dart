@@ -76,18 +76,20 @@ class TradeDetailScreen extends StatelessWidget {
             child: Column(
               children: [
                 Container(
-                  height: 58,
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-                  decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border.withValues(alpha: 0.6)))),
+                  height: 52,
+                  padding: const EdgeInsets.fromLTRB(6, 0, 10, 0),
+                  decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border))),
                   child: Row(
                     children: [
-                      IconBtn(icon: Icons.arrow_back_rounded, semanticLabel: 'Back', onTap: () => Navigator.of(context).maybePop()),
+                      IconBtn(icon: Icons.arrow_back_ios_new_rounded, semanticLabel: 'Back', size: 38, iconSize: 16, onTap: () => Navigator.of(context).maybePop()),
                       const SizedBox(width: 4),
-                      Expanded(child: Text('Ticket', style: context.display(size: 26, height: 1))),
-                      IconBtn(icon: Icons.edit_outlined, semanticLabel: 'Edit ticket', onTap: () => _edit(context, current)),
+                      Expanded(child: Text('Ticket', style: context.sans(size: 16, weight: FontWeight.w800, letterSpacing: -0.2, height: 1.1))),
+                      IconBtn(icon: Icons.edit_outlined, semanticLabel: 'Edit ticket', size: 38, iconSize: 18, onTap: () => _edit(context, current)),
                       IconBtn(
                         icon: Icons.ios_share_rounded,
                         semanticLabel: 'Share ticket as PDF',
+                        size: 38,
+                        iconSize: 18,
                         onTap: controller.pdfBusy ? null : () => controller.shareTradePdf(current),
                       ),
                     ],

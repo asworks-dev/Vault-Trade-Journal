@@ -10,12 +10,14 @@ import '../logic/reminders.dart';
 import '../models/models.dart';
 import '../services/notification_service.dart';
 import '../theme/tokens.dart';
+import '../widgets/ledger.dart';
 import '../widgets/shot_image.dart';
 import '../widgets/ui.dart';
 import 'watchlist_screen.dart' show openWatchEditor, watchBiasColor, watchStatusColor;
 
-/// One watchlist stock: price ladder, thesis, triggers, reminder scheduler,
-/// notes, screenshots, PDF share, edit and delete with undo.
+/// One watchlist stock styled as the page 5 detail view: setup card, thesis,
+/// wait-for triggers with inline add, dated notes with Post, phone reminder,
+/// reference charts gallery and remove action.
 class WatchDetailScreen extends StatefulWidget {
   const WatchDetailScreen({super.key, required this.controller, required this.item});
   final VaultController controller;
@@ -28,7 +30,6 @@ class WatchDetailScreen extends StatefulWidget {
 class _WatchDetailScreenState extends State<WatchDetailScreen> {
   final TextEditingController _note = TextEditingController();
   final TextEditingController _trigger = TextEditingController();
-  bool _addingTrigger = false;
   bool _reminderBusy = false;
 
   VaultController get controller => widget.controller;
@@ -43,6 +44,10 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
   Future<void> _addNote(WatchItem item) async {
     final text = _note.text.trim();
     if (text.isEmpty) return;
+    if (item.notes.length >= kWatchNoteLimit) {
+      controller.showToast('Up to $kWatchNoteLimit notes per stock.', tone: 'info');
+      return;
+    }
     _note.clear();
     FocusScope.of(context).unfocus();
     await controller.addWatchNote(item, text);
@@ -56,7 +61,6 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
       return;
     }
     _trigger.clear();
-    setState(() => _addingTrigger = false);
     FocusScope.of(context).unfocus();
     await controller.saveWatchItem(item.copyWith(triggers: [...item.triggers, WatchTrigger(t: text)]), announce: false);
   }
@@ -74,6 +78,21 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
 
   Future<void> _removeNote(WatchItem item, String id) async {
     await controller.saveWatchItem(item.copyWith(notes: item.notes.where((n) => n.id != id).toList(growable: false)), announce: false);
+  }
+
+  Future<void> _addChart(WatchItem item) async {
+    if (item.screenshots.length >= kWatchShotLimit) {
+      controller.showToast('Up to $kWatchShotLimit charts per stock.', tone: 'info');
+      return;
+    }
+    final picked = await controller.pickScreenshots(limit: 1);
+    if (picked == null || picked.isEmpty || !mounted) return;
+    await controller.saveWatchItem(item.copyWith(screenshots: [...item.screenshots, picked.first]), announce: false);
+  }
+
+  Future<void> _removeChart(WatchItem item, int index) async {
+    final next = [...item.screenshots]..removeAt(index);
+    await controller.saveWatchItem(item.copyWith(screenshots: next), announce: false);
   }
 
   Future<void> _toggleReminder(WatchItem item, bool on) async {
@@ -125,7 +144,7 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
             content: Text('${removed.symbol} removed from watchlist.', style: context.sans(size: 13, weight: FontWeight.w600, color: Colors.white)),
             backgroundColor: const Color(0xFF13161C),
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
             action: SnackBarAction(label: 'Undo', textColor: const Color(0xFF00F0FF), onPressed: () => controller.restoreWatchItem(removed)),
           ),
         );
@@ -146,224 +165,190 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
         final biasColor = watchBiasColor(p, item.bias);
         final stateColor = watchStatusColor(p, item.status);
         final shots = item.screenshots;
+        final topInset = MediaQuery.paddingOf(context).top;
+        final done = item.triggers.where((t) => t.d).length;
+        final notes = [...item.notes]..sort((a, b) => b.at.compareTo(a.at));
 
         return Scaffold(
           backgroundColor: p.bg,
-          body: SafeArea(
-            bottom: false,
-            child: Column(
-              children: [
-                Container(
-                  height: 58,
-                  padding: const EdgeInsets.fromLTRB(8, 0, 8, 0),
-                  decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border.withValues(alpha: 0.6)))),
-                  child: Row(
-                    children: [
-                      IconBtn(icon: Icons.arrow_back_rounded, semanticLabel: 'Back to watchlist', onTap: () => Navigator.of(context).maybePop()),
-                      const SizedBox(width: 4),
-                      Expanded(child: Text('Stock', style: context.display(size: 26, height: 1))),
-                      IconBtn(
-                        icon: item.pinned ? Icons.star_rounded : Icons.star_border_rounded,
-                        semanticLabel: item.pinned ? 'Unpin stock' : 'Pin stock',
-                        tone: item.pinned ? p.gold : p.inkDim,
-                        onTap: () => controller.toggleWatchPin(item.id),
-                      ),
-                      IconBtn(icon: Icons.edit_outlined, semanticLabel: 'Edit stock', onTap: () => openWatchEditor(context, controller, item: item)),
-                      IconBtn(icon: Icons.ios_share_rounded, semanticLabel: 'Share stock as PDF', onTap: controller.pdfBusy ? null : () => controller.shareWatchlistPdf(item: item)),
-                    ],
-                  ),
-                ),
-                Expanded(
-                  child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 30),
-                    children: [
-                      Container(
-                        clipBehavior: Clip.antiAlias,
-                                                  decoration: BoxDecoration(
-                            color: p.surface,
-                            borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: p.border),
-                          ),
-                          padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Row(
-                                children: [
-                                  Expanded(child: Text('${item.session.toUpperCase()}${item.catalyst != 'None' ? ' · ${item.catalyst.toUpperCase()}' : ''}', style: context.eyebrow(size: 8.6, color: p.muted))),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                                    decoration: BoxDecoration(color: p.surfaceAlt, borderRadius: BorderRadius.circular(6), border: Border.all(color: p.border)),
-                                    child: Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Container(width: 5, height: 5, decoration: BoxDecoration(color: biasColor, shape: BoxShape.circle)),
-                                        const SizedBox(width: 4),
-                                        Text(item.bias, style: context.mono(size: 8.8, weight: FontWeight.w700, color: p.inkDim)),
-                                      ],
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 7),
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Expanded(child: Text(item.symbol, style: context.mono(size: 27, weight: FontWeight.w800, color: p.ink, height: 1.05, letterSpacing: -0.5))),
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                                    decoration: BoxDecoration(color: stateColor.withValues(alpha: p.isDark ? 0.16 : 0.09), borderRadius: BorderRadius.circular(6), border: Border.all(color: stateColor.withValues(alpha: 0.35))),
-                                    child: Text(item.status, style: context.mono(size: 9.8, weight: FontWeight.w700, color: stateColor)),
-                                  ),
-                                ],
-                              ),
-                              const SizedBox(height: 10),
-                              Container(height: 1, color: p.border),
-                              const SizedBox(height: 9),
-                              Row(
-                                children: [
-                                  _DarkLevel(label: 'Entry', value: item.entry),
-                                  _DarkLevel(label: 'Stop', value: item.stop),
-                                  _DarkLevel(label: 'Target', value: item.target),
-                                  _DarkLevel(label: 'Exit', value: item.exit),
-                                ],
-                              ),
-                              if (item.reviewDate.isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                Row(
-                                  children: [
-                                    Icon(Icons.event_rounded, size: 12, color: p.muted),
-                                    const SizedBox(width: 4),
-                                    Text('Review ${shortDate(item.reviewDate)}', style: context.sans(size: 11, weight: FontWeight.w600, color: p.muted)),
-                                  ],
-                                ),
-                              ],
-                            ],
-                          ),
-                      ),
-                      const SizedBox(height: 14),
-                      VaultCard(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
+          body: Column(
+            children: [
+              Container(
+                padding: EdgeInsets.only(top: topInset),
+                decoration: BoxDecoration(color: p.bg, border: Border(bottom: BorderSide(color: p.border))),
+                child: SizedBox(
+                  height: 50,
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 4, right: 8),
+                    child: Row(
+                      children: [
+                        Pressable(
+                          onTap: () => Navigator.of(context).maybePop(),
+                          semanticLabel: 'Back to watchlist',
+                          excludeSemantics: true,
+                          pressedScale: 0.96,
+                          child: Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 8),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
                               children: [
-                                Container(
-                                  width: 40,
-                                  height: 40,
-                                  decoration: BoxDecoration(color: item.reminderOn ? p.accentSoft : p.surfaceAlt.withValues(alpha: 0.6), borderRadius: BorderRadius.circular(13)),
-                                  alignment: Alignment.center,
-                                  child: Icon(item.reminderOn ? Icons.notifications_active_rounded : Icons.notifications_none_rounded, size: 20, color: item.reminderOn ? p.accent : p.muted),
-                                ),
-                                const SizedBox(width: 11),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Text('Phone reminder', style: context.sans(size: 14, weight: FontWeight.w800)),
-                                      const SizedBox(height: 2),
-                                      Text(slot == null ? 'Not scheduled' : '${formatReminderSlot(slot)} · your local time', style: context.sans(size: 11.5, weight: FontWeight.w600, color: p.muted, height: 1.35)),
-                                    ],
-                                  ),
-                                ),
-                                _reminderBusy
-                                    ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
-                                    : VaultSwitch(value: item.reminderOn, label: 'Phone reminder on', onChanged: (v) => _toggleReminder(item, v)),
+                                Icon(Icons.chevron_left_rounded, size: 22, color: p.inkDim),
+                                Text('List', style: context.sans(size: 13.5, weight: FontWeight.w700, color: p.inkDim)),
                               ],
                             ),
-                            const SizedBox(height: 10),
-                            Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(11),
-                              decoration: BoxDecoration(color: statusColor.withValues(alpha: p.isDark ? 0.14 : 0.09), borderRadius: BorderRadius.circular(13), border: Border.all(color: statusColor.withValues(alpha: 0.32))),
-                              child: Text(status.text, style: context.sans(size: 12, weight: FontWeight.w600, color: p.inkDim, height: 1.4)),
-                            ),
-                            if (item.reminderOn && item.reminderNote.trim().isNotEmpty) ...[
-                              const SizedBox(height: 9),
-                              Text('MESSAGE', style: context.eyebrow(size: 8.8, color: p.muted)),
-                              const SizedBox(height: 3),
-                              Text(item.reminderNote.trim(), style: context.sans(size: 12.5, weight: FontWeight.w600, color: p.inkDim, height: 1.42)),
-                            ],
-                            if (item.reminderOn) ...[
-                              const SizedBox(height: 10),
-                              Row(
-                                children: [
-                                  VaultButton(label: 'Edit reminder', size: VaultButtonSize.xs, icon: Icons.edit_calendar_outlined, onTap: () => openWatchEditor(context, controller, item: item)),
-                                  const SizedBox(width: 8),
-                                  VaultButton(label: 'Test notifications', size: VaultButtonSize.xs, variant: VaultButtonVariant.ghost, onTap: controller.testReminder),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (item.thesis.trim().isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        VaultCard(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              const SectionHeader('Thesis'),
-                              const SizedBox(height: 8),
-                              Text(item.thesis.trim(), style: context.sans(size: 13.5, weight: FontWeight.w500, color: p.inkDim, height: 1.55)),
-                            ],
                           ),
+                        ),
+                        Expanded(
+                          child: Center(
+                            child: Text(item.symbol, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.mono(size: 15, weight: FontWeight.w800, color: p.ink, letterSpacing: -0.2)),
+                          ),
+                        ),
+                        IconBtn(
+                          icon: item.pinned ? Icons.star_rounded : Icons.star_outline_rounded,
+                          semanticLabel: item.pinned ? 'Unpin stock' : 'Pin stock',
+                          size: 38,
+                          iconSize: 21,
+                          tone: item.pinned ? p.accent : p.inkDim,
+                          onTap: () => controller.toggleWatchPin(item.id),
+                        ),
+                        IconBtn(
+                          icon: Icons.picture_as_pdf_outlined,
+                          semanticLabel: 'Share stock as PDF',
+                          size: 38,
+                          iconSize: 19,
+                          onTap: controller.pdfBusy ? null : () => controller.shareWatchlistPdf(item: item),
                         ),
                       ],
-                      const SizedBox(height: 14),
-                      VaultCard(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 12, 14),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                child: ListView(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 34),
+                  children: [
+                    // Setup card.
+                    LedgerCard(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text('SETUP', style: context.eyebrow(size: 10.5, color: p.accent)),
+                              const Spacer(),
+                              Text(item.bias, style: context.sans(size: 11, weight: FontWeight.w700, color: biasColor, height: 1.1)),
+                              const SizedBox(width: 4),
+                              Container(width: 6, height: 6, decoration: BoxDecoration(color: biasColor, shape: BoxShape.circle)),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            children: [
+                              Expanded(child: Text(item.symbol, style: context.mono(size: 28, weight: FontWeight.w800, color: p.ink, height: 1.05, letterSpacing: -0.6))),
+                              Text(item.status, style: context.sans(size: 13, weight: FontWeight.w800, color: stateColor)),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          Container(height: 1, color: p.border),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              _Level(label: 'Entry', value: item.entry),
+                              _Level(label: 'Stop', value: item.stop, tone: p.red),
+                              _Level(label: 'Target', value: item.target, tone: p.green),
+                              _Level(label: 'Exit', value: item.exit),
+                            ],
+                          ),
+                          const SizedBox(height: 10),
+                          Container(height: 1, color: p.border),
+                          const SizedBox(height: 8),
+                          Row(
+                            children: [
+                              Expanded(child: _MetaRow(label: 'Session', value: item.session)),
+                              const SizedBox(width: 10),
+                              Expanded(child: _MetaRow(label: 'Catalyst', value: item.catalyst)),
+                            ],
+                          ),
+                          if (item.reviewDate.isNotEmpty) ...[
+                            const SizedBox(height: 7),
+                            _MetaRow(label: 'Review', value: shortDate(item.reviewDate)),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Thesis card.
+                    LedgerCard(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text('THESIS', style: context.eyebrow(size: 10.5, color: p.accent)),
+                          const SizedBox(height: 8),
+                          Text(
+                            item.thesis.trim().isEmpty ? 'No thesis yet. Tap Edit stock to write why this setup is on your radar.' : item.thesis.trim(),
+                            style: item.thesis.trim().isEmpty
+                                ? context.sans(size: 13, weight: FontWeight.w500, color: p.muted, height: 1.55).copyWith(fontStyle: FontStyle.italic)
+                                : context.sans(size: 13.5, weight: FontWeight.w500, color: p.inkDim, height: 1.55),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Waiting for triggers.
+                    LedgerCard(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Expanded(child: Text('Waiting for triggers', maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 13.5, weight: FontWeight.w800, letterSpacing: -0.2))),
+                              const SizedBox(width: 8),
+                              Text('$done / ${item.triggers.length} hit', style: context.sans(size: 11, weight: FontWeight.w600, color: p.faint)),
+                            ],
+                          ),
+                          const SizedBox(height: 8),
+                          if (item.triggers.isEmpty)
                             Padding(
-                              padding: const EdgeInsets.only(right: 4),
-                              child: SectionHeader(
-                                'Triggers',
-                                subtitle: '${item.triggers.where((t) => t.d).length} of ${item.triggers.length} confirmed',
-                                trailing: item.triggers.length < kWatchTriggerLimit
-                                    ? IconBtn(icon: _addingTrigger ? Icons.close_rounded : Icons.add_rounded, semanticLabel: _addingTrigger ? 'Cancel new trigger' : 'Add trigger', size: 34, iconSize: 18, onTap: () => setState(() => _addingTrigger = !_addingTrigger))
-                                    : null,
-                              ),
+                              padding: const EdgeInsets.only(bottom: 8, top: 2),
+                              child: Text('No triggers yet. Add what you are waiting for.', style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted)),
                             ),
-                            const SizedBox(height: 8),
-                            if (item.triggers.isEmpty && !_addingTrigger)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(vertical: 4),
-                                child: Text('No triggers yet. Add what you are waiting for.', style: context.sans(size: 12, color: p.muted, weight: FontWeight.w500)),
-                              ),
-                            for (var i = 0; i < item.triggers.length; i++)
-                              Row(
+                          for (var i = 0; i < item.triggers.length; i++)
+                            Container(
+                              decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: p.border))),
+                              child: Row(
                                 children: [
                                   Expanded(
-                                    child: Pressable(
+                                    child: Semantics(
+                                      button: true,
+                                      label: '${item.triggers[i].t}, ${item.triggers[i].d ? 'hit' : 'waiting'}',
                                       onTap: () => _toggleTrigger(item, i),
-                                      semanticLabel: '${item.triggers[i].t}, ${item.triggers[i].d ? 'confirmed' : 'open'}',
-                                      excludeSemantics: true,
-                                      child: Padding(
-                                        padding: const EdgeInsets.symmetric(vertical: 9),
-                                        child: Row(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Padding(
-                                              padding: const EdgeInsets.only(top: 1),
-                                              child: Icon(item.triggers[i].d ? Icons.check_circle_rounded : Icons.radio_button_unchecked_rounded, size: 20, color: item.triggers[i].d ? p.green : p.muted),
-                                            ),
-                                            const SizedBox(width: 9),
-                                            Expanded(
-                                              child: Text(
-                                                item.triggers[i].t,
-                                                style: context.sans(
-                                                  size: 13.5,
-                                                  weight: FontWeight.w600,
-                                                  color: item.triggers[i].d ? p.muted : p.ink,
-                                                  height: 1.4,
-                                                ).copyWith(decoration: item.triggers[i].d ? TextDecoration.lineThrough : null),
+                                      child: Pressable(
+                                        onTap: () => _toggleTrigger(item, i),
+                                        excludeSemantics: true,
+                                        button: false,
+                                        pressedScale: 0.99,
+                                        child: Padding(
+                                          padding: const EdgeInsets.symmetric(vertical: 11),
+                                          child: Row(
+                                            children: [
+                                              CheckGlyph(done: item.triggers[i].d),
+                                              const SizedBox(width: 11),
+                                              Expanded(
+                                                child: Text(
+                                                  item.triggers[i].t,
+                                                  style: item.triggers[i].d
+                                                      ? context.sans(size: 13, weight: FontWeight.w500, color: p.muted, height: 1.4).copyWith(decoration: TextDecoration.lineThrough)
+                                                      : context.sans(size: 13, weight: FontWeight.w600, color: p.inkDim, height: 1.4),
+                                                ),
                                               ),
-                                            ),
-                                          ],
+                                            ],
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -371,128 +356,318 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                                   IconBtn(icon: Icons.close_rounded, semanticLabel: 'Remove trigger ${i + 1}', size: 32, iconSize: 15, onTap: () => _removeTrigger(item, i)),
                                 ],
                               ),
-                            if (_addingTrigger) ...[
-                              const SizedBox(height: 4),
-                              Row(
-                                children: [
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _trigger,
-                                      autofocus: true,
-                                      maxLength: 200,
-                                      textInputAction: TextInputAction.done,
-                                      onSubmitted: (_) => _addTrigger(item),
-                                      style: context.sans(size: 13.5, weight: FontWeight.w600),
-                                      decoration: _inlineDecoration(p, 'Add a trigger and press enter…'),
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  IconBtn(icon: Icons.arrow_upward_rounded, semanticLabel: 'Save trigger', size: 38, iconSize: 19, filled: true, active: true, onTap: () => _addTrigger(item)),
-                                ],
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      const SizedBox(height: 14),
-                      VaultCard(
-                        padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            SectionHeader('Notes', subtitle: '${item.notes.length} of $kWatchNoteLimit entries'),
+                            ),
+                          if (item.triggers.length < kWatchTriggerLimit) ...[
                             const SizedBox(height: 8),
-                            for (final note in item.notes)
-                              Padding(
-                                padding: const EdgeInsets.only(bottom: 8),
-                                child: Container(
-                                  padding: const EdgeInsets.fromLTRB(12, 9, 6, 10),
-                                  decoration: BoxDecoration(color: p.surfaceAlt.withValues(alpha: p.isDark ? 0.4 : 0.45), borderRadius: BorderRadius.circular(14)),
-                                  child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text(timestamp(note.at), style: context.mono(size: 9.5, weight: FontWeight.w700, color: p.muted)),
-                                            const SizedBox(height: 3),
-                                            Text(note.text, style: context.sans(size: 13, weight: FontWeight.w500, color: p.inkDim, height: 1.45)),
-                                          ],
-                                        ),
-                                      ),
-                                      IconBtn(icon: Icons.close_rounded, semanticLabel: 'Delete note', size: 30, iconSize: 14, onTap: () => _removeNote(item, note.id)),
-                                    ],
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _trigger,
+                                    maxLength: 200,
+                                    textInputAction: TextInputAction.done,
+                                    textCapitalization: TextCapitalization.sentences,
+                                    onSubmitted: (_) => _addTrigger(item),
+                                    style: context.sans(size: 13.5, weight: FontWeight.w600),
+                                    decoration: _inlineDecoration(p, 'Add a trigger…'),
                                   ),
                                 ),
-                              ),
-                            if (item.notes.length < kWatchNoteLimit)
-                              Row(
-                                crossAxisAlignment: CrossAxisAlignment.end,
-                                children: [
-                                  Expanded(
-                                    child: TextField(
-                                      controller: _note,
-                                      maxLength: 1000,
-                                      maxLines: 3,
-                                      minLines: 1,
-                                      textCapitalization: TextCapitalization.sentences,
-                                      style: context.sans(size: 13.5, weight: FontWeight.w600),
-                                      decoration: _inlineDecoration(p, 'Add a note…'),
+                                const SizedBox(width: 8),
+                                Semantics(
+                                  button: true,
+                                  label: 'Save trigger',
+                                  onTap: () => _addTrigger(item),
+                                  child: Pressable(
+                                    onTap: () => _addTrigger(item),
+                                    excludeSemantics: true,
+                                    pressedScale: 0.94,
+                                    child: Container(
+                                      width: 44,
+                                      height: 44,
+                                      decoration: BoxDecoration(
+                                        color: p.accentSoft,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: p.accent.withValues(alpha: 0.35)),
+                                      ),
+                                      alignment: Alignment.center,
+                                      child: Icon(Icons.add_rounded, size: 21, color: p.accent),
                                     ),
                                   ),
-                                  const SizedBox(width: 4),
-                                  IconBtn(icon: Icons.arrow_upward_rounded, semanticLabel: 'Add note', size: 40, iconSize: 19, filled: true, active: true, onTap: () => _addNote(item)),
-                                ],
-                              ),
+                                ),
+                              ],
+                            ),
                           ],
-                        ),
+                        ],
                       ),
-                      if (shots.isNotEmpty) ...[
-                        const SizedBox(height: 14),
-                        VaultCard(
-                          padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Notes.
+                    LedgerCard(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
                             children: [
-                              SectionHeader('Screenshots', subtitle: '${shots.length} attached · tap to zoom'),
-                              const SizedBox(height: 10),
-                              GridView.count(
-                                crossAxisCount: 2,
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                mainAxisSpacing: 8,
-                                crossAxisSpacing: 8,
-                                childAspectRatio: 1.25,
-                                children: [
-                                  for (var i = 0; i < shots.length; i++)
-                                    VaultImage(controller: controller, url: shots[i], radius: 16, onTap: () => openShotViewer(context, controller, shots, i)),
-                                ],
-                              ),
+                              Text('Notes', style: context.sans(size: 13.5, weight: FontWeight.w800, letterSpacing: -0.2)),
+                              const Spacer(),
+                              Text('${item.notes.length} of $kWatchNoteLimit', style: context.sans(size: 11, weight: FontWeight.w600, color: p.faint)),
                             ],
                           ),
-                        ),
-                      ],
-                      const SizedBox(height: 20),
-                      Row(
+                          const SizedBox(height: 6),
+                          if (notes.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Text('No notes yet. Jot what you see on the chart.', style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted)),
+                            ),
+                          for (var i = 0; i < notes.length; i++)
+                            Container(
+                              padding: const EdgeInsets.symmetric(vertical: 10),
+                              decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: p.border))),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment: CrossAxisAlignment.start,
+                                      children: [
+                                        Text(timestamp(notes[i].at), style: context.mono(size: 9.5, weight: FontWeight.w700, color: p.muted)),
+                                        const SizedBox(height: 3),
+                                        Text(notes[i].text, style: context.sans(size: 13, weight: FontWeight.w500, color: p.inkDim, height: 1.45)),
+                                      ],
+                                    ),
+                                  ),
+                                  IconBtn(icon: Icons.close_rounded, semanticLabel: 'Delete note', size: 30, iconSize: 14, onTap: () => _removeNote(item, notes[i].id)),
+                                ],
+                              ),
+                            ),
+                          if (item.notes.length < kWatchNoteLimit) ...[
+                            const SizedBox(height: 8),
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.end,
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: _note,
+                                    maxLength: 1000,
+                                    maxLines: 3,
+                                    minLines: 1,
+                                    textCapitalization: TextCapitalization.sentences,
+                                    style: context.sans(size: 13.5, weight: FontWeight.w600),
+                                    decoration: _inlineDecoration(p, 'Add a note…'),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Semantics(
+                                  button: true,
+                                  label: 'Post note',
+                                  onTap: () => _addNote(item),
+                                  child: Pressable(
+                                    onTap: () => _addNote(item),
+                                    excludeSemantics: true,
+                                    pressedScale: 0.95,
+                                    child: Container(
+                                      height: 44,
+                                      padding: const EdgeInsets.symmetric(horizontal: 14),
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        color: p.accentSoft,
+                                        borderRadius: BorderRadius.circular(12),
+                                        border: Border.all(color: p.accent.withValues(alpha: 0.35)),
+                                      ),
+                                      child: Text('Post', style: context.sans(size: 12.5, weight: FontWeight.w800, color: p.accent, height: 1.1)),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Reminder card.
+                    LedgerCard(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: VaultButton(label: 'Edit stock', icon: Icons.edit_outlined, variant: VaultButtonVariant.secondary, expand: true, onTap: () => openWatchEditor(context, controller, item: item)),
+                          Row(
+                            children: [
+                              Container(
+                                width: 38,
+                                height: 38,
+                                decoration: BoxDecoration(color: item.reminderOn ? p.accentSoft : p.surfaceAlt, borderRadius: BorderRadius.circular(12)),
+                                alignment: Alignment.center,
+                                child: Icon(item.reminderOn ? Icons.notifications_active_rounded : Icons.notifications_none_rounded, size: 19, color: item.reminderOn ? p.accent : p.muted),
+                              ),
+                              const SizedBox(width: 11),
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text('Reminder', style: context.sans(size: 13.5, weight: FontWeight.w800)),
+                                    const SizedBox(height: 2),
+                                    Text(slot == null ? 'Not scheduled' : '${formatReminderSlot(slot)} · your local time', style: context.sans(size: 11.5, weight: FontWeight.w600, color: p.muted, height: 1.3)),
+                                  ],
+                                ),
+                              ),
+                              _reminderBusy
+                                  ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
+                                  : VaultSwitch(value: item.reminderOn, label: 'Phone reminder on', onChanged: (v) => _toggleReminder(item, v)),
+                            ],
                           ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            flex: 2,
-                            child: VaultButton(label: controller.pdfBusy ? 'Preparing…' : 'Share PDF', icon: Icons.picture_as_pdf_outlined, variant: VaultButtonVariant.primary, expand: true, busy: controller.pdfBusy, onTap: controller.pdfBusy ? null : () => controller.shareWatchlistPdf(item: item)),
+                          const SizedBox(height: 10),
+                          Container(
+                            width: double.infinity,
+                            padding: const EdgeInsets.all(11),
+                            decoration: BoxDecoration(color: statusColor.withValues(alpha: p.isDark ? 0.12 : 0.09), borderRadius: BorderRadius.circular(12), border: Border.all(color: statusColor.withValues(alpha: 0.3))),
+                            child: Text(status.text, style: context.sans(size: 12, weight: FontWeight.w600, color: p.inkDim, height: 1.4)),
+                          ),
+                          if (item.reminderOn && item.reminderNote.trim().isNotEmpty) ...[
+                            const SizedBox(height: 10),
+                            Text('MESSAGE', style: context.eyebrow(size: 9.5)),
+                            const SizedBox(height: 4),
+                            Text(item.reminderNote.trim(), style: context.sans(size: 12.5, weight: FontWeight.w600, color: p.inkDim, height: 1.42)),
+                          ],
+                          if (item.reminderOn) ...[
+                            const SizedBox(height: 10),
+                            Row(
+                              children: [
+                                PillButton(label: 'Edit reminder', icon: Icons.edit_calendar_outlined, height: 36, fontSize: 12, padding: 11, onTap: () => openWatchEditor(context, controller, item: item)),
+                                const SizedBox(width: 6),
+                                TextAction(label: 'Test notifications', onTap: controller.testReminder),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 14),
+
+                    // Reference charts gallery.
+                    LedgerCard(
+                      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Text('Reference charts', style: context.sans(size: 13.5, weight: FontWeight.w800, letterSpacing: -0.2)),
+                              const Spacer(),
+                              if (shots.length < kWatchShotLimit) TextAction(label: 'Add chart', icon: Icons.add_rounded, onTap: () => _addChart(item)),
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          LayoutBuilder(
+                            builder: (context, constraints) {
+                              final tileWidth = (constraints.maxWidth - 10) / 2;
+                              return Wrap(
+                                spacing: 10,
+                                runSpacing: 10,
+                                children: [
+                                  for (var i = 0; i < shots.length; i++)
+                                    SizedBox(
+                                      width: tileWidth,
+                                      child: Stack(
+                                        children: [
+                                          AspectRatio(
+                                            aspectRatio: 16 / 10,
+                                            child: ClipRRect(
+                                              borderRadius: BorderRadius.circular(10),
+                                              child: VaultImage(
+                                                controller: controller,
+                                                url: shots[i],
+                                                radius: 10,
+                                                onTap: () => openShotViewer(context, controller, shots, i),
+                                              ),
+                                            ),
+                                          ),
+                                          Positioned(
+                                            right: 4,
+                                            top: 4,
+                                            child: Semantics(
+                                              button: true,
+                                              label: 'Remove chart ${i + 1}',
+                                              onTap: () => _removeChart(item, i),
+                                              child: Pressable(
+                                                onTap: () => _removeChart(item, i),
+                                                excludeSemantics: true,
+                                                pressedScale: 0.9,
+                                                child: Container(
+                                                  width: 26,
+                                                  height: 26,
+                                                  decoration: const BoxDecoration(color: Color(0x99101014), shape: BoxShape.circle),
+                                                  alignment: Alignment.center,
+                                                  child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  if (shots.length < kWatchShotLimit)
+                                    SizedBox(
+                                      width: tileWidth,
+                                      child: AspectRatio(
+                                        aspectRatio: 16 / 10,
+                                        child: DashedBox(
+                                          radius: 10,
+                                          onTap: () => _addChart(item),
+                                          semanticLabel: 'Attach setup chart',
+                                          child: Column(
+                                            mainAxisAlignment: MainAxisAlignment.center,
+                                            children: [
+                                              Icon(Icons.add_rounded, size: 18, color: p.muted),
+                                              const SizedBox(height: 4),
+                                              Text('Attach setup chart', style: context.sans(size: 11, weight: FontWeight.w600, color: p.muted)),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              );
+                            },
                           ),
                         ],
                       ),
-                      const SizedBox(height: 10),
-                      VaultButton(label: 'Remove from watchlist', icon: Icons.delete_outline_rounded, variant: VaultButtonVariant.danger, expand: true, onTap: () => _delete(item)),
-                    ],
-                  ),
+                    ),
+                    const SizedBox(height: 16),
+
+                    Row(
+                      children: [
+                        Expanded(
+                          child: VaultButton(
+                            label: 'Edit stock',
+                            icon: Icons.edit_outlined,
+                            variant: VaultButtonVariant.secondary,
+                            expand: true,
+                            onTap: () => openWatchEditor(context, controller, item: item),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: VaultButton(
+                            label: controller.pdfBusy ? 'Preparing…' : 'Share PDF',
+                            icon: Icons.picture_as_pdf_outlined,
+                            variant: VaultButtonVariant.primary,
+                            expand: true,
+                            busy: controller.pdfBusy,
+                            onTap: controller.pdfBusy ? null : () => controller.shareWatchlistPdf(item: item),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 10),
+                    VaultButton(label: 'Remove from watchlist', icon: Icons.delete_outline_rounded, variant: VaultButtonVariant.danger, expand: true, onTap: () => _delete(item)),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         );
       },
@@ -504,29 +679,60 @@ InputDecoration _inlineDecoration(VaultPalette p, String hint) => InputDecoratio
       hintText: hint,
       counterText: '',
       hintStyle: TextStyle(color: p.faint, fontFamily: 'Manrope', fontSize: 12.5, fontWeight: FontWeight.w500, height: 1.3),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       filled: true,
-      fillColor: p.isDark ? p.surfaceAlt.withValues(alpha: 0.65) : p.surface,
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: p.border)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(13), borderSide: BorderSide(color: p.accent, width: 1.5)),
+      fillColor: p.surface,
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.borderStrong.withValues(alpha: p.isDark ? 0.85 : 1))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.accent, width: 1.5)),
     );
 
-class _DarkLevel extends StatelessWidget {
-  const _DarkLevel({required this.label, required this.value});
-  final String label;
-  final String value;
+class _Level extends StatelessWidget {
+  const _Level({required this.label, required this.value, this.tone});
+  final String label, value;
+  final Color? tone;
 
   @override
   Widget build(BuildContext context) {
+    final p = context.vp;
+    final empty = value.trim().isEmpty;
     return Expanded(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(label.toUpperCase(), style: context.eyebrow(size: 7.8, color: context.vp.muted)),
+          Text(label.toUpperCase(), style: context.eyebrow(size: 8.4, color: p.muted)),
           const SizedBox(height: 3),
-          Text(value.trim().isEmpty ? '—' : value.trim(), maxLines: 1, overflow: TextOverflow.ellipsis, style: context.mono(size: 11.5, weight: FontWeight.w700, color: value.trim().isEmpty ? context.vp.faint : context.vp.ink)),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(empty ? '—' : value.trim(), maxLines: 1, style: context.mono(size: 12, weight: FontWeight.w700, color: empty ? p.faint : (tone ?? p.ink))),
+          ),
         ],
       ),
+    );
+  }
+}
+
+class _MetaRow extends StatelessWidget {
+  const _MetaRow({required this.label, required this.value});
+  final String label, value;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return Row(
+      children: [
+        Text(label, style: context.sans(size: 11, weight: FontWeight.w500, color: p.muted)),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            value.trim().isEmpty ? '—' : value.trim(),
+            textAlign: TextAlign.right,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.sans(size: 11.5, weight: FontWeight.w700, color: p.inkDim),
+          ),
+        ),
+      ],
     );
   }
 }

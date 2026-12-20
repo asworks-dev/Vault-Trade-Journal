@@ -7,7 +7,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:vault_trade_flutter/app.dart';
 import 'package:vault_trade_flutter/data/vault_controller.dart';
 import 'package:vault_trade_flutter/logic/defaults.dart';
-import 'package:vault_trade_flutter/logic/format.dart';
 import 'package:vault_trade_flutter/models/models.dart';
 
 import 'support/fake_backend.dart';
@@ -77,10 +76,10 @@ WatchItem sampleWatch({String id = 'w1', String symbol = 'NVDA', bool reminderOn
 
 Future<void> tapNav(WidgetTester tester, String label) async {
   final finder = find.byIcon(const {
-    'Journal': Icons.receipt_long_rounded,
+    'Journal': Icons.edit_note_rounded,
     'Playbook': Icons.menu_book_rounded,
-    'Analysis': Icons.show_chart_rounded,
-    'Consistency': Icons.grid_on_rounded,
+    'Analysis': Icons.bar_chart_rounded,
+    'Consistency': Icons.grid_view_rounded,
     'Watchlist': Icons.star_outline_rounded,
   }[label]!);
   expect(finder, findsOneWidget);
@@ -92,21 +91,22 @@ void main() {
   testWidgets('empty journal opens with the desktop-palette shell', (tester) async {
     await pumpApp(tester);
     expect(find.text('Journal'), findsWidgets);
-    expect(find.text('PROFIT FACTOR'), findsOneWidget);
+    expect(find.text('FACTOR'), findsOneWidget);
     expect(find.text('WIN RATE'), findsOneWidget);
     expect(find.byIcon(Icons.menu_book_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.show_chart_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.grid_on_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.bar_chart_rounded), findsOneWidget);
+    expect(find.byIcon(Icons.grid_view_rounded), findsOneWidget);
     expect(find.byIcon(Icons.star_outline_rounded), findsOneWidget);
     expect(find.text('Playbook'), findsNothing);
     expect(find.text('Watchlist'), findsNothing);
+    expect(find.byIcon(Icons.sync_rounded), findsOneWidget);
     expect(find.byIcon(Icons.settings_rounded), findsOneWidget);
     expect(find.byIcon(Icons.tune_rounded), findsNothing);
 
-    await tester.scrollUntilVisible(find.text('Your first trade starts here.'), 220, scrollable: find.byType(Scrollable).first);
+    await tester.scrollUntilVisible(find.text('Your first trade starts here'), 220, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
-    expect(find.text('Your first trade starts here.'), findsOneWidget);
-    expect(find.text('New trade'), findsWidgets);
+    expect(find.text('Your first trade starts here'), findsOneWidget);
+    expect(find.text('Log trade'), findsOneWidget);
   });
 
   testWidgets('boot failure shows a calm retry screen', (tester) async {
@@ -123,28 +123,30 @@ void main() {
     expect(find.text('No strategies yet'), findsOneWidget);
 
     await tapNav(tester, 'Analysis');
-    expect(find.textContaining('No trades in this range'), findsOneWidget);
+    expect(find.textContaining('No trades in'), findsWidgets);
 
     await tapNav(tester, 'Consistency');
-    expect(find.text('NET RESULT'), findsWidgets);
+    expect(find.text('TRADING DAYS'), findsOneWidget);
+    expect(find.text('No trading days yet'), findsOneWidget);
 
     await tapNav(tester, 'Watchlist');
-    expect(find.text('Nothing on the radar yet'), findsOneWidget);
+    expect(find.text('No stocks yet'), findsOneWidget);
   });
 
   testWidgets('journal shows a saved trade and opens the ticket editor', (tester) async {
     final backend = await pumpApp(tester, trades: [sampleTrade()]);
     expect(backend.trades.single.symbol, 'MSFT');
+    await tester.scrollUntilVisible(find.textContaining('Open latest session'), 220, scrollable: find.byType(Scrollable).first);
+    await tester.pumpAndSettle();
+    await tester.tap(find.textContaining('Open latest session'));
+    await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.textContaining('MSFT'), 220, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
     expect(find.textContaining('MSFT'), findsWidgets);
 
-    await tester.drag(find.byType(ListView).first, const Offset(0, 2400));
+    await tester.tap(find.bySemanticsLabel('Log new trade'));
     await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('New trade'), 160, scrollable: find.byType(Scrollable).first);
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('New trade'));
-    await tester.pumpAndSettle();
+    expect(find.text('New ticket'), findsOneWidget);
     expect(find.text('LIVE TICKET'), findsOneWidget);
     expect(find.text('SYMBOL'), findsOneWidget);
     expect(find.text('ENTRY PRICE'), findsOneWidget);
@@ -155,41 +157,39 @@ void main() {
     await pumpApp(tester, backend: FakeBackend(watchlist: [sampleWatch()]));
     await tapNav(tester, 'Watchlist');
     expect(find.textContaining('NVDA'), findsWidgets);
-    expect(find.text('MARKET PREP'), findsWidgets);
-    expect(find.text('All sessions'), findsWidgets);
-    expect(find.text('All statuses'), findsWidgets);
+    for (final tab in ['Marked', 'Planned', 'Entered', 'Exited', 'Passed']) {
+      expect(find.text(tab), findsOneWidget);
+    }
+    expect(find.text('All sessions'), findsNothing);
     await tester.tap(find.textContaining('NVDA').first);
     await tester.pumpAndSettle();
     expect(find.textContaining('Watching the opening range'), findsWidgets);
     expect(find.textContaining('Holds VWAP'), findsWidgets);
   });
 
-  testWidgets('settings opens, switches to Ink theme and saves it', (tester) async {
+  testWidgets('settings opens, switches to Obsidian theme and saves it', (tester) async {
     final backend = await pumpApp(tester);
     await tester.tap(find.byIcon(Icons.settings_rounded));
     await tester.pumpAndSettle();
     expect(find.text('Settings'), findsOneWidget);
-    expect(find.text('Paper'), findsOneWidget);
-    expect(find.text('Ink'), findsOneWidget);
+    expect(find.text('Daylight'), findsOneWidget);
     expect(find.text('Obsidian'), findsOneWidget);
     expect(find.text('Display currency'), findsOneWidget);
+    expect(find.text('Sync with another device'), findsNothing);
 
-    await tester.tap(find.text('Ink'));
+    await tester.tap(find.text('Obsidian'));
     await tester.pumpAndSettle();
     expect(backend.settings.theme, 'dark');
     expect(backend.settingsSaveCount, greaterThan(0));
 
-    await tester.tap(find.text('Paper'));
+    await tester.tap(find.text('Daylight'));
     await tester.pumpAndSettle();
     expect(backend.settings.theme, 'light');
   });
 
-  testWidgets('sync screen shows the direct-connection entry without starting', (tester) async {
+  testWidgets('sync opens from the top bar and shows the direct-connection entry without starting', (tester) async {
     await pumpApp(tester);
-    await tester.tap(find.byIcon(Icons.settings_rounded));
-    await tester.pumpAndSettle();
-    await tester.scrollUntilVisible(find.text('Sync with another device'), 200, scrollable: find.byType(Scrollable).last);
-    await tester.tap(find.text('Sync with another device'));
+    await tester.tap(find.byIcon(Icons.sync_rounded));
     await tester.pumpAndSettle();
     expect(find.text('Sync'), findsOneWidget);
     expect(find.text('Nearby (LAN)'), findsOneWidget);
@@ -198,23 +198,27 @@ void main() {
     expect(find.text('Find nearby devices'), findsOneWidget);
   });
 
-  testWidgets('calendar shows the week column and opens week and month deep analysis', (tester) async {
+  testWidgets('calendar shows week rollups and opens week and month deep analysis', (tester) async {
     await pumpApp(tester, trades: [sampleTrade()]);
     await tester.scrollUntilVisible(find.text('W1'), 180, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
-    expect(find.text('WEEK'), findsOneWidget);
+    expect(find.text('W1'), findsOneWidget);
     await tester.tap(find.text('W1'));
     await tester.pumpAndSettle();
     expect(find.textContaining('Week analysis'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('Cumulative P&L'), 180, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
     expect(find.textContaining('Cumulative P&L'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.arrow_back_rounded));
+    await tester.tap(find.byIcon(Icons.arrow_back_ios_new_rounded));
     await tester.pumpAndSettle();
-    final summary = '${monthTitle(DateTime.now())} summary';
-    await tester.scrollUntilVisible(find.text(summary), 200, scrollable: find.byType(Scrollable).first);
+    final monthChip = find.bySemanticsLabel(RegExp(r'^[A-Z]{3} report,'));
+    await tester.scrollUntilVisible(monthChip, 200, scrollable: find.byType(Scrollable).first);
     await tester.pumpAndSettle();
-    await tester.tap(find.text(summary));
+    await tester.tap(monthChip);
     await tester.pumpAndSettle();
     expect(find.textContaining('Month analysis'), findsOneWidget);
+    await tester.scrollUntilVisible(find.textContaining('Cumulative P&L'), 180, scrollable: find.byType(Scrollable).last);
+    await tester.pumpAndSettle();
     expect(find.textContaining('Cumulative P&L'), findsOneWidget);
     expect(find.textContaining('Win / loss'), findsOneWidget);
   });

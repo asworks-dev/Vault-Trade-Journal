@@ -1,11 +1,12 @@
 // Mobile viewport end-to-end check of the Flutter web preview.
 //
 // Serves build/web on 127.0.0.1, drives it with the agent-browser CLI at a
-// 390x844 phone viewport, records a trade through the new ticket, seeds the
-// demo vault for the populated views, walks every page (Journal, Playbook
-// editor, Analysis, Consistency, Watchlist detail + editor, Settings, Sync),
-// checks the page text and the JavaScript error log, and saves screenshots to
-// build/preview-shots.
+// 390x844 phone viewport, records a trade through the ticket, seeds the demo
+// vault for the populated views, walks every redesigned page (Journal,
+// Playbook sheet + ledger + editor, Analysis lenses, Consistency year/month,
+// Watchlist filter sheet + stock detail + editor, Settings + licence sheet,
+// Sync LAN + QR), checks the page text and the JavaScript error log, and
+// saves screenshots to build/preview-shots.
 //
 // Usage: node tools/verify-preview.mjs
 import { spawn } from 'node:child_process';
@@ -149,26 +150,6 @@ async function fillStable(ref, value) {
   throw new Error(`Could not type ${value} into ticket field ${ref}`);
 }
 
-// Flutter web rebuilds its hidden inputs while the form recalculates, so a
-// fill can land on a replaced node. Refetch the textbox refs and confirm the
-// value stuck before moving on.
-async function fillBox(index, value) {
-  for (let attempt = 0; attempt < 5; attempt++) {
-    const boxes = await textboxRefs();
-    if (boxes.length > index) {
-      await fillRef(boxes[index], value);
-      await sleep(400);
-      const stuck = await evalBool(`(() => {
-        const values = [...document.querySelectorAll('input, textarea')].map((el) => el.value || '');
-        return values.includes(${JSON.stringify(value)});
-      })()`);
-      if (stuck) return;
-    }
-    await sleep(300);
-  }
-  throw new Error(`Could not type ${value} into ticket textbox ${index}`);
-}
-
 async function wheel(dy) {
   await ab(['mouse', 'move', '195', '430']);
   await ab(['mouse', 'wheel', String(dy)]);
@@ -186,50 +167,16 @@ async function scrollUntilText(text, { dy = 420, attempts = 18 } = {}) {
 }
 
 /** Scrolls in one direction until [label] button shows up in the semantics tree. */
-async function clickAfterScroll(label, options = {}) {
-  for (let attempt = 0; attempt < 8; attempt++) {
+async function scrollToButton(label, options = {}, { dy = 360, attempts = 14 } = {}) {
+  for (let attempt = 0; attempt < attempts; attempt++) {
     try {
-      return await clickButton(label, options);
+      return await findButton(label, options);
     } catch (error) {
       if (!String(error.message).startsWith('Button not found')) throw error;
-      await wheel(520);
+      await wheel(dy);
     }
   }
-  return clickButton(label, options);
-}
-
-// Stock cards contain inline session/status menus, so the centre of the card's
-// semantic box can land on a menu. Click near the card's top-left header instead.
-async function clickCardTop(labelPrefix) {
-  for (let attempt = 0; attempt < 10; attempt++) {
-    let ref;
-    try {
-      ref = await findButton(labelPrefix, { prefix: true });
-    } catch (error) {
-      if (!String(error.message).startsWith('Button not found')) throw error;
-      await wheel(360);
-      continue;
-    }
-    const raw = await ab(['get', 'box', `@${ref}`]);
-    const x = Number((raw.match(/["']?x["']?\s*[:=]\s*(-?[\d.]+)/) || [])[1]);
-    const y = Number((raw.match(/["']?y["']?\s*[:=]\s*(-?[\d.]+)/) || [])[1]);
-    const w = Number((raw.match(/["']?width["']?\s*[:=]\s*(-?[\d.]+)/) || [])[1]);
-    const h = Number((raw.match(/["']?height["']?\s*[:=]\s*(-?[\d.]+)/) || [])[1]);
-    if (![x, y, w, h].every(Number.isFinite) || y < 70 || y + h > VIEWPORT.height - 90) {
-      await wheel(y < 70 ? -360 : 360);
-      continue;
-    }
-    const px = Math.round(x + Math.min(70, w * 0.28));
-    const py = Math.round(y + 22);
-    await ab(['mouse', 'move', String(px), String(py)]);
-    await sleep(150);
-    await ab(['mouse', 'down']);
-    await sleep(90);
-    await ab(['mouse', 'up']);
-    await sleep(700);
-    return;
-  }
-  throw new Error(`Stock card not found for ${labelPrefix}`);
+  return findButton(label, options);
 }
 
 async function shot(name) {
@@ -263,18 +210,16 @@ async function main() {
     // Start from a clean vault so the first-run state is real.
     await evalJs("localStorage.clear(); 'cleared'");
     await ab(['reload']);
-    await waitForText('Your first trade starts here.', 30000);
-    await waitForText('New trade', 15000);
-    assert(await pageHas('Journal'), 'top bar shows the current page (Journal)');
-    assert((await pageHas('VAULT TRADE')) && (await pageHas('Vault Trade Journal logo')), 'top glass bar shows the real logo and app name');
-    assert((await pageHas('NET P&L')) && (await pageHas('December 2026 · 0 trades')) && (await pageHas('PROFIT FACTOR')), 'journal metrics card shows the six desktop metrics and current period');
-    assert(await pageHas('Settings'), 'top bar shows the settings gear');
+    await waitForText('Your first trade starts here', 30000);
+    assert((await pageHas('Journal')) && (await pageHas('Sync')) && (await pageHas('Settings')), 'journal top bar shows the page title, Sync and the Settings gear');
+    assert((await pageHas('WIN RATE')) && (await pageHas('FACTOR')) && (await pageHas('AVG WIN')) && (await pageHas('AVG LOSS')), 'empty journal shows the hairline stat strip');
+    assert((await pageHas('Log trade')) && (await pageHas('Tap + to log your first entry')), 'empty journal shows the first-run prompt and Log trade action');
     const navSnap = (await snapshotLines()).join('\n');
-    assert(['Journal', 'Playbook', 'Analysis', 'Consistency', 'Watchlist'].every((tab) => navSnap.includes(`button "${tab}"`)), 'floating island exposes all five icon tabs');
+    assert(['Journal', 'Playbook', 'Analysis', 'Consistency', 'Watchlist'].every((tab) => navSnap.includes(`button "${tab}"`)), 'morph capsule exposes all five tabs');
     report.push(await shot('01-journal-empty.png'));
 
-    // ---- Record a trade through the new ticket ----
-    await clickButton('New trade');
+    // ---- Record a trade through the ticket ----
+    await clickButton('Log new trade');
     await waitForText('New ticket', 10000);
     await waitForText('LIVE TICKET', 10000);
     await waitFor('ticket textboxes', async () => (await textboxRefs()).length >= 9);
@@ -292,7 +237,7 @@ async function main() {
     const typed = await evalJs("JSON.stringify([...document.querySelectorAll('input, textarea')].map((el) => el.value || '').filter(Boolean))");
     assert(typed.includes('AAPL') && typed.includes('185.40') && typed.includes('182.10') && typed.includes('193.20') && typed.includes('20'), `ticket holds the typed values (${typed})`);
     report.push(await shot('02-ticket-filled.png'));
-    await clickButton('Save');
+    await clickButton('Done');
     await waitForText('EXECUTION', 10000);
     const savedRaw = await evalJs(`(() => {
       const doc = JSON.parse(localStorage.getItem('vault.journal') || '{}');
@@ -305,9 +250,9 @@ async function main() {
     assert((await pageHas('Ticket')) && (await pageHas('+$156.00')) && (await pageHas('LONG')) && (await pageHas('AAPL')), 'saved ticket opens its detail page with the net result');
     report.push(await shot('03-trade-detail-saved.png'));
     await clickButton('Back');
-    await waitForText('TRADE LOG', 10000);
-    await waitForText('December 2026 · 1 trade', 10000);
-    assert((await pageHas('+$156.00')) && (await pageHas('December 2026 · 1 trade')), 'journal shows the saved trade and its scope label');
+    await waitForText('+$156.00', 10000);
+    await sleep(800);
+    assert((await pageHas('December 2026 · 1 tr')) && (await pageHas('WIN RATE')), 'journal shows the saved trade in the month hero');
     report.push(await shot('04-journal-one-trade.png'));
     await sleep(2600);
 
@@ -316,191 +261,215 @@ async function main() {
     await ab(['reload']);
     await waitFor('flutter semantics tree after seed', () => evalBool("document.querySelectorAll('flt-semantics').length > 15"), 30000);
     await waitForText('+$915.45', 20000);
-    assert((await pageHas('December 2026 · 8 trades')) && (await pageHas('NET P&L')) && (await pageHas('TRADES')), 'seeded journal shows 8 trades and its month net (+$915.45)');
+    assert((await pageHas('December 2026 · 8 tr · 5W/3L')) && (await pageHas('WIN RATE')) && (await pageHas('FACTOR')), 'seeded journal shows the month hero and metrics');
     report.push(await shot('05-journal-top.png'));
-    await clickButton('Tuesday, December 15, 2026', { prefix: true });
-    await waitForText('Add trade', 10000);
-    assert(await pageHas('2 trades · +$34.40'), 'tapping a calendar day filters the log and offers Add trade for that day');
-    await clickButton('Add trade');
-    await waitForText('Add a trade for a past day?', 10000);
-    assert(await pageHas('already passed'), 'adding a trade on a past date asks for confirmation');
-    report.push(await shot('06b-past-date-confirm.png'));
-    await clickButton('Cancel');
-    await sleep(600);
-    await clickButton('Clear selected day');
-    await sleep(500);
-    await wheel(640);
-    await waitForText('TRADE LOG', 10000);
-    assert((await pageHas('December 2026 · 8 trades')) && (await pageHas('Open December 2026 deep analysis')) && (await pageHas('WEEK')) && (await pageHas('Open Week 1 analysis')) && (await pageHas('wins ')), 'journal calendar shows the WEEK column, W/L day badges and month summary');
+
+    // Calendar rollups and deep analysis.
+    await wheel(560);
+    await waitForText('W1 report', 10000);
+    assert((await pageHas('DEC report')) && (await pageHas('W5 report')) && (await pageHas('Tap any date on the calendar above')), 'journal shows the pinned month and W1–W5 rollup cards');
     report.push(await shot('06-journal-calendar.png'));
-    await clickButton('Open Week 1 analysis', { prefix: true });
+    await clickButton('W1 report', { prefix: true });
     await waitForText('Cumulative P&L', 10000);
-    assert((await pageHas('Week analysis')) && (await pageHas('Win / loss')) && (await pageHas('Day by day')) && (await pageHas('Risk / reward')), 'tapping a week opens the desktop-style deep analysis');
-    report.push(await shot('06c-week-analysis.png'));
+    await sleep(500);
+    assert((await pageHas('Week analysis')) && (await pageHas('Win / loss')) && (await pageHas('Day by day')) && (await pageHas('Risk / reward')), 'tapping a week rollup opens the period deep analysis');
+    report.push(await shot('06b-week-analysis.png'));
     await clickButton('Back');
-    await waitForText('WEEK', 10000);
-    await clickButton('Open December 2026 deep analysis');
+    await waitForText('DEC report', 10000);
+    await clickButton('DEC report', { prefix: true });
     await waitForText('Cumulative P&L', 10000);
-    assert((await pageHas('Month analysis')) && (await pageHas('Cumulative P&L')) && (await pageHas('Win / loss')) && (await pageHas('Day by day')) && (await pageHas('Share period report as PDF')), 'month summary opens the month deep analysis with KPIs, chart, split, day bars and PDF share');
-    report.push(await shot('06d-month-analysis.png'));
+    await sleep(500);
+    assert((await pageHas('Month analysis')) && (await pageHas('Cumulative P&L')) && (await pageHas('Win / loss')) && (await pageHas('Day by day')) && (await pageHas('Share period report as PDF')), 'month rollup opens the month deep analysis with KPIs, chart, split, day bars and PDF share');
+    report.push(await shot('06c-month-analysis.png'));
     await scrollUntilText('Symbol breakdown');
     assert((await pageHas('Risk / reward')) && (await pageHas('Symbol breakdown')), 'month analysis shows the risk/reward stats and symbol breakdown');
-    report.push(await shot('06e-month-analysis-detail.png'));
     await scrollUntilText('BEST DAY');
-    assert((await pageHas('BEST DAY')) && (await pageHas('WORST DAY')) && (await pageHas('Share period report as PDF')), 'month analysis ends with the eight period facts and PDF share');
+    assert((await pageHas('BEST DAY')) && (await pageHas('WORST DAY')), 'month analysis ends with the period facts');
+    report.push(await shot('06d-month-analysis-detail.png'));
     await clickButton('Back');
-    await waitForText('Open December 2026 deep analysis', 10000);
-    await wheel(820);
-    await waitFor('trade cards', async () => {
-      try {
-        await findButton('TSLA Win', { prefix: true });
-        return true;
-      } catch {
-        return false;
-      }
-    }, 15000);
-    assert((await pageHas('R:R 1:1.57')) && (await pageHas('NVDA')), 'trade log cards show tickers, levels and R:R');
-    report.push(await shot('07-journal-trade-log.png'));
+    await waitForText('DEC report', 10000);
 
-    // ---- Trade detail ----
-    await clickButton('TSLA Win', { prefix: true });
+    // Select a calendar day, check the past-date guard, open a trade.
+    await wheel(-5200);
+    await sleep(400);
+    await scrollToButton('Dec 15,', { prefix: true }, { dy: 300 });
+    await clickButton('Dec 15,', { prefix: true });
+    await waitForText('2 tr · 1W / 1L', 10000);
+    await sleep(500);
+    assert((await pageHas('Clear selected day')) && (await pageHas('+ Log')), 'tapping a calendar day selects it and offers the day actions');
+    report.push(await shot('07-journal-day-selected.png'));
+    await clickButton('+ Log');
+    await waitForText('Add a trade for a past day?', 10000);
+    assert(await pageHas('already passed'), 'adding a trade on a past date asks for confirmation');
+    report.push(await shot('07b-past-date-confirm.png'));
+    await clickButton('Cancel');
+    await sleep(600);
+    await scrollToButton('TSLA trade', { prefix: true }, { dy: 200, attempts: 12 });
+    assert((await pageHas('R:R 1:1.57')) && (await pageHas('TSLA')), 'selected day lists its trade rows with ticker, levels and R:R');
+    report.push(await shot('07c-journal-day-trades.png'));
+    await clickButton('TSLA trade', { prefix: true });
     await waitForText('EXECUTION', 10000);
     assert((await pageHas('TSLA')) && (await pageHas('+$62.40')) && (await pageHas('NOTES')) && (await pageHas('Reclaim of the premarket high.')), 'trade detail shows result, execution, notes and risk data');
     report.push(await shot('08-trade-detail.png'));
     await clickButton('Back');
-    await waitForText('TRADE LOG', 10000);
+    await waitForText('TSLA trade', 10000);
+    await wheel(-520);
+    await clickButton('Dec 15,', { prefix: true });
+    await waitForText('Select a day', 10000);
+    await sleep(500);
 
-    // ---- Playbook and strategy editor ----
+    // ---- Playbook sheet, ledger and strategy editor ----
     await clickButton('Playbook');
-    await waitForText('STRATEGY & DISCIPLINE', 10000);
     await waitForText('Opening Range Breakout', 10000);
-    assert((await pageHas('2 in your playbook')) && (await pageHas('VWAP Reclaim')), 'playbook lists both seeded strategies');
+    assert((await pageHas('Switch strategy')) && (await pageHas('STRATEGY PROFILE')) && (await pageHas('Pre-trade checklist')) && (await pageHas('Entry rules')), 'playbook sheet shows the strategy picker, thesis, profile, checklist and rule sections');
     report.push(await shot('09-playbook.png'));
-    await clickButton('Strategy Opening Range Breakout', { prefix: true });
-    await waitForText('STRATEGY NAME', 10000);
-    assert((await pageHas('PROFILE')) && (await pageHas('Add row')) && (await pageHas('Share strategy as PDF')), 'strategy editor opens with name, thesis, profile and PDF sharing');
+    await clickButton('All strategies');
+    await waitForText('Strategy ledger', 10000);
+    assert((await pageHas('VWAP Reclaim')) && (await pageHas('2 strategies')), 'playbook ledger lists both seeded strategies');
+    report.push(await shot('09b-playbook-ledger.png'));
+    await clickButton('Back to strategy sheet');
+    await waitForText('Opening Range Breakout', 10000);
+    await clickButton('Edit strategy');
+    await waitForText('Strategy sheet', 10000);
+    assert((await pageHas('Strategy profile')) && (await pageHas('Add profile row')) && (await pageHas('Share strategy as PDF')), 'strategy editor opens with name, thesis, profile and PDF sharing');
     report.push(await shot('10-playbook-editor.png'));
     await wheel(760);
-    assert((await pageHas('PRE-TRADE CHECKLIST')) && (await pageHas('ENTRY')) && (await pageHas('EXIT')), 'strategy editor shows checklist and rule sections');
+    assert((await pageHas('Pre-trade checklist')) && (await pageHas('ENTRY RULES')) && (await pageHas('EXIT RULES')), 'strategy editor shows checklist and rule sections');
     report.push(await shot('11-playbook-rules.png'));
-    await scrollUntilText('REFERENCE SCREENSHOTS');
-    assert((await pageHas('Add slot')) && (await pageHas('Add rule')), 'strategy editor reaches reference screenshots');
+    await scrollUntilText('Reference screenshots');
+    assert((await pageHas('Add rule')) && (await pageHas('Add screenshot slot')), 'strategy editor reaches reference screenshots');
     report.push(await shot('12-playbook-screenshots.png'));
     await clickButton('Close strategy editor');
-    await waitForText('STRATEGY & DISCIPLINE', 10000);
+    await waitForText('Opening Range Breakout', 10000);
 
     // ---- All-time analysis ----
     await clickButton('Analysis');
-    await waitForText('TWELVE NUMBERS', 10000);
-    assert((await pageHas('NET P&L · ALL TIME')) && (await pageHas('TWELVE NUMBERS')) && (await pageHas('READ ON YOUR EDGE')), 'analysis renders the all-time hero, insight cards and twelve-number scorecard');
+    await waitForText('Scorecard', 10000);
+    assert((await pageHas('+$915.45')) && (await pageHas('12M')) && (await pageHas('90D')) && (await pageHas('30D')) && (await pageHas('Overview')) && (await pageHas('Timing')) && (await pageHas('Edge')) && (await pageHas('Symbols')), 'analysis renders the range segments, hero, chart and lens bar');
     report.push(await shot('13-analysis.png'));
-    await scrollUntilText('OUTCOME SPLIT');
-    assert((await pageHas('Every closed trade in this range')) && (await pageHas('Wins')) && (await pageHas('Losses')), 'analysis shows the outcome split');
-    report.push(await shot('14-analysis-outcome.png'));
-    await scrollUntilText('EQUITY & DRAWDOWN');
-    assert(await pageHas('DRAWDOWN FROM PEAK'), 'analysis shows the equity and drawdown card');
-    report.push(await shot('15-analysis-equity.png'));
-    await scrollUntilText('STREAKS');
-    assert((await pageHas('LIVE STREAK')) && (await pageHas('BEST WIN RUN')), 'analysis shows trade streaks');
-    report.push(await shot('16-analysis-streaks.png'));
-    await scrollUntilText('R MULTIPLES');
-    assert(await pageHas('Result in units of planned risk'), 'analysis shows R multiple buckets');
-    report.push(await shot('17-analysis-r-multiples.png'));
+    await scrollUntilText('Outcome mix');
+    assert((await pageHas('Month by month')) && (await pageHas('Wins')) && (await pageHas('Losses')), 'analysis overview shows month bars and outcome mix');
+    report.push(await shot('14-analysis-overview.png'));
+    await wheel(-5200);
+    await clickButton('Timing');
+    await waitForText('Day of week', 10000);
+    assert((await pageHas('Time of day')) && (await pageHas('Session highlights')), 'analysis timing lens shows weekday, time of day and session highlights');
+    report.push(await shot('15-analysis-timing.png'));
+    await clickButton('Edge');
+    await waitForText('R-multiple distribution', 10000);
+    await scrollUntilText('Risk & recovery');
+    assert((await pageHas('Risk & recovery')) && (await pageHas('Streaks & rhythm')), 'analysis edge lens shows streaks, R multiples and risk/recovery');
+    report.push(await shot('16-analysis-edge.png'));
+    await wheel(-5200);
+    await sleep(400);
+    await clickButton('Symbols');
+    await waitForText('Symbol leaderboard', 10000);
+    assert((await pageHas('NVDA')) && (await pageHas('tap any')), 'analysis symbols lens shows the ranked symbol leaderboard');
+    report.push(await shot('17-analysis-symbols.png'));
 
     // ---- Consistency ----
     await clickButton('Consistency');
-    await waitForText('SUMMARY', 10000);
-    assert((await pageHas('Year map')) && (await pageHas('Month map')) && (await pageHas('TRADING DAYS')) && (await pageHas('NET RESULT')), 'consistency year map renders with summary stats');
-    report.push(await shot('16-consistency-year.png'));
-    await wheel(700);
-    await shot('17-consistency-year-map.png');
-    await clickButton('Month map');
+    await waitForText('TRADING DAYS', 10000);
+    assert((await pageHas('Year')) && (await pageHas('Month')) && (await pageHas('GREEN')) && (await pageHas('RED')) && (await pageHas('BREAKEVEN')) && (await pageHas('WIN RATE')) && (await pageHas('GREEN STREAK')), 'consistency year map renders with the hairline stats and fact grid');
+    assert((await pageHas('Tap a day to open in Journal')) && (await pageHas('Open in Journal')), 'consistency year map shows the legend, hint and selected-day readout');
+    report.push(await shot('18-consistency-year.png'));
+    await clickButton('Month');
     await waitForText('December 2026', 10000);
-    assert((await pageHas('NET P&L')) && (await pageHas('TRADING DAYS')) && (await pageHas('WIN RATE')), 'consistency month map renders the current month summary');
-    report.push(await shot('18-consistency-month.png'));
+    assert((await pageHas('TRADING DAYS')) && (await pageHas('WIN RATE')), 'consistency month map renders the current month summary');
+    report.push(await shot('19-consistency-month.png'));
 
-    // ---- Watchlist, stock detail and editor ----
+    // ---- Watchlist, filter sheet, stock detail and editor ----
     await clickButton('Watchlist');
-    await waitForText('MARKET PREP', 10000);
-    assert((await pageHas('UPCOMING REMINDERS')) && (await pageHas('1 scheduled')) && (await pageHas('All sessions')) && (await pageHas('All statuses')) && (await pageHas('Recently added')) && (await pageHas('Add stock')), 'watchlist summary strip, reminders and three dropdown filters render');
-    report.push(await shot('19-watchlist.png'));
-    await clickCardTop('NVDA, Watching, Bullish');
-    await waitForText('Phone reminder', 10000);
-    assert((await pageHas('Scheduled for')) && (await pageHas('ENTRY')) && (await pageHas('Phone reminder on')), 'stock detail shows the phone reminder status and levels');
-    report.push(await shot('20-watch-detail.png'));
-    await wheel(520);
-    await waitForText('THESIS', 10000);
-    assert((await pageHas('Gap held above the prior breakout shelf')) && (await pageHas('Holds above 181.00 on the retest')), 'stock detail shows thesis and triggers');
-    report.push(await shot('21-watch-detail-thesis.png'));
+    await waitForText('Marked', 10000);
+    assert((await pageHas('Search ticker, thesis, note…')) && (await pageHas('Filter and sort')) && (await pageHas('NVDA')) && (await pageHas('TSLA')) && (await pageHas('1/3 trig')), 'watchlist shows the summary strip, search, filter button and hairline stock rows');
+    report.push(await shot('20-watchlist.png'));
+    await clickButton('Filter and sort');
+    await waitForText('Filter & sort', 10000);
+    assert((await pageHas('SESSION')) && (await pageHas('STATUS')) && (await pageHas('SORT BY')) && (await pageHas('Recently added')) && (await pageHas('Show 2 stocks')), 'filter and sort sheet shows session, status, sort chips and live count');
+    report.push(await shot('20b-filter-sheet.png'));
+    await clickButton('Show 2 stocks');
+    await sleep(600);
+    await clickButton('NVDA, Bullish', { prefix: true });
+    await waitForText('SETUP', 10000);
+    assert((await pageHas('Bullish')) && (await pageHas('Watching')) && (await pageHas('Earnings')) && (await pageHas('Gap held above the prior breakout shelf')), 'stock detail shows the setup card and thesis');
+    report.push(await shot('21-watch-detail.png'));
+    await scrollUntilText('Waiting for triggers');
+    assert((await pageHas('Holds above 181.00 on the retest')) && (await pageHas('Add a trigger…')), 'stock detail shows triggers with inline add');
+    report.push(await shot('21b-watch-detail-triggers.png'));
+    await scrollUntilText('Reference charts');
+    assert((await pageHas('Add a note…')) && (await pageHas('Post')) && (await pageHas('Phone reminder on')), 'stock detail shows notes, reminder card and reference charts');
+    report.push(await shot('21c-watch-detail-lower.png'));
+    await scrollUntilText('Remove from watchlist');
     await clickButton('Edit stock');
     await waitForText('TICKER SYMBOL', 10000);
-    assert((await pageHas('PRICE LADDER')) && (await pageHas('Edit stock')) && (await pageHas('TICKER SYMBOL')), 'stock editor opens with ticker, profile card and price ladder');
+    assert((await pageHas('PRICE LADDER')) && (await pageHas('Done')), 'stock editor opens with ticker, price ladder and Done action');
     report.push(await shot('22-watch-editor.png'));
     await wheel(820);
     assert((await pageHas('REMINDER')) && (await pageHas('Reminder on')) && (await pageHas('Reminder date 2026-12-22')), 'stock editor shows reminder fields with the saved date');
     report.push(await shot('23-watch-editor-reminder.png'));
     await clickButton('Close stock editor');
-    await waitForText('Phone reminder', 10000);
-    await clickButton('Back to watchlist');
-    await waitForText('MARKET PREP', 10000);
-
-    // ---- Settings, theme switch, sync pages ----
-    await clickButton('Settings');
-    await waitForText('APPEARANCE', 10000);
-    assert((await pageHas('Paper')) && (await pageHas('Ink')) && (await pageHas('Display currency')) && (await pageHas('Sync with another device') || await pageHas('CURRENCY & FEATURES')), 'settings shows appearance, currency and feature tiles');
-    report.push(await shot('24-settings-light.png'));
-    await clickButton('Ink theme', { prefix: true });
-    await waitFor('dark settings saved', () => evalBool("JSON.parse(localStorage.getItem('vault.settings') || '{}').theme === 'dark'"));
-    assert((await pageHas('Ink theme, Obsidian, selected')) && (await pageHas('Daylight or obsidian')), 'theme switches to Ink (Obsidian dark) and persists');
-    report.push(await shot('25-settings-dark.png'));
-    await wheel(760);
-    await waitForText('SYNC & REMINDERS', 10000);
-    assert((await pageHas('BACKUP & PDF REPORTS')) && (await pageHas('Export full vault')) && (await pageHas('Import & merge backup')), 'settings shows sync, reminders and whole-vault backup tiles');
-    report.push(await shot('26-settings-backup.png'));
-    await wheel(960);
-    await waitForText('YOUR VAULT', 10000);
-    assert((await pageHas('ABOUT')) && (await pageHas('GPL-3.0-only')) && (await pageHas('v3.0.0')) && (await pageHas('Browser preview storage')), 'settings shows vault facts, licence and version 3.0.0');
-    const vaultText = await evalJs('document.body.innerText');
-    const storageAt = vaultText.indexOf('Browser preview storage');
-    assert(storageAt >= 0 && vaultText.indexOf('Storage', storageAt + 23) > storageAt, 'your vault rows show the bold value left and the muted label right');
-    report.push(await shot('27-settings-about.png'));
-
-    await wheel(-5200);
-    await wheel(360);
-    await waitFor('sync tile', async () => {
+    await waitFor('watch detail after editor', async () => {
       try {
-        await findButton('Sync with another device', { prefix: true });
+        await findButton('Back to watchlist');
         return true;
       } catch {
         return false;
       }
     }, 10000);
-    await clickButton('Sync with another device', { prefix: true });
+    await clickButton('Back to watchlist');
+    await waitForText('Marked', 10000);
+
+    // ---- Settings, theme switch, licence sheet ----
+    await clickButton('Settings');
+    await waitForText('Appearance', 10000);
+    assert((await pageHas('Daylight')) && (await pageHas('Obsidian')) && (await pageHas('Display currency')) && (await pageHas('Backup & Reports')), 'settings shows appearance, preferences and backup rows');
+    assert(!(await pageHas('Sync with another device')), 'settings no longer holds the Sync row (Sync lives in the top bar)');
+    report.push(await shot('24-settings-top.png'));
+    await clickButton('Obsidian theme', { prefix: true });
+    await waitFor('dark settings saved', () => evalBool("JSON.parse(localStorage.getItem('vault.settings') || '{}').theme === 'dark'"));
+    assert(await pageHas('Obsidian theme, Deep OLED ink, selected'), 'Obsidian theme is selected and saved');
+    await wheel(700);
+    await waitForText('Your Vault', 10000);
+    assert((await pageHas('Browser preview storage')) && (await pageHas('Licence & notices')), 'settings shows the unboxed vault strip, fact ledger and about rows');
+    report.push(await shot('25-settings-vault.png'));
+    await clickButton('Licence & notices', { prefix: true });
+    await waitForText('GNU General Public License v3.0 only', 10000);
+    assert((await pageHas('TYPOGRAPHY')) && (await pageHas('SIL Open Font License 1.1')), 'licence sheet shows the GPL licence and bundled typeface notices');
+    report.push(await shot('26-licence-sheet.png'));
+    await clickButton('Close');
+    await sleep(600);
+    await wheel(900);
+    await waitForText('Local-first · No account · No cloud', 10000);
+    assert((await pageHas('v3.0.0')) && (await pageHas('App version')), 'settings ends with the colophon and app version');
+    report.push(await shot('27-settings-about.png'));
+    await clickButton('Back');
+    await waitForText('Marked', 10000);
+
+    // ---- Sync from the top bar ----
+    await clickButton('Sync');
     await waitForText('Sync nearby', 10000);
-    assert((await pageHas('Find nearby devices')) && (await pageHas('This is the browser preview.')), 'sync LAN page renders and explains the browser preview limit');
+    assert((await pageHas('Nearby (LAN)')) && (await pageHas('QR code')) && (await pageHas('Find nearby devices')) && (await pageHas('End-to-end encrypted')) && (await pageHas('This is the browser preview.')), 'sync LAN page renders the rounded segments, intro card and preview note');
     report.push(await shot('28-sync-lan.png'));
     await clickButton('QR code');
     await waitForText('Show a QR', 10000);
     report.push(await shot('29-sync-qr.png'));
     await scrollUntilText('Scan with camera');
-    assert((await pageHas('Scan a QR')) && (await pageHas('Use invite link')), 'sync QR page shows host info, camera scan and manual invite paste');
+    assert((await pageHas('Scan a QR')) && (await pageHas('Use invite link')) && (await pageHas('OR PASTE THE INVITE')), 'sync QR page shows host info, camera scan and manual invite paste');
     report.push(await shot('30-sync-qr-scan.png'));
     await clickButton('Back');
-    await waitForText('SYNC & REMINDERS', 10000);
-    await clickButton('Back');
-    await waitForText('MARKET PREP', 10000);
+    await waitForText('Marked', 10000);
 
     // ---- Dark journal and restore light theme ----
     await clickButton('Journal');
     await wheel(-5200);
     await waitForText('+$915.45', 10000);
-    assert((await pageHas('NET P&L')) && (await pageHas('December 2026 · 8 trades')), 'dark journal keeps the desktop metrics card and calendar');
+    assert((await pageHas('December 2026 · 8 tr · 5W/3L')) && (await pageHas('WIN RATE')), 'dark journal keeps the hero, sparkline and metrics');
     report.push(await shot('31-journal-dark.png'));
     await clickButton('Settings');
-    await waitForText('APPEARANCE', 10000);
-    await clickButton('Paper theme', { prefix: true });
+    await waitForText('Appearance', 10000);
+    await clickButton('Daylight theme', { prefix: true });
     await waitFor('light settings saved', () => evalBool("JSON.parse(localStorage.getItem('vault.settings') || '{}').theme === 'light'"));
-    assert(await pageHas('Paper theme, Daylight, selected'), 'theme returns to Paper (light) and persists');
+    assert(await pageHas('Daylight theme, Clean slate, selected'), 'theme returns to Daylight and persists');
 
     // ---- Error log ----
     const errors = (await ab(['errors'], { allowFail: true })).trim();
