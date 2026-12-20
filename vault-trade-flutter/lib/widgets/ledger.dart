@@ -16,9 +16,10 @@ class StatItem {
   final String? sub;
 }
 
-/// Unboxed 4-column hairline strip from the Journal and Consistency designs.
+/// Quiet 4-column stat strip from the reference pages: a single top hairline,
+/// Title Case labels and mono values with no vertical rules.
 class StatStrip extends StatelessWidget {
-  const StatStrip({super.key, required this.items, this.dividerTop = true, this.dividerBottom = true, this.padding = const EdgeInsets.symmetric(vertical: 12)});
+  const StatStrip({super.key, required this.items, this.dividerTop = true, this.dividerBottom = false, this.padding = const EdgeInsets.only(top: 14, bottom: 10)});
 
   final List<StatItem> items;
   final bool dividerTop;
@@ -40,31 +41,33 @@ class StatStrip extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           for (var i = 0; i < items.length; i++) ...[
-            if (i > 0) Container(width: 1, height: 28, color: p.border),
+            if (i > 0) const SizedBox(width: 8),
             Expanded(
-              child: Padding(
-                padding: EdgeInsets.only(left: i == 0 ? 0 : 12, right: 6),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text(items[i].label.toUpperCase(), style: context.sans(size: 9.5, weight: FontWeight.w700, color: p.muted, letterSpacing: 0.7, height: 1.2)),
-                    const SizedBox(height: 5),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: Text(
-                        items[i].value,
-                        maxLines: 1,
-                        style: context.mono(size: 15, weight: FontWeight.w800, color: items[i].tone ?? p.ink, letterSpacing: -0.2, height: 1.1),
-                      ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    items[i].label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: context.sans(size: 11, weight: FontWeight.w500, color: p.muted, height: 1.25),
+                  ),
+                  const SizedBox(height: 3),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      items[i].value,
+                      maxLines: 1,
+                      style: context.mono(size: 15, weight: FontWeight.w700, color: items[i].tone ?? p.ink, letterSpacing: -0.3, height: 1.15),
                     ),
-                    if (items[i].sub != null) ...[
-                      const SizedBox(height: 2),
-                      Text(items[i].sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 9.8, weight: FontWeight.w500, color: p.faint)),
-                    ],
+                  ),
+                  if (items[i].sub != null) ...[
+                    const SizedBox(height: 2),
+                    Text(items[i].sub!, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 10, weight: FontWeight.w500, color: p.faint)),
                   ],
-                ),
+                ],
               ),
             ),
           ],
@@ -83,7 +86,8 @@ class FactItem {
   final String? sub;
 }
 
-/// Hairline fact grid (2 columns by default), used for scorecards and summaries.
+/// Rounded fact card (2 columns by default) from the reference pages: a 1px
+/// hairline grid inside a bordered surface, Title Case labels.
 class FactGrid extends StatelessWidget {
   const FactGrid({super.key, required this.items, this.columns = 2});
 
@@ -97,25 +101,36 @@ class FactGrid extends StatelessWidget {
     for (var i = 0; i < items.length; i += columns) {
       rows.add(items.sublist(i, i + columns > items.length ? items.length : i + columns));
     }
+    // The outer border is painted by the decoration, not by a clipped 1px
+    // background ring, so the side and top lines stay visible after clipping.
     return Container(
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border), bottom: BorderSide(color: p.border))),
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: p.border),
+      ),
       child: Column(
         children: [
-          for (var r = 0; r < rows.length; r++) ...[
-            if (r > 0) Container(height: 1, color: p.border),
-            IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  for (var c = 0; c < rows[r].length; c++) ...[
-                    if (c > 0) Container(width: 1, color: p.border),
-                    Expanded(child: _FactCell(item: rows[r][c])),
-                    for (var fill = rows[r].length; fill < columns; fill++) const Expanded(child: SizedBox.shrink()),
+          for (var r = 0; r < rows.length; r++)
+            Container(
+              decoration: r == 0 ? null : BoxDecoration(border: Border(top: BorderSide(color: p.border))),
+              child: IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    for (var c = 0; c < rows[r].length; c++) ...[
+                      if (c > 0) Container(width: 1, color: p.border),
+                      Expanded(child: _FactCell(item: rows[r][c])),
+                    ],
+                    for (var fill = rows[r].length; fill < columns; fill++) ...[
+                      Container(width: 1, color: p.border),
+                      Expanded(child: const SizedBox.shrink()),
+                    ],
                   ],
-                ],
+                ),
               ),
             ),
-          ],
         ],
       ),
     );
@@ -130,17 +145,22 @@ class _FactCell extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.vp;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(0, 12, 10, 12),
+      padding: const EdgeInsets.fromLTRB(14, 12, 12, 12),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(item.label.toUpperCase(), style: context.sans(size: 9, weight: FontWeight.w700, color: p.muted, letterSpacing: 0.7, height: 1.2)),
-          const SizedBox(height: 5),
+          Text(
+            item.label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.muted, height: 1.25),
+          ),
+          const SizedBox(height: 3),
           FittedBox(
             fit: BoxFit.scaleDown,
             alignment: Alignment.centerLeft,
-            child: Text(item.value, style: context.mono(size: 15, weight: FontWeight.w800, color: item.tone ?? p.ink, letterSpacing: -0.2, height: 1.15)),
+            child: Text(item.value, style: context.mono(size: 15, weight: FontWeight.w700, color: item.tone ?? p.ink, letterSpacing: -0.3, height: 1.2)),
           ),
           if (item.sub != null) ...[
             const SizedBox(height: 3),
@@ -316,12 +336,13 @@ class TextAction extends StatelessWidget {
 
 /// Rounded pill button used on heroes ("Report", "+ Log", "Done").
 class PillButton extends StatelessWidget {
-  const PillButton({super.key, required this.label, this.onTap, this.icon, this.primary = false, this.height = 38, this.fontSize = 12.5, this.padding = 13});
+  const PillButton({super.key, required this.label, this.onTap, this.icon, this.primary = false, this.soft = false, this.height = 38, this.fontSize = 12.5, this.padding = 13});
 
   final String label;
   final VoidCallback? onTap;
   final IconData? icon;
   final bool primary;
+  final bool soft;
   final double height;
   final double fontSize;
   final double padding;
@@ -329,13 +350,13 @@ class PillButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.vp;
-    final bg = primary ? p.accent : (p.isDark ? p.surface : p.surface);
+    final bg = primary ? p.accent : (soft ? p.surfaceAlt.withValues(alpha: p.isDark ? 0.85 : 1) : p.surface);
     final fg = primary ? p.onAccent : p.ink;
-    final border = primary ? p.accent : p.borderStrong;
+    final border = primary ? p.accent : (soft ? Colors.transparent : p.borderStrong);
     final box = Container(
       height: height,
       padding: EdgeInsets.symmetric(horizontal: padding),
-      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(12), border: Border.all(color: border)),
+      decoration: BoxDecoration(color: bg, borderRadius: BorderRadius.circular(height / 2), border: Border.all(color: border)),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

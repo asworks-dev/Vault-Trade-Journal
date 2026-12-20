@@ -127,10 +127,10 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                 pressedScale: 0.96,
                 child: Container(
                   height: 38,
-                  padding: const EdgeInsets.symmetric(horizontal: 13),
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
                   decoration: BoxDecoration(
                     color: selected ? p.accentSoft : p.surface,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(19),
                     border: Border.all(color: selected ? p.accent.withValues(alpha: 0.45) : p.borderStrong),
                   ),
                   child: Center(
@@ -231,7 +231,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
               actions: [
                 if (all.isNotEmpty)
                   IconBtn(
-                    icon: Icons.picture_as_pdf_outlined,
+                    icon: Icons.file_download_outlined,
                     semanticLabel: 'Share watchlist as PDF',
                     size: 40,
                     iconSize: 19,
@@ -252,6 +252,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                       topPadding: 48,
                       actions: [
                         PillButton(label: 'Add stock', icon: Icons.add_rounded, primary: true, height: 40, padding: 16, onTap: () => openWatchEditor(context, controller)),
+                        PillButton(label: controller.importing ? 'Loading sample…' : 'Load sample vault', icon: Icons.auto_awesome_outlined, height: 40, padding: 16, onTap: controller.importing ? null : controller.loadDemoData),
                       ],
                     )
                   else ...[
@@ -319,7 +320,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                             child: Container(
                               height: 44,
                               padding: const EdgeInsets.only(left: 12, right: 4),
-                              decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.border)),
+                              decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(22), border: Border.all(color: p.border)),
                               child: Row(
                                 children: [
                                   Icon(Icons.search_rounded, size: 18, color: p.muted),
@@ -425,6 +426,7 @@ class _WatchlistScreenState extends State<WatchlistScreen> {
                           ),
                         ),
                       ),
+                    const AppSignature(padding: EdgeInsets.fromLTRB(20, 22, 20, 4)),
                   ],
                 ],
               ),
@@ -494,7 +496,7 @@ class _WatchRow extends StatelessWidget {
                                 Text(item.bias, style: context.sans(size: 10.5, weight: FontWeight.w700, color: biasColor, height: 1.1)),
                                 if (item.reminderOn) ...[
                                   const SizedBox(width: 6),
-                                  Icon(Icons.notifications_active_rounded, size: 12, color: p.gold),
+                                  Icon(Icons.notifications_none_rounded, size: 13, color: p.muted),
                                 ],
                               ],
                             ),

@@ -2,7 +2,9 @@
 // Copyright (c) 2026 AS Works.
 // Licensed under the GNU General Public License v3.0 only. See LICENSE.
 // Made by AS Works.
+import 'dart:async';
 import 'dart:convert';
+import 'dart:js_interop';
 import 'dart:typed_data';
 
 import 'package:web/web.dart' as web;
@@ -146,7 +148,53 @@ class WebVaultBackend implements VaultBackend {
   Future<String?> filePathForShare(String url) async => null;
 
   @override
-  Future<PickFileResult> pickImportFile() async => const PickFileResult(unsupported: true);
+  Future<PickFileResult> pickImportFile() async {
+    final completer = Completer<PickFileResult>();
+    final input = web.HTMLInputElement()
+      ..type = 'file'
+      ..accept = '.zip,.json,application/zip,application/json'
+      ..style.display = 'none';
+    Timer? focusTimer;
+    late final JSFunction onFocus;
+    void finish(PickFileResult result) {
+      focusTimer?.cancel();
+      web.window.removeEventListener('focus', onFocus);
+      input.remove();
+      if (!completer.isCompleted) completer.complete(result);
+    }
+
+    onFocus = ((web.Event _) {
+      focusTimer?.cancel();
+      // The picker dialog closed; if no file arrives shortly the user canceled.
+      focusTimer = Timer(const Duration(milliseconds: 700), () {
+        if (!completer.isCompleted) finish(const PickFileResult(canceled: true));
+      });
+    }).toJS;
+    input.onchange = ((web.Event _) {
+      focusTimer?.cancel();
+      unawaited(_readPickedFile(input, finish));
+    }).toJS;
+    input.oncancel = ((web.Event _) => finish(const PickFileResult(canceled: true))).toJS;
+    web.document.body?.appendChild(input);
+    web.window.addEventListener('focus', onFocus);
+    input.click();
+    return completer.future;
+  }
+
+  Future<void> _readPickedFile(web.HTMLInputElement input, void Function(PickFileResult) finish) async {
+    final files = input.files;
+    final file = (files == null || files.length == 0) ? null : files.item(0);
+    if (file == null) {
+      finish(const PickFileResult(canceled: true));
+      return;
+    }
+    try {
+      final buffer = await file.arrayBuffer().toDart;
+      finish(PickFileResult(filename: file.name, bytes: buffer.toDart.asUint8List()));
+    } catch (_) {
+      finish(const PickFileResult(canceled: true));
+    }
+  }
 
   @override
   Future<ShotPickResult> pickScreenshots({int limit = 12}) async => const ShotPickResult(unsupported: true);

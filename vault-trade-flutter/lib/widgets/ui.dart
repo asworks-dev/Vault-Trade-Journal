@@ -7,6 +7,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../app_info.dart';
 import '../theme/tokens.dart';
 
 /// Tactile tap target: scales to 0.97 and eases back in 120 ms. Falls back to
@@ -125,7 +126,7 @@ class VaultButton extends StatelessWidget {
     final hPad = switch (size) { VaultButtonSize.md => 18.0, VaultButtonSize.sm => 13.0, VaultButtonSize.xs => 10.0 };
     final fontSize = switch (size) { VaultButtonSize.md => 13.5, VaultButtonSize.sm => 12.5, VaultButtonSize.xs => 11.5 };
     final iconSize = switch (size) { VaultButtonSize.md => 17.0, VaultButtonSize.sm => 15.0, VaultButtonSize.xs => 13.0 };
-    final radius = 12.0;
+    final radius = height / 2;
 
     Color bg;
     Color fg;
@@ -181,8 +182,7 @@ class VaultButton extends StatelessWidget {
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(color: border, width: 1),
         ),
-        alignment: Alignment.center,
-        child: content,
+        child: Center(widthFactor: 1, child: content),
       ),
     );
 
@@ -322,12 +322,11 @@ class SegmentedControl extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.vp;
     final row = Container(
-      height: height,
-      padding: const EdgeInsets.all(4),
+      height: height - 2,
+      padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        color: p.isDark ? p.surfaceAlt.withValues(alpha: 0.75) : p.surface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: p.border),
+        color: p.isDark ? p.surfaceAlt.withValues(alpha: 0.85) : p.surfaceAlt,
+        borderRadius: BorderRadius.circular(12),
       ),
       child: Row(
         children: [
@@ -344,9 +343,11 @@ class SegmentedControl extends StatelessWidget {
                   curve: Curves.easeOutCubic,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: option.value == value ? p.accentSoft : Colors.transparent,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(color: option.value == value ? p.accent.withValues(alpha: 0.38) : Colors.transparent),
+                    color: option.value == value ? p.surface : Colors.transparent,
+                    borderRadius: BorderRadius.circular(9),
+                    boxShadow: option.value == value
+                        ? [BoxShadow(color: p.isDark ? const Color(0x66000000) : p.shadow, blurRadius: 4, offset: const Offset(0, 1))]
+                        : null,
                   ),
                   child: Text(
                     option.label,
@@ -355,7 +356,8 @@ class SegmentedControl extends StatelessWidget {
                     style: context.sans(
                       size: 12.5,
                       weight: option.value == value ? FontWeight.w700 : FontWeight.w600,
-                      color: option.value == value ? (p.isDark ? p.accent : p.accent) : p.muted,
+                      color: option.value == value ? p.ink : p.muted,
+                      height: 1.1,
                     ),
                   ),
                 ),
@@ -484,6 +486,43 @@ class AppLogo extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// Quiet brand signature for page footers and wide empty areas: the monogram,
+/// the app name and the maker mark on one small line.
+class AppSignature extends StatelessWidget {
+  const AppSignature({super.key, this.padding = const EdgeInsets.fromLTRB(20, 18, 20, 10)});
+  final EdgeInsetsGeometry padding;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return Padding(
+      padding: padding,
+      child: Semantics(
+        label: '$kAppName, $kMakerMark',
+        excludeSemantics: true,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const AppLogo(size: 14),
+            const SizedBox(width: 7),
+            Flexible(
+              child: Text(
+                kAppName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: context.sans(size: 10.5, weight: FontWeight.w600, color: p.faint, letterSpacing: 0.1, height: 1.2),
+              ),
+            ),
+            const SizedBox(width: 6),
+            Text('· $kMakerMark', style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.faint, height: 1.2)),
+          ],
+        ),
+      ),
     );
   }
 }
@@ -663,7 +702,7 @@ class _DangerButton extends StatelessWidget {
       child: Container(
         height: 46,
         alignment: Alignment.center,
-        decoration: BoxDecoration(color: p.red, borderRadius: BorderRadius.circular(12)),
+        decoration: BoxDecoration(color: p.red, borderRadius: BorderRadius.circular(23)),
         child: Text(label, style: context.sans(size: 13.5, weight: FontWeight.w700, color: Colors.white, height: 1.1)),
       ),
     );
@@ -734,7 +773,7 @@ class VaultField extends StatelessWidget {
       obscureText: obscure,
       textAlign: textAlign,
       cursorColor: p.accent,
-      style: style ?? context.sans(size: 14.5, weight: FontWeight.w600, color: p.ink, height: 1.35),
+      style: style ?? context.sans(size: 14, weight: FontWeight.w600, color: p.ink, height: 1.35),
       decoration: InputDecoration(
         hintText: hint,
         prefixText: prefixText,
@@ -747,15 +786,15 @@ class VaultField extends StatelessWidget {
         errorText: errorText,
         errorStyle: context.sans(size: 11.5, color: p.red, weight: FontWeight.w600),
         counterText: '',
-        hintStyle: context.sans(size: 14.5, color: p.faint, weight: FontWeight.w500),
-        contentPadding: EdgeInsets.symmetric(horizontal: 13, vertical: maxLines > 1 ? 12 : 13),
+        hintStyle: context.sans(size: 14, color: p.faint, weight: FontWeight.w500),
+        contentPadding: EdgeInsets.symmetric(horizontal: 14, vertical: maxLines > 1 ? 12 : 13),
         filled: true,
         fillColor: enabled ? p.surface : p.surfaceAlt.withValues(alpha: 0.5),
-        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.borderStrong.withValues(alpha: p.isDark ? 0.85 : 1))),
-        disabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.border)),
-        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.accent, width: 1.5)),
-        errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.red)),
-        focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.red, width: 1.5)),
+        enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.borderStrong.withValues(alpha: p.isDark ? 0.85 : 1))),
+        disabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.border)),
+        focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.accent, width: 1.5)),
+        errorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.red)),
+        focusedErrorBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.red, width: 1.5)),
       ),
     );
     return Column(
@@ -802,7 +841,7 @@ class VaultDropdown<T> extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 12),
           decoration: BoxDecoration(
             color: p.surface,
-            borderRadius: BorderRadius.circular(12),
+            borderRadius: BorderRadius.circular(16),
             border: Border.all(color: p.borderStrong.withValues(alpha: p.isDark ? 0.85 : 1)),
           ),
           child: DropdownButtonHideUnderline(
@@ -850,9 +889,9 @@ class MiniStat extends StatelessWidget {
       crossAxisAlignment: alignEnd ? CrossAxisAlignment.end : CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(label.toUpperCase(), style: context.eyebrow(size: 8.6, color: p.muted)),
+        Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.muted, height: 1.2)),
         const SizedBox(height: 3),
-        Text(value, style: context.mono(size: 12.5, weight: FontWeight.w700, color: color ?? p.ink)),
+        FittedBox(fit: BoxFit.scaleDown, alignment: Alignment.centerLeft, child: Text(value, style: context.mono(size: 13, weight: FontWeight.w700, color: color ?? p.ink))),
       ],
     );
   }

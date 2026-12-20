@@ -472,10 +472,84 @@ class SyncProgress {
 }
 
 class SyncApplyInput {
-  const SyncApplyInput({required this.docs, required this.media, required this.remoteManifest});
+  const SyncApplyInput({required this.docs, required this.media, required this.remoteManifest, this.choices = const {}});
   final Map<String, Uint8List> docs;
   final Map<String, Uint8List> media;
   final SyncManifest remoteManifest;
+
+  /// Per-section conflict choice from the local device's point of view:
+  /// `'local'` keeps this device's version, `'remote'` uses the incoming one.
+  /// Sections left out keep the legacy merge rules.
+  final Map<String, String> choices;
+}
+
+/// A section that has entries on both devices and different contents.
+class SyncConflict {
+  const SyncConflict({required this.section, required this.label, required this.localCount, required this.remoteCount});
+  final String section; // journal | strategies | watchlist
+  final String label;
+  final int localCount;
+  final int remoteCount;
+}
+
+/// Asks the user which side to keep for each conflicted section. Return
+/// `'local'` or `'remote'` per section; `{'abort': '1'}` cancels the sync.
+typedef SyncConflictResolver = Future<Map<String, String>> Function(List<SyncConflict> conflicts, String peerName);
+
+/// Number of entries in a synced section document, used to tell a normal
+/// transfer (one side empty) from a real conflict (both sides have data).
+int countSyncDoc(String name, Uint8List? bytes) {
+  if (bytes == null) return 0;
+  try {
+    final doc = jsonDecode(utf8.decode(bytes));
+    if (name == 'journal') {
+      if (doc is! Map || doc['trades'] is! List) return 0;
+      return (doc['trades'] as List).length;
+    }
+    if (name == 'strategies') {
+      if (doc is List) return doc.length;
+      if (doc is Map && doc['strategies'] is List) return (doc['strategies'] as List).length;
+      return 0;
+    }
+    if (name == 'watchlist') {
+      if (doc is List) return doc.length;
+      if (doc is Map) {
+        if (doc['items'] is List) return (doc['items'] as List).length;
+        if (doc['watchlist'] is List) return (doc['watchlist'] as List).length;
+      }
+      return 0;
+    }
+  } catch (_) {}
+  return 0;
+}
+
+/// Canonical text for a section's rows with volatile metadata removed, so two
+/// devices holding the same data do not get a conflict prompt just because
+/// their journal updatedAt or exportedAt timestamps differ.
+String syncSectionContentKey(String name, Uint8List? bytes) {
+  if (bytes == null) return '';
+  try {
+    final doc = jsonDecode(utf8.decode(bytes));
+    if (name == 'journal') {
+      if (doc is! Map || doc['trades'] is! List) return '';
+      final rows = <String>[];
+      for (final entry in doc['trades'] as List) {
+        final trade = normalizeTrade(entry);
+        if (trade != null) rows.add(jsonEncode(trade.toJson()));
+      }
+      rows.sort();
+      return rows.join('\n');
+    }
+    if (name == 'strategies') {
+      final rows = [for (final s in normalizeStrategies(doc)) '${s.id}\u0000${jsonEncode(s.toJson())}']..sort();
+      return rows.join('\n');
+    }
+    if (name == 'watchlist') {
+      final rows = [for (final w in normalizeWatchlist(doc)) '${w.id}\u0000${jsonEncode(w.toJson())}']..sort();
+      return rows.join('\n');
+    }
+  } catch (_) {}
+  return '';
 }
 
 Future<SyncResultSummary> runInitiator({
@@ -489,6 +563,7 @@ Future<SyncResultSummary> runInitiator({
   required Future<({SyncSnapshot snapshot, SyncManifest manifest})> Function() buildLocal,
   required Future<SyncApplied> Function(SyncApplyInput input) applyIncoming,
   required void Function(SyncProgress) onProgress,
+  SyncConflictResolver? resolveConflicts,
 }) async {
   onProgress(const SyncProgress(label: 'Handshake', done: 0, total: 0, bytesDone: 0, bytesTotal: 0));
   final local = await buildLocal();
@@ -578,6 +653,38 @@ Future<SyncResultSummary> runInitiator({
     done++;
     report('Receiving $name.json');
   }
+
+  // Data that exists on only one device is never a conflict: the merge adds
+  // it automatically. A section is a conflict only when both sides hold rows
+  // and the documents differ, so the initiator asks which side to keep.
+  const sectionLabels = {'journal': 'Journal', 'strategies': 'Playbook', 'watchlist': 'Watchlist'};
+  final conflicts = <SyncConflict>[];
+  for (final name in sectionLabels.keys) {
+    if (local.manifest.docs[name]?.sha256 == remote.docs[name]?.sha256) continue;
+    final localBytes = local.snapshot.docs[name];
+    final remoteBytes = docsIn[name];
+    if (localBytes == null || remoteBytes == null) continue;
+    final localCount = countSyncDoc(name, localBytes);
+    final remoteCount = countSyncDoc(name, remoteBytes);
+    if (localCount == 0 || remoteCount == 0) continue;
+    // Same rows on both sides is not a conflict even when the document
+    // hashes differ because of a timestamp.
+    if (syncSectionContentKey(name, localBytes) == syncSectionContentKey(name, remoteBytes)) continue;
+    conflicts.add(SyncConflict(section: name, label: sectionLabels[name]!, localCount: localCount, remoteCount: remoteCount));
+  }
+  var choices = const <String, String>{};
+  if (conflicts.isNotEmpty && resolveConflicts != null) {
+    report('Waiting for your choice');
+    final resolved = await resolveConflicts(conflicts, remote.device.name);
+    if (resolved['abort'] == '1') throw SyncRpcError('Sync stopped.');
+    final clean = <String, String>{};
+    for (final conflict in conflicts) {
+      final pick = resolved[conflict.section];
+      if (pick == 'local' || pick == 'remote') clean[conflict.section] = pick!;
+    }
+    choices = clean;
+  }
+
   final mediaIn = <String, Uint8List>{};
   for (final entry in diff.mediaToPull) {
     final bytes = await pullChunks('get-media-chunk', 'name', entry.name, entry.bytes, entry.sha256, 'Receiving screenshots');
@@ -602,12 +709,12 @@ Future<SyncResultSummary> runInitiator({
   }
   report('Applying changes');
   final commitReply = _asRecord(
-    await channel.call('s', 'commit', {'pulledDocs': diff.docsToPull, 'pulledMedia': diff.mediaToPull.length}),
+    await channel.call('s', 'commit', {'pulledDocs': diff.docsToPull, 'pulledMedia': diff.mediaToPull.length, 'choices': choices}),
     'The other device could not save the sync.',
   );
   if (commitReply['ok'] == false) throw SyncRpcError('${commitReply['error'] ?? 'The other device could not save the sync.'}');
   final remoteCounts = _asRecord(commitReply['received'], 'The other device sent an invalid reply.');
-  final applied = await applyIncoming(SyncApplyInput(docs: docsIn, media: mediaIn, remoteManifest: remote));
+  final applied = await applyIncoming(SyncApplyInput(docs: docsIn, media: mediaIn, remoteManifest: remote, choices: choices));
   try {
     await channel.call('s', 'finalize', {
       'sent': {'trades': applied.trades, 'strategies': applied.strategies, 'watchlist': applied.watchlist, 'screenshots': applied.screenshots},
@@ -652,6 +759,7 @@ class SyncResponder {
     required Map<String, Uint8List> media,
     required SyncManifest remoteManifest,
     required bool syncSettings,
+    Map<String, String> choices,
   }) commit;
   final void Function(SyncProgress)? onProgress;
   final void Function({required int trades, required int strategies, required int watchlist, required int screenshots})? onFinalize;
@@ -810,7 +918,24 @@ class SyncResponder {
         if (remote == null) throw SyncRpcError('The manifest was not exchanged yet.');
         _committed = true;
         _progress('Applying changes', 1, 1, 1, 1);
-        final applied = await commit(docs: Map.of(_stagedDocs), media: Map.of(_stagedMedia), remoteManifest: remote, syncSettings: _syncSettings);
+        // Mirror the initiator's choice into this device's perspective: when
+        // the initiator keeps its own copy, that copy is the incoming one here.
+        final mirrored = <String, String>{};
+        final rawChoices = payload['choices'];
+        if (rawChoices is Map) {
+          for (final section in const ['journal', 'strategies', 'watchlist']) {
+            final pick = rawChoices[section];
+            if (pick == 'local') mirrored[section] = 'remote';
+            if (pick == 'remote') mirrored[section] = 'local';
+          }
+        }
+        final applied = await commit(
+          docs: Map.of(_stagedDocs),
+          media: Map.of(_stagedMedia),
+          remoteManifest: remote,
+          syncSettings: _syncSettings,
+          choices: mirrored,
+        );
         return {'ok': true, 'received': applied.toJson(), 'settingsApplied': applied.settingsApplied};
       case 'finalize':
         final sent = payload['sent'];
@@ -858,6 +983,8 @@ class SyncMergeOutcome {
     required this.addedStrategies,
     required this.addedWatchlist,
     required this.screenshots,
+    this.updatedStrategies = 0,
+    this.updatedWatchlist = 0,
   });
   final JournalData journal;
   final List<Strategy> strategies;
@@ -868,11 +995,16 @@ class SyncMergeOutcome {
   final int addedStrategies;
   final int addedWatchlist;
   final int screenshots;
+  final int updatedStrategies;
+  final int updatedWatchlist;
 }
 
-/// Desktop merge rules: trades follow the newer journal.updatedAt (tie -> lower
-/// device id), strategies and stocks keep the local copy on id conflict, and
-/// settings are applied only when the initiator sent them.
+/// Merges an incoming sync into the local vault. Rows that exist on only one
+/// device are always added. When the same row exists on both sides with
+/// different contents, [choices] decides the winner per section (`'local'` or
+/// `'remote'`). Sections without a choice keep the legacy desktop rules:
+/// trades follow the newer journal.updatedAt (tie -> lower device id), and
+/// strategies and stocks keep the local copy.
 SyncMergeOutcome mergeSyncVault({
   required JournalData localJournal,
   required Settings localSettings,
@@ -883,6 +1015,7 @@ SyncMergeOutcome mergeSyncVault({
   required SyncManifest remoteManifest,
   required DeviceInfo localDevice,
   required String Function(String name) mediaUrl,
+  Map<String, String> choices = const {},
 }) {
   dynamic parse(String name) {
     final bytes = incomingDocs[name];
@@ -917,8 +1050,13 @@ SyncMergeOutcome mergeSyncVault({
 
   List<String> restoreShots(List<String> shots) => [for (final ref in shots) if (restoreRef(ref) != null) restoreRef(ref)!];
 
-  final preferRemote = remoteUpdatedAt.compareTo(localJournal.updatedAt) > 0 ||
-      (remoteUpdatedAt == localJournal.updatedAt && remoteManifest.device.id.compareTo(localDevice.id) < 0);
+  final journalChoice = choices['journal'];
+  final preferRemote = journalChoice == 'remote'
+      ? true
+      : (journalChoice == 'local'
+          ? false
+          : (remoteUpdatedAt.compareTo(localJournal.updatedAt) > 0 ||
+              (remoteUpdatedAt == localJournal.updatedAt && remoteManifest.device.id.compareTo(localDevice.id) < 0)));
   final trades = [...localJournal.trades];
   final indexById = {for (var i = 0; i < trades.length; i++) trades[i].id: i};
   var addedTrades = 0;
@@ -940,42 +1078,66 @@ SyncMergeOutcome mergeSyncVault({
   }
   trades.sort((a, b) => a.date.compareTo(b.date));
 
+  Strategy restoreStrategy(Strategy s) => Strategy(
+        id: s.id,
+        name: s.name,
+        thesis: s.thesis,
+        profile: s.profile,
+        checklist: s.checklist,
+        entry: s.entry,
+        exit: s.exit,
+        risk: s.risk,
+        manage: s.manage,
+        nogo: s.nogo,
+        mind: s.mind,
+        review: s.review,
+        screenshots: [
+          for (final shot in s.screenshots)
+            StrategyScreenshot(url: shot.url.isEmpty ? '' : (restoreRef(shot.url) ?? ''), caption: shot.caption),
+        ],
+      );
+
   final strategies = [...localStrategies];
-  final strategyIds = strategies.map((s) => s.id).toSet();
+  final strategyIndex = {for (var i = 0; i < strategies.length; i++) strategies[i].id: i};
+  final preferIncomingStrategy = choices['strategies'] == 'remote';
   var addedStrategies = 0;
+  var updatedStrategies = 0;
   for (final s in incomingStrategies) {
-    if (!strategyIds.add(s.id)) continue;
-    strategies.add(Strategy(
-      id: s.id,
-      name: s.name,
-      thesis: s.thesis,
-      profile: s.profile,
-      checklist: s.checklist,
-      entry: s.entry,
-      exit: s.exit,
-      risk: s.risk,
-      manage: s.manage,
-      nogo: s.nogo,
-      mind: s.mind,
-      review: s.review,
-      screenshots: [
-        for (final shot in s.screenshots)
-          StrategyScreenshot(url: shot.url.isEmpty ? '' : (restoreRef(shot.url) ?? ''), caption: shot.caption),
-      ],
-    ));
-    addedStrategies++;
+    final next = restoreStrategy(s);
+    final existing = strategyIndex[s.id];
+    if (existing == null) {
+      strategyIndex[s.id] = strategies.length;
+      strategies.add(next);
+      addedStrategies++;
+    } else if (preferIncomingStrategy) {
+      if (jsonEncode(strategies[existing].toJson()) != jsonEncode(next.toJson())) {
+        strategies[existing] = next;
+        updatedStrategies++;
+      }
+    }
   }
 
   final watchlist = [...localWatchlist];
-  final watchIds = watchlist.map((w) => w.id).toSet();
+  final watchIndex = {for (var i = 0; i < watchlist.length; i++) watchlist[i].id: i};
+  final preferIncomingWatch = choices['watchlist'] == 'remote';
   var addedWatch = 0;
+  var updatedWatch = 0;
   for (final w in incomingWatch) {
-    if (!watchIds.add(w.id)) continue;
-    watchlist.add(w.copyWith(screenshots: restoreShots(w.screenshots)));
-    addedWatch++;
+    final next = w.copyWith(screenshots: restoreShots(w.screenshots));
+    final existing = watchIndex[w.id];
+    if (existing == null) {
+      watchIndex[w.id] = watchlist.length;
+      watchlist.add(next);
+      addedWatch++;
+    } else if (preferIncomingWatch) {
+      if (jsonEncode(watchlist[existing].toJson()) != jsonEncode(next.toJson())) {
+        watchlist[existing] = next;
+        updatedWatch++;
+      }
+    }
   }
 
-  final changed = addedTrades + updatedTrades + addedStrategies + addedWatch > 0;
+  final changed = addedTrades + updatedTrades + addedStrategies + updatedStrategies + addedWatch + updatedWatch > 0;
   return SyncMergeOutcome(
     journal: JournalData(
       trades: trades,
@@ -989,6 +1151,8 @@ SyncMergeOutcome mergeSyncVault({
     addedStrategies: addedStrategies,
     addedWatchlist: addedWatch,
     screenshots: incomingMedia.length,
+    updatedStrategies: updatedStrategies,
+    updatedWatchlist: updatedWatch,
   );
 }
 

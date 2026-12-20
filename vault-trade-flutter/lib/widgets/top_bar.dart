@@ -23,11 +23,14 @@ void openSettingsPage(BuildContext context, VaultController controller) {
 /// 48px glass top bar from the page 1–5 designs: monogram and page title on the
 /// left; page actions, the Sync icon and the Settings gear on the right.
 class PageTopBar extends StatelessWidget {
-  const PageTopBar({super.key, required this.controller, required this.title, this.actions = const []});
+  const PageTopBar({super.key, required this.controller, required this.title, this.actions = const [], this.eyebrow});
 
   final VaultController controller;
   final String title;
   final List<Widget> actions;
+
+  /// Optional tiny line above the title, used once on Journal for the app name.
+  final String? eyebrow;
 
   @override
   Widget build(BuildContext context) {
@@ -51,11 +54,24 @@ class PageTopBar extends StatelessWidget {
                   const AppLogo(size: 23),
                   const SizedBox(width: 9),
                   Expanded(
-                    child: Text(
-                      title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: context.sans(size: 17, weight: FontWeight.w700, letterSpacing: -0.3, height: 1.1),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        if (eyebrow != null)
+                          Text(
+                            eyebrow!,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: context.sans(size: 8.6, weight: FontWeight.w700, color: p.muted, letterSpacing: 0.5, height: 1.15),
+                          ),
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: context.sans(size: 17, weight: FontWeight.w700, letterSpacing: -0.3, height: 1.1),
+                        ),
+                      ],
                     ),
                   ),
                   for (final action in actions) Padding(padding: const EdgeInsets.only(left: 2), child: action),

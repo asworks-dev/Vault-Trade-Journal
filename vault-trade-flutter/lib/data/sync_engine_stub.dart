@@ -70,6 +70,9 @@ class PreviewSyncEngine extends SyncEngine {
   Future<void> confirmGuest(bool accept) async {}
 
   @override
+  Future<void> resolveConflicts(Map<String, String> choices) async {}
+
+  @override
   Future<void> cancel() async => _set(const SyncState());
 
   @override

@@ -33,6 +33,11 @@ class FakeBackend implements VaultBackend {
   @override
   final String mode;
 
+  bool failSaves = false;
+  void _maybeFail() {
+    if (failSaves) throw StateError('disk full');
+  }
+
   int saveCount = 0;
   int saveVaultCount = 0;
   int settingsSaveCount = 0;
@@ -65,6 +70,7 @@ class FakeBackend implements VaultBackend {
 
   @override
   Future<JournalData> saveJournal(JournalData journal) async {
+    _maybeFail();
     saveCount += 1;
     _journal = JournalData(
       trades: List<Trade>.of(journal.trades),
@@ -75,6 +81,7 @@ class FakeBackend implements VaultBackend {
 
   @override
   Future<Settings> saveSettings(Settings settings) async {
+    _maybeFail();
     settingsSaveCount += 1;
     this.settings = settings;
     return settings;
@@ -82,12 +89,14 @@ class FakeBackend implements VaultBackend {
 
   @override
   Future<List<Strategy>> saveStrategies(List<Strategy> strategies) async {
+    _maybeFail();
     _strategies = List<Strategy>.of(strategies);
     return _strategies;
   }
 
   @override
   Future<List<WatchItem>> saveWatchlist(List<WatchItem> watchlist) async {
+    _maybeFail();
     _watchlist = List<WatchItem>.of(watchlist);
     return _watchlist;
   }
@@ -99,6 +108,7 @@ class FakeBackend implements VaultBackend {
     required List<Strategy> strategies,
     required List<WatchItem> watchlist,
   }) async {
+    _maybeFail();
     saveVaultCount += 1;
     _journal = JournalData(trades: List<Trade>.of(journal.trades), updatedAt: journal.updatedAt);
     this.settings = settings;

@@ -4,6 +4,7 @@
 // Made by AS Works.
 import 'package:material_ui/material_ui.dart';
 
+import '../app_info.dart';
 import '../data/vault_controller.dart';
 import '../logic/calendar.dart';
 import '../logic/defaults.dart';
@@ -19,6 +20,7 @@ import 'trade_detail_screen.dart';
 import 'trade_form_screen.dart';
 
 const List<String> _weekdayLetters = ['S', 'M', 'T', 'W', 'T', 'F', 'S'];
+const List<String> _weekdayShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
 /// Trading Journal (page 1): period hero with report button and full-bleed
 /// sparkline, quiet stat strip, month/week calendar with W/L tallies, pinned
@@ -277,7 +279,7 @@ class _JournalScreenState extends State<JournalScreen> {
 
         return Column(
           children: [
-            PageTopBar(controller: controller, title: 'Journal'),
+            PageTopBar(controller: controller, title: 'Journal', eyebrow: kAppName),
             Expanded(
               child: Stack(
                 children: [
@@ -317,15 +319,15 @@ class _JournalScreenState extends State<JournalScreen> {
                                       stats.count == 0 ? fmt.money(0, signed: false) : fmt.money(stats.net),
                                       style: context.mono(
                                         size: 36,
-                                        weight: FontWeight.w800,
-                                        letterSpacing: -1.6,
+                                        weight: FontWeight.w700,
+                                        letterSpacing: -1.4,
                                         height: 1.05,
                                         color: stats.count == 0 ? p.muted : pnlColor(context, stats.net),
                                       ),
                                     ),
                                   ),
                                   const SizedBox(height: 6),
-                                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 11.5, weight: FontWeight.w600, color: p.muted)),
+                                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 13, weight: FontWeight.w500, color: p.muted)),
                                 ],
                               ),
                             ),
@@ -335,6 +337,10 @@ class _JournalScreenState extends State<JournalScreen> {
                               child: PillButton(
                                 label: 'Report',
                                 icon: Icons.arrow_outward_rounded,
+                                soft: true,
+                                height: 36,
+                                fontSize: 12,
+                                padding: 12,
                                 onTap: () => _openAnalysis(_scopeTarget()),
                               ),
                             ),
@@ -352,6 +358,7 @@ class _JournalScreenState extends State<JournalScreen> {
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
                         child: StatStrip(
+                          dividerTop: stats.count > 0,
                           items: [
                             StatItem('Win rate', stats.count == 0 ? '—' : percent(stats.winRate, 0)),
                             StatItem('Factor', pfLabel),
@@ -428,7 +435,7 @@ class _JournalScreenState extends State<JournalScreen> {
                                 padding: const EdgeInsets.symmetric(horizontal: 2),
                                 child: Row(
                                   children: [
-                                    for (final d in _weekdayLetters)
+                                    for (final d in _weekdayShort)
                                       Expanded(child: Center(child: Text(d, style: context.sans(size: 10.5, weight: FontWeight.w600, color: p.faint)))),
                                   ],
                                 ),
@@ -558,7 +565,7 @@ class _JournalScreenState extends State<JournalScreen> {
                                       ),
                                     ),
                                     const SizedBox(height: 12),
-                                    if (controller.trades.isEmpty)
+                                    if (controller.trades.isEmpty) ...[
                                       PillButton(
                                         label: 'Log trade',
                                         icon: Icons.add_rounded,
@@ -566,8 +573,15 @@ class _JournalScreenState extends State<JournalScreen> {
                                         height: 40,
                                         padding: 16,
                                         onTap: () => _addTradeOn(todayKey()),
-                                      )
-                                    else if (latestMonthDay != null)
+                                      ),
+                                      const SizedBox(height: 8),
+                                      PillButton(
+                                        label: controller.importing ? 'Loading sample…' : 'Load sample vault',
+                                        icon: Icons.auto_awesome_outlined,
+                                        height: 38,
+                                        onTap: controller.importing ? null : controller.loadDemoData,
+                                      ),
+                                    ] else if (latestMonthDay != null)
                                       PillButton(
                                         label: 'Open latest session · ${shortDate(latestMonthDay)}',
                                         icon: Icons.chevron_right_rounded,
@@ -640,11 +654,14 @@ class _JournalScreenState extends State<JournalScreen> {
                                 ],
                               ),
                       ),
+                      const AppSignature(padding: EdgeInsets.fromLTRB(20, 16, 20, 4)),
                     ],
                   ),
                   Positioned(
                     right: 16,
-                    bottom: MediaQuery.paddingOf(context).bottom + 80,
+                    // The floating nav capsule is max(10, inset) + 56 tall; keep
+                    // the quick-log button 8px above its top edge on every phone.
+                    bottom: (MediaQuery.paddingOf(context).bottom < 10 ? 10.0 : MediaQuery.paddingOf(context).bottom) + 64,
                     child: Pressable(
                       onTap: () => _addTradeOn(selectedDay ?? todayKey()),
                       semanticLabel: 'Log new trade',

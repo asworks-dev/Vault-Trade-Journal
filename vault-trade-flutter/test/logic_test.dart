@@ -108,6 +108,7 @@ WatchItem makeWatch({
   String reminderDate = '2026-12-19',
   String reminderTime = '09:30',
   String reminderFiredFor = '',
+  String thesis = 'Watching the opening range.',
 }) {
   return WatchItem(
     id: id,
@@ -121,7 +122,7 @@ WatchItem makeWatch({
     stop: '115',
     target: '135',
     reviewDate: '',
-    thesis: 'Watching the opening range.',
+    thesis: thesis,
     triggers: const [WatchTrigger(t: 'Holds VWAP'), WatchTrigger(t: 'Breaks premarket high', d: true)],
     notes: const [],
     screenshots: const [],
@@ -504,7 +505,7 @@ void main() {
           screenshots: {'vt-media://screenshots/bob-setup.png': bobShot},
           syncSettings: syncSettings,
         ),
-        commit: ({required docs, required media, required remoteManifest, required syncSettings}) async {
+        commit: ({required docs, required media, required remoteManifest, required syncSettings, Map<String, String> choices = const {}}) async {
           bobStagedDocs = docs;
           bobStagedMedia = media;
           bobRemoteManifest = remoteManifest;
@@ -565,6 +566,179 @@ void main() {
       expect(merged.addedWatchlist, 1);
       expect(merged.journal.trades.map((t) => t.id), containsAll(['bob_trade', 'alice_trade']));
       expect(merged.settings.currency, 'USD'); // settings come from the merged remote doc
+    });
+
+    test('asks per section on real conflicts and mirrors the choice to the responder', () async {
+      final aliceDevice = const DeviceInfo(id: 'dev_alice', name: 'Pixel', platform: 'android');
+      final bobDevice = const DeviceInfo(id: 'dev_bobby', name: 'iPhone', platform: 'ios');
+      final shared = List<int>.generate(32, (i) => i);
+      const sid = 'session_abcdefghijklmnop';
+      const token = 'token_abcdefghijklmnopqrstuvwxyz012345';
+      final transcript = buildTranscript(
+        sid: sid,
+        deviceA: aliceDevice,
+        deviceB: bobDevice,
+        pubA: 'pubA',
+        pubB: 'pubB',
+        exp: 1900000000000,
+      );
+      final key = await deriveSessionKey(shared, sid, transcript);
+
+      final aliceJournal = JournalData(trades: [
+        makeTrade(id: 'shared_trade', result: 100, notes: 'alice version'),
+        makeTrade(id: 'alice_trade', symbol: 'AAPL', result: 20),
+      ], updatedAt: '2026-12-19T10:00:00.000Z');
+      final bobJournal = JournalData(trades: [
+        makeTrade(id: 'shared_trade', result: 250, notes: 'bob version'),
+        makeTrade(id: 'bob_trade', symbol: 'MSFT', result: 30),
+      ], updatedAt: '2026-12-19T09:00:00.000Z');
+      final aliceStrategies = [makeStrategy(id: 'shared_strat', name: 'Alice breakout'), makeStrategy(id: 'alice_strat', name: 'Alice only')];
+      final bobStrategies = [makeStrategy(id: 'shared_strat', name: 'Bob breakout')];
+      final aliceWatch = [makeWatch(id: 'shared_watch', symbol: 'NVDA', reminderOn: false, thesis: 'Alice thesis'), makeWatch(id: 'alice_watch', symbol: 'AMD', reminderOn: false)];
+      final bobWatch = [makeWatch(id: 'shared_watch', symbol: 'NVDA', reminderOn: false, thesis: 'Bob thesis')];
+
+      final aliceLocal = await snapshotFor(
+        device: aliceDevice,
+        updatedAt: '2026-12-19T10:00:00.000Z',
+        trades: aliceJournal.trades,
+        strategies: aliceStrategies,
+        watchlist: aliceWatch,
+      );
+      final bobLocal = await snapshotFor(
+        device: bobDevice,
+        updatedAt: '2026-12-19T09:00:00.000Z',
+        trades: bobJournal.trades,
+        strategies: bobStrategies,
+        watchlist: bobWatch,
+      );
+
+      List<SyncConflict>? seen;
+      Map<String, String>? responderChoices;
+      final responder = SyncResponder(
+        device: bobDevice,
+        token: token,
+        transcript: transcript,
+        buildLocal: (syncSettings) async => bobLocal,
+        commit: ({required docs, required media, required remoteManifest, required syncSettings, Map<String, String> choices = const {}}) async {
+          responderChoices = choices;
+          return const SyncApplied(trades: 3);
+        },
+      );
+      final channel = _MemoryChannel(EnvelopeCipher(sid, key), EnvelopeCipher(sid, key), responder);
+      const choices = {'journal': 'remote', 'strategies': 'local', 'watchlist': 'remote'};
+      SyncApplyInput? aliceInput;
+      await runInitiator(
+        channel: channel,
+        token: token,
+        transcript: transcript,
+        device: aliceDevice,
+        peerName: bobDevice.name,
+        syncSettings: true,
+        settingsMode: 'push',
+        buildLocal: () async => aliceLocal,
+        applyIncoming: (input) async {
+          aliceInput = input;
+          return const SyncApplied(trades: 3, strategies: 2, watchlist: 2);
+        },
+        onProgress: (_) {},
+        resolveConflicts: (conflicts, peer) async {
+          seen = conflicts;
+          expect(peer, 'iPhone');
+          return choices;
+        },
+      );
+      expect(seen, isNotNull);
+      expect(seen!.map((c) => c.section).toList(), ['journal', 'strategies', 'watchlist']);
+      expect(seen!.first.localCount, 2);
+      expect(seen!.first.remoteCount, 2);
+      expect(aliceInput!.choices, choices);
+      // The responder sees the same choices from its own point of view.
+      expect(responderChoices, {'journal': 'local', 'strategies': 'remote', 'watchlist': 'local'});
+
+      Map<String, Uint8List> docs(SyncSnapshot s) => s.docs;
+      Map<String, Uint8List> media(SyncSnapshot s) => {for (final e in s.media.entries) e.key: e.value.bytes};
+      final aliceMerged = mergeSyncVault(
+        localJournal: aliceJournal,
+        localSettings: const Settings(),
+        localStrategies: aliceStrategies,
+        localWatchlist: aliceWatch,
+        incomingDocs: docs(bobLocal.snapshot),
+        incomingMedia: media(bobLocal.snapshot),
+        remoteManifest: bobLocal.manifest,
+        localDevice: aliceDevice,
+        mediaUrl: (name) => 'vt-media://screenshots/$name',
+        choices: choices,
+      );
+      final bobMerged = mergeSyncVault(
+        localJournal: bobJournal,
+        localSettings: const Settings(),
+        localStrategies: bobStrategies,
+        localWatchlist: bobWatch,
+        incomingDocs: docs(aliceLocal.snapshot),
+        incomingMedia: media(aliceLocal.snapshot),
+        remoteManifest: aliceLocal.manifest,
+        localDevice: bobDevice,
+        mediaUrl: (name) => 'vt-media://screenshots/$name',
+        choices: responderChoices ?? const {},
+      );
+
+      // Journal: Bob wins the shared trade on both devices; unique trades survive.
+      expect(aliceMerged.journal.trades.map((t) => t.id).toSet(), {'shared_trade', 'alice_trade', 'bob_trade'});
+      expect(bobMerged.journal.trades.map((t) => t.id).toSet(), {'shared_trade', 'alice_trade', 'bob_trade'});
+      expect(aliceMerged.journal.trades.firstWhere((t) => t.id == 'shared_trade').result, 250);
+      expect(bobMerged.journal.trades.firstWhere((t) => t.id == 'shared_trade').result, 250);
+      // Strategies: Alice wins the shared strategy on both devices; unique ones survive.
+      expect(aliceMerged.strategies.map((s) => s.id).toSet(), {'shared_strat', 'alice_strat'});
+      expect(bobMerged.strategies.map((s) => s.id).toSet(), {'shared_strat', 'alice_strat'});
+      expect(aliceMerged.strategies.firstWhere((s) => s.id == 'shared_strat').name, 'Alice breakout');
+      expect(bobMerged.strategies.firstWhere((s) => s.id == 'shared_strat').name, 'Alice breakout');
+      // Watchlist: Bob wins the shared stock on both devices; unique ones survive.
+      expect(aliceMerged.watchlist.map((w) => w.id).toSet(), {'shared_watch', 'alice_watch'});
+      expect(bobMerged.watchlist.map((w) => w.id).toSet(), {'shared_watch', 'alice_watch'});
+      expect(aliceMerged.watchlist.firstWhere((w) => w.id == 'shared_watch').thesis, 'Bob thesis');
+      expect(bobMerged.watchlist.firstWhere((w) => w.id == 'shared_watch').thesis, 'Bob thesis');
+    });
+
+    test('identical sections with different journal timestamps skip the conflict prompt', () async {
+      final aliceDevice = const DeviceInfo(id: 'dev_alice', name: 'Pixel', platform: 'android');
+      final bobDevice = const DeviceInfo(id: 'dev_bobby', name: 'iPhone', platform: 'ios');
+      final shared = List<int>.generate(32, (i) => i);
+      const sid = 'session_abcdefghijklmnop';
+      const token = 'token_abcdefghijklmnopqrstuvwxyz012345';
+      final transcript = buildTranscript(sid: sid, deviceA: aliceDevice, deviceB: bobDevice, pubA: 'pubA', pubB: 'pubB', exp: 1900000000000);
+      final key = await deriveSessionKey(shared, sid, transcript);
+      final trades = [makeTrade(id: 'same', result: 40)];
+      final strategies = [makeStrategy()];
+      final watch = [makeWatch(reminderOn: false)];
+      final aliceLocal = await snapshotFor(device: aliceDevice, updatedAt: '2026-12-19T10:00:00.000Z', trades: trades, strategies: strategies, watchlist: watch);
+      final bobLocal = await snapshotFor(device: bobDevice, updatedAt: '2026-12-19T08:00:00.000Z', trades: trades, strategies: strategies, watchlist: watch);
+      expect(aliceLocal.manifest.docs['journal']!.sha256, isNot(bobLocal.manifest.docs['journal']!.sha256));
+      var prompted = false;
+      final responder = SyncResponder(
+        device: bobDevice,
+        token: token,
+        transcript: transcript,
+        buildLocal: (_) async => bobLocal,
+        commit: ({required docs, required media, required remoteManifest, required syncSettings, Map<String, String> choices = const {}}) async => const SyncApplied(),
+      );
+      final channel = _MemoryChannel(EnvelopeCipher(sid, key), EnvelopeCipher(sid, key), responder);
+      await runInitiator(
+        channel: channel,
+        token: token,
+        transcript: transcript,
+        device: aliceDevice,
+        peerName: bobDevice.name,
+        syncSettings: true,
+        settingsMode: 'push',
+        buildLocal: () async => aliceLocal,
+        applyIncoming: (input) async => const SyncApplied(),
+        onProgress: (_) {},
+        resolveConflicts: (conflicts, peer) async {
+          prompted = true;
+          return const {};
+        },
+      );
+      expect(prompted, isFalse);
     });
 
     test('rejects tampered manifests and mismatched envelopes', () async {

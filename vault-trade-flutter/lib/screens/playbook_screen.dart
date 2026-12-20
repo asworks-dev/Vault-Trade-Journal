@@ -187,8 +187,10 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
                       topPadding: 48,
                       actions: [
                         PillButton(label: 'New strategy', icon: Icons.add_rounded, primary: true, height: 40, padding: 16, onTap: _create),
+                        PillButton(label: controller.importing ? 'Loading sample…' : 'Load sample vault', icon: Icons.auto_awesome_outlined, height: 40, padding: 16, onTap: controller.importing ? null : controller.loadDemoData),
                       ],
                     ),
+                    const AppSignature(padding: EdgeInsets.fromLTRB(20, 8, 20, 4)),
                   ],
                 ),
               ),
@@ -206,7 +208,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
             : <Widget>[
                 IconBtn(icon: Icons.library_books_outlined, semanticLabel: 'All strategies', size: 40, iconSize: 19, onTap: () => setState(() => _view = 'library')),
                 IconBtn(
-                  icon: Icons.picture_as_pdf_outlined,
+                  icon: Icons.file_download_outlined,
                   semanticLabel: 'Share playbook as PDF',
                   size: 40,
                   iconSize: 19,
@@ -324,6 +326,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
             ],
           ),
         ),
+        const AppSignature(padding: EdgeInsets.only(top: 2, bottom: 0)),
       ],
     );
   }
@@ -395,8 +398,8 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
                       height: 56,
                       decoration: BoxDecoration(
                         color: p.accentSoft,
-                        borderRadius: BorderRadius.circular(14),
-                        border: Border.all(color: p.accent.withValues(alpha: 0.35)),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: p.accent.withValues(alpha: 0.3)),
                       ),
                       alignment: Alignment.center,
                       child: Icon(Icons.add_rounded, size: 23, color: p.accent),
@@ -768,7 +771,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
               Expanded(
                 child: VaultButton(
                   label: controller.pdfBusy ? 'Preparing…' : 'Share as PDF',
-                  icon: Icons.picture_as_pdf_outlined,
+                  icon: Icons.file_download_outlined,
                   variant: VaultButtonVariant.secondary,
                   expand: true,
                   busy: controller.pdfBusy,
@@ -788,6 +791,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
             ],
           ),
         ),
+        const AppSignature(padding: EdgeInsets.fromLTRB(20, 18, 20, 4)),
       ],
     );
   }
@@ -1024,7 +1028,7 @@ class _StrategyEditorScreenState extends State<StrategyEditorScreen> {
                           child: Text(isNew ? 'New strategy' : 'Edit Strategy', maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 15, weight: FontWeight.w800, letterSpacing: -0.2)),
                         ),
                       ),
-                      IconBtn(icon: Icons.ios_share_rounded, semanticLabel: 'Share strategy as PDF', size: 38, iconSize: 18, onTap: _saving ? null : _sharePdf),
+                      IconBtn(icon: Icons.file_download_outlined, semanticLabel: 'Share strategy as PDF', size: 38, iconSize: 18, onTap: _saving ? null : _sharePdf),
                       const SizedBox(width: 4),
                       Semantics(
                         button: true,
@@ -1039,7 +1043,7 @@ class _StrategyEditorScreenState extends State<StrategyEditorScreen> {
                             constraints: const BoxConstraints(minWidth: 64),
                             padding: const EdgeInsets.symmetric(horizontal: 15),
                             alignment: Alignment.center,
-                            decoration: BoxDecoration(color: p.accent, borderRadius: BorderRadius.circular(10)),
+                            decoration: BoxDecoration(color: p.accent, borderRadius: BorderRadius.circular(18)),
                             child: _saving
                                 ? SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: p.onAccent))
                                 : Text('Done', style: context.sans(size: 13, weight: FontWeight.w800, color: p.onAccent, height: 1.1)),
@@ -1065,7 +1069,7 @@ class _StrategyEditorScreenState extends State<StrategyEditorScreen> {
                           hint: 'Opening Range Breakout',
                           textCapitalization: TextCapitalization.words,
                           maxLength: 120,
-                          style: context.sans(size: 19, weight: FontWeight.w800, letterSpacing: -0.4),
+                          style: context.sans(size: 15, weight: FontWeight.w700, letterSpacing: -0.2),
                         ),
                         const SizedBox(height: 12),
                         VaultField(
@@ -1095,9 +1099,9 @@ class _StrategyEditorScreenState extends State<StrategyEditorScreen> {
                             padding: const EdgeInsets.only(bottom: 8),
                             child: Row(
                               children: [
-                                Expanded(flex: 9, child: _miniField(context, _profile[i].key, 'Label', onChanged: _touch, maxLength: 80, weight: FontWeight.w700)),
+                                Expanded(flex: 10, child: _miniField(context, _profile[i].key, 'Label', onChanged: _touch, maxLength: 80, weight: FontWeight.w700)),
                                 const SizedBox(width: 6),
-                                Expanded(flex: 13, child: _miniField(context, _profile[i].value, 'Value', onChanged: _touch, maxLength: 160)),
+                                Expanded(flex: 12, child: _miniField(context, _profile[i].value, 'Value', onChanged: _touch, maxLength: 160)),
                                 const SizedBox(width: 2),
                                 _DelMini(semanticLabel: 'Remove profile row ${i + 1}', onTap: () => setState(() {
                                       _profile.removeAt(i).dispose();
@@ -1299,7 +1303,7 @@ class _StrategyEditorScreenState extends State<StrategyEditorScreen> {
                                 height: 36,
                                 padding: const EdgeInsets.symmetric(horizontal: 12),
                                 alignment: Alignment.center,
-                                decoration: BoxDecoration(borderRadius: BorderRadius.circular(10), border: Border.all(color: p.red.withValues(alpha: 0.45))),
+                                decoration: BoxDecoration(borderRadius: BorderRadius.circular(18), border: Border.all(color: p.red.withValues(alpha: 0.45))),
                                 child: Row(
                                   mainAxisSize: MainAxisSize.min,
                                   children: [
@@ -1393,11 +1397,11 @@ InputDecoration _miniDecoration(VaultPalette p, String hint) => InputDecoration(
       hintText: hint,
       counterText: '',
       hintStyle: TextStyle(color: p.faint, fontFamily: 'Manrope', fontSize: 12.5, fontWeight: FontWeight.w500, height: 1.3),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 11),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 11, vertical: 10),
       filled: true,
       fillColor: p.surface,
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: p.borderStrong.withValues(alpha: p.isDark ? 0.85 : 1))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(11), borderSide: BorderSide(color: p.accent, width: 1.5)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.borderStrong.withValues(alpha: p.isDark ? 0.85 : 1))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(14), borderSide: BorderSide(color: p.accent, width: 1.5)),
     );
 
 Widget _miniField(BuildContext context, TextEditingController controller, String hint, {required VoidCallback onChanged, int? maxLength, int? maxLines, FontWeight weight = FontWeight.w500}) {
@@ -1408,7 +1412,7 @@ Widget _miniField(BuildContext context, TextEditingController controller, String
     maxLength: maxLength,
     maxLines: maxLines ?? 1,
     minLines: 1,
-    style: context.sans(size: 12.5, weight: weight, color: p.ink, height: 1.45),
+    style: context.sans(size: 12, weight: weight, color: p.ink, height: 1.45).copyWith(letterSpacing: -0.1),
     decoration: _miniDecoration(p, hint),
   );
 }

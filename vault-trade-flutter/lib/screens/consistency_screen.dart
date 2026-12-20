@@ -16,8 +16,8 @@ import '../widgets/ledger.dart';
 import '../widgets/top_bar.dart';
 import '../widgets/ui.dart';
 
-const List<String> _weekdayRail = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-const List<String> _weekdayShort = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const List<String> _weekdayRail = ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'];
+const List<String> _weekdayShort = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 const double _yearCell = 13;
 const double _yearGap = 3;
 const double _yearStep = _yearCell + _yearGap;
@@ -33,12 +33,12 @@ int _levelOf(double net, double maxAbs) {
   return 1;
 }
 
-/// Builds Sunday-first weeks covering [year] from Jan 1 to Dec 31.
+/// Builds Monday-first weeks covering [year] from Jan 1 to Dec 31.
 List<List<DateTime>> _yearWeeks(int year) {
   final first = DateTime(year, 1, 1);
-  final start = DateTime(year, 1, 1 - (first.weekday % 7));
+  final start = DateTime(year, 1, 1 - (first.weekday - DateTime.monday));
   final last = DateTime(year, 12, 31);
-  final finish = DateTime(year, 12, 31 + (6 - (last.weekday % 7)));
+  final finish = DateTime(year, 12, 31 + (DateTime.sunday - last.weekday));
   final weeks = <List<DateTime>>[];
   for (var offset = 0;; offset += 7) {
     final weekStart = DateTime(start.year, start.month, start.day + offset);
@@ -46,6 +46,32 @@ List<List<DateTime>> _yearWeeks(int year) {
     weeks.add([for (var i = 0; i < 7; i++) DateTime(weekStart.year, weekStart.month, weekStart.day + i)]);
   }
   return weeks;
+}
+
+/// One month day cell for the Monday-first Consistency month map.
+class _MonthDay {
+  const _MonthDay(this.date, this.key, this.inMonth);
+  final DateTime date;
+  final String key;
+  final bool inMonth;
+}
+
+List<List<_MonthDay>> _monthWeeksMonday(int year, int month) {
+  final first = DateTime(year, month, 1);
+  final lead = first.weekday - DateTime.monday;
+  final start = DateTime(year, month, 1 - lead);
+  final total = lead + DateTime(year, month + 1, 0).day;
+  final rows = (total / 7).ceil();
+  return [
+    for (var r = 0; r < rows; r++)
+      [
+        for (var c = 0; c < 7; c++)
+          () {
+            final d = DateTime(start.year, start.month, start.day + r * 7 + c);
+            return _MonthDay(d, dateKey(d), d.month == month);
+          }(),
+      ],
+  ];
 }
 
 /// Consistency (page 3): year and month P&L heat maps with a period stepper,
@@ -89,9 +115,41 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
     _scrolledFor = token;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!_yearScroll.hasClients) return;
-      final target = _year == now.year ? _yearScroll.position.maxScrollExtent : 0.0;
+      final target = _year == now.year ? _snapOffset() : 0.0;
       _yearScroll.jumpTo(target);
     });
+  }
+
+  /// Latest month-tick start that is fully inside the right edge window. Snapping
+  /// there keeps the leading month label whole instead of clipping it.
+  double _snapOffset() {
+    final maxExtent = _yearScroll.position.maxScrollExtent;
+    final weeks = _yearWeeks(_year);
+    final totalWidth = weeks.length * _yearStep - _yearGap;
+    var snapped = 0.0;
+    for (final tick in _monthTicks(weeks, totalWidth)) {
+      if (tick.left <= maxExtent + 0.5 && tick.left > snapped) snapped = tick.left;
+    }
+    return snapped.clamp(0.0, maxExtent);
+  }
+
+  List<({String label, double left})> _monthTicks(List<List<DateTime>> weeks, double totalWidth) {
+    final ticks = <({String label, double left})>[];
+    var lastMonth = -1;
+    var lastLeft = -100.0;
+    for (var w = 0; w < weeks.length; w++) {
+      final firstInYear = weeks[w].where((d) => d.year == _year).firstOrNull;
+      if (firstInYear == null) continue;
+      final m = firstInYear.month;
+      if (m == lastMonth) continue;
+      lastMonth = m;
+      final left = math.min(w * _yearStep + 2, math.max(0.0, totalWidth - 24));
+      if (left - lastLeft >= 28 || w == 0) {
+        ticks.add((label: kMonthShort[m - 1], left: left));
+        lastLeft = left;
+      }
+    }
+    return ticks;
   }
 
   void _shiftPeriod(int delta) {
@@ -251,13 +309,13 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             totalTrades > 0 ? fmt.money(net) : fmt.money(0, signed: false),
-                            style: context.mono(size: 36, weight: FontWeight.w800, letterSpacing: -1.6, height: 1.05, color: totalTrades > 0 ? pnlColor(context, net) : p.muted),
+                            style: context.mono(size: 36, weight: FontWeight.w700, letterSpacing: -1.4, height: 1.05, color: totalTrades > 0 ? pnlColor(context, net) : p.muted),
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text(
                           '$totalTrades trade${totalTrades == 1 ? '' : 's'} · ${active.length} trading day${active.length == 1 ? '' : 's'}',
-                          style: context.sans(size: 11.5, weight: FontWeight.w600, color: p.muted),
+                          style: context.sans(size: 13, weight: FontWeight.w500, color: p.muted),
                         ),
                         const SizedBox(height: 16),
                         StatStrip(
@@ -274,7 +332,7 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
                   const SizedBox(height: 16),
 
                   // Heat map.
-                  if (_view == 'year') _buildYearMap(context, p, dayMap, maxAbs, today) else _buildMonthMap(context, p, dayMap, maxAbs, today),
+                  if (_view == 'year') _buildYearMap(context, p, dayMap, maxAbs, today) else _buildMonthMap(context, p, dayMap, maxAbs, today, previewDay),
 
                   // Legend + hint.
                   Padding(
@@ -299,8 +357,8 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
                                 Text('More', style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.muted)),
                               ],
                             );
-                            final hint = Text('Tap a day to open in Journal', style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.faint));
-                            if (constraints.maxWidth < 430) {
+                            final hint = Text('Tap a day to open in Journal', style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.muted));
+                            if (constraints.maxWidth < 340) {
                               return Column(
                                 crossAxisAlignment: CrossAxisAlignment.stretch,
                                 children: [
@@ -310,7 +368,13 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
                                 ],
                               );
                             }
-                            return Row(children: [legend, const Spacer(), hint]);
+                            return Row(
+                              children: [
+                                legend,
+                                const SizedBox(width: 8),
+                                Expanded(child: Align(alignment: Alignment.centerRight, child: FittedBox(fit: BoxFit.scaleDown, child: hint))),
+                              ],
+                            );
                           },
                         ),
                         if (_view == 'year' && previewDay != null) ...[
@@ -373,12 +437,13 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
                       child: FactGrid(
                         items: [
                           FactItem('Win rate', tradeWins + tradeLosses == 0 ? '—' : percent(tradeWr, 0), sub: '$tradeWins W · $tradeLosses L'),
-                          FactItem('Green streak', '$longestStreak day${longestStreak == 1 ? '' : 's'}', sub: 'Best consecutive run', tone: longestStreak > 0 ? p.green : null),
-                          FactItem('Best day', best == null ? '—' : fmt.compactMoney(best.net), sub: best == null ? 'No trades' : shortDate(best.date), tone: best == null ? null : pnlColor(context, best.net)),
-                          FactItem('Worst day', worst == null ? '—' : fmt.compactMoney(worst.net), sub: worst == null ? 'No trades' : shortDate(worst.date), tone: worst == null ? null : pnlColor(context, worst.net)),
+                          FactItem('Green streak', '$longestStreak day${longestStreak == 1 ? '' : 's'}', sub: 'Best consecutive run'),
+                          FactItem('Best day', best == null ? '—' : fmt.compactMoney(best.net), sub: best == null ? 'No trades' : shortDate(best.date)),
+                          FactItem('Worst day', worst == null ? '—' : fmt.compactMoney(worst.net), sub: worst == null ? 'No trades' : shortDate(worst.date)),
                         ],
                       ),
                     ),
+                  const AppSignature(padding: EdgeInsets.fromLTRB(20, 20, 20, 4)),
                 ],
               ),
             ),
@@ -398,21 +463,7 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
     _scrollYearToEdge();
     final weeks = _yearWeeks(_year);
     final totalWidth = weeks.length * _yearStep - _yearGap;
-    final ticks = <({String label, double left})>[];
-    var lastMonth = -1;
-    var lastLeft = -100.0;
-    for (var w = 0; w < weeks.length; w++) {
-      final firstInYear = weeks[w].where((d) => d.year == _year).firstOrNull;
-      if (firstInYear == null) continue;
-      final m = firstInYear.month;
-      if (m == lastMonth) continue;
-      lastMonth = m;
-      final left = math.min(w * _yearStep, math.max(0.0, totalWidth - 22));
-      if (left - lastLeft >= 28) {
-        ticks.add((label: kMonthShort[m - 1], left: left));
-        lastLeft = left;
-      }
-    }
+    final ticks = _monthTicks(weeks, totalWidth);
     return SizedBox(
       height: 126,
       child: Row(
@@ -420,7 +471,7 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
         children: [
           const SizedBox(width: 14),
           SizedBox(
-            width: 20,
+            width: 22,
             child: Column(
               children: [
                 const SizedBox(height: 14),
@@ -429,8 +480,8 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
                     height: _yearStep,
                     child: Center(
                       child: Text(
-                        _weekdayRail[i],
-                        style: context.sans(size: 8.5, weight: i.isOdd ? FontWeight.w700 : FontWeight.w500, color: i.isOdd ? p.muted : p.faint, height: 1),
+                        i == 0 || i == 2 || i == 4 ? _weekdayRail[i] : '',
+                        style: context.sans(size: 8.5, weight: FontWeight.w700, color: p.muted, height: 1),
                       ),
                     ),
                   ),
@@ -523,8 +574,8 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
 
   String fmtMoney(double value) => widget.controller.fmt.money(value);
 
-  Widget _buildMonthMap(BuildContext context, VaultPalette p, Map<String, DayStats> dayMap, double maxAbs, String today) {
-    final weeks = monthWeeks(_month.year, _month.month);
+  Widget _buildMonthMap(BuildContext context, VaultPalette p, Map<String, DayStats> dayMap, double maxAbs, String today, String? previewDay) {
+    final weeks = _monthWeeksMonday(_month.year, _month.month);
     final now = DateTime.now();
     final todayDate = DateTime(now.year, now.month, now.day);
     return Padding(
@@ -533,8 +584,8 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
         children: [
           Row(
             children: [
-              for (var i = 0; i < 7; i++) Expanded(child: Center(child: Text(_weekdayShort[i], style: context.sans(size: 9.5, weight: FontWeight.w600, color: p.faint))),
-              ),
+              for (var i = 0; i < 7; i++)
+                Expanded(child: Center(child: Text(_weekdayShort[i], style: context.sans(size: 10, weight: FontWeight.w600, color: p.faint)))),
             ],
           ),
           const SizedBox(height: 7),
@@ -545,7 +596,7 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
                 children: [
                   for (var i = 0; i < 7; i++) ...[
                     if (i > 0) const SizedBox(width: 5),
-                    Expanded(child: _monthCell(context, p, row[i], dayMap, maxAbs, today, todayDate)),
+                    Expanded(child: _monthCell(context, p, row[i], dayMap, maxAbs, today, todayDate, previewDay)),
                   ],
                 ],
               ),
@@ -555,18 +606,27 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
     );
   }
 
-  Widget _monthCell(BuildContext context, VaultPalette p, CalendarCell cell, Map<String, DayStats> dayMap, double maxAbs, String today, DateTime todayDate) {
+  Widget _monthCell(
+    BuildContext context,
+    VaultPalette p,
+    _MonthDay cell,
+    Map<String, DayStats> dayMap,
+    double maxAbs,
+    String today,
+    DateTime todayDate,
+    String? previewDay,
+  ) {
     final key = cell.key;
-    if (!cell.inMonth) return const SizedBox(height: 44);
+    if (!cell.inMonth) return const SizedBox(height: 42);
     final inFuture = cell.date.isAfter(todayDate);
     final stat = inFuture ? null : dayMap[key];
-    final selected = _selectedDay == key;
+    final selected = previewDay == key;
     if (inFuture) {
       return DashedBox(
         radius: 8,
         color: p.border,
         strokeWidth: 1,
-        child: const SizedBox(height: 44),
+        child: const SizedBox(height: 42),
       );
     }
     Color color = p.heat.empty;
@@ -587,12 +647,11 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
           button: false,
           pressedScale: 0.94,
           child: Container(
-            height: 44,
+            height: 42,
             decoration: BoxDecoration(
               color: color,
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: cell.isToday ? p.accent : Colors.transparent, width: 1.2),
-              boxShadow: selected ? [BoxShadow(color: p.accent, spreadRadius: 1.5)] : null,
+              border: selected ? Border.all(color: p.accent, width: 1.5) : null,
             ),
           ),
         ),

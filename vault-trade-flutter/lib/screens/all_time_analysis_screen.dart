@@ -15,6 +15,7 @@ import '../models/models.dart';
 import '../theme/tokens.dart';
 import '../widgets/ledger.dart';
 import '../widgets/top_bar.dart';
+import '../widgets/trade_peek_card.dart';
 import '../widgets/ui.dart';
 import 'trade_detail_screen.dart';
 import 'trade_form_screen.dart';
@@ -113,6 +114,7 @@ class _AllTimeAnalysisScreenState extends State<AllTimeAnalysisScreen> {
       listenable: controller,
       builder: (context, _) {
         final p = context.vp;
+        final reduce = context.reduceMotion;
         final fmt = controller.fmt;
         final rangeIdx = controller.analysisRangeIndex.clamp(0, AnalysisRange.values.length - 1);
         final range = AnalysisRange.values[rangeIdx];
@@ -142,7 +144,7 @@ class _AllTimeAnalysisScreenState extends State<AllTimeAnalysisScreen> {
         final bestMonth = months.where((m) => m.best).firstOrNull;
         final selectedMonth = months.where((m) => m.key == _monthKey).firstOrNull ?? bestMonth ?? (months.isEmpty ? null : months.last);
         final last20 = ordered.length > 20 ? ordered.sublist(ordered.length - 20) : ordered;
-        final peekTrade = _streakIdx != null && _streakIdx! < last20.length ? last20[_streakIdx!] : null;
+        final peekIndex = _streakIdx != null && _streakIdx! < last20.length ? _streakIdx : null;
         final symbolRows = _symbolRows(ordered);
 
         return Column(
@@ -152,7 +154,7 @@ class _AllTimeAnalysisScreenState extends State<AllTimeAnalysisScreen> {
               title: 'Analysis',
               actions: [
                 IconBtn(
-                  icon: Icons.download_rounded,
+                  icon: Icons.file_download_outlined,
                   semanticLabel: 'Export analysis as PDF',
                   size: 40,
                   iconSize: 19,
@@ -188,13 +190,13 @@ class _AllTimeAnalysisScreenState extends State<AllTimeAnalysisScreen> {
                           alignment: Alignment.centerLeft,
                           child: Text(
                             count == 0 ? fmt.money(0, signed: false) : fmt.money(model.equityEnd),
-                            style: context.mono(size: 36, weight: FontWeight.w800, letterSpacing: -1.6, height: 1.05, color: count == 0 ? p.muted : pnlColor(context, model.equityEnd)),
+                            style: context.mono(size: 36, weight: FontWeight.w700, letterSpacing: -1.4, height: 1.05, color: count == 0 ? p.muted : pnlColor(context, model.equityEnd)),
                           ),
                         ),
                         const SizedBox(height: 6),
                         Text.rich(
                           TextSpan(
-                            style: context.sans(size: 11.5, weight: FontWeight.w600, color: p.muted),
+                            style: context.sans(size: 13, weight: FontWeight.w500, color: p.muted),
                             children: [
                               TextSpan(text: '$periodLabel · $count tr · '),
                               TextSpan(text: count == 0 ? edgeVerdict : '$edgeVerdict ($pfLabel)', style: TextStyle(color: edgeColor)),
@@ -234,32 +236,45 @@ class _AllTimeAnalysisScreenState extends State<AllTimeAnalysisScreen> {
                                 ),
                               ),
                               const SizedBox(height: 6),
-                              if (inspected != null && inspectedPoint != null)
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
-                                  decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.border)),
-                                  child: Row(
-                                    children: [
-                                      Expanded(
-                                        child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
-                                          children: [
-                                            Text('${inspected.symbol} · ${shortDate(inspected.date)}', style: context.mono(size: 12.5, weight: FontWeight.w800, color: p.ink)),
-                                            const SizedBox(height: 2),
-                                            Text('Trade ${_inspect!} of $count · peak drop ${fmt.compactMoney(inspectedPoint.drawdown)}', style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.muted)),
-                                          ],
-                                        ),
-                                      ),
-                                      Text(fmt.money(tradePnl(inspected)), style: context.mono(size: 13.5, weight: FontWeight.w800, color: pnlColor(context, tradePnl(inspected)))),
-                                    ],
+                              AnimatedSize(
+                                duration: reduce ? Duration.zero : const Duration(milliseconds: 240),
+                                curve: Curves.easeOutCubic,
+                                alignment: Alignment.topCenter,
+                                child: AnimatedSwitcher(
+                                  duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
+                                  switchInCurve: Curves.easeOutCubic,
+                                  switchOutCurve: Curves.easeInCubic,
+                                  transitionBuilder: (child, animation) => FadeTransition(
+                                    opacity: animation,
+                                    child: SlideTransition(
+                                      position: Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(animation),
+                                      child: child,
+                                    ),
                                   ),
-                                )
-                              else
-                                Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text('Tap or drag the chart to inspect a trade and its drawdown.', style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.faint)),
+                                  child: inspected == null || inspectedPoint == null
+                                      ? Align(
+                                          key: const ValueKey('chart-hint'),
+                                          alignment: Alignment.centerLeft,
+                                          child: Padding(
+                                            padding: const EdgeInsets.only(top: 2, bottom: 2),
+                                            child: Text('Tap a dot to inspect a trade and its drawdown.', style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.faint)),
+                                          ),
+                                        )
+                                      : Padding(
+                                          key: ValueKey('inspect-${inspected.id}'),
+                                          padding: const EdgeInsets.only(top: 4),
+                                          child: TradePeekCard(
+                                            index: _inspect!,
+                                            total: count,
+                                            trade: inspected,
+                                            pnl: tradePnl(inspected),
+                                            fmt: fmt,
+                                            caption: 'Peak drop ${fmt.compactMoney(inspectedPoint.drawdown)} at this point on the curve',
+                                            onOpen: () => _openTrade(inspected),
+                                          ),
+                                        ),
                                 ),
+                              ),
                             ],
                           ),
                   ),
@@ -280,25 +295,37 @@ class _AllTimeAnalysisScreenState extends State<AllTimeAnalysisScreen> {
                   // Underline lens bar.
                   Container(
                     decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border), bottom: BorderSide(color: p.border))),
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
                     child: Row(
                       children: [
                         for (var i = 0; i < _lensLabels.length; i++)
                           Expanded(
                             child: Pressable(
-                              onTap: () => setState(() => _lens = i),
+                              onTap: () => setState(() {
+                                _lens = i;
+                                _inspect = null;
+                              }),
                               semanticLabel: _lensLabels[i],
                               selected: _lens == i,
                               excludeSemantics: true,
                               pressedScale: 0.98,
-                              child: Container(
+                              child: SizedBox(
                                 height: 44,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  border: Border(bottom: BorderSide(color: _lens == i ? p.accent : Colors.transparent, width: 2)),
-                                ),
-                                child: Text(
-                                  _lensLabels[i],
-                                  style: context.sans(size: 12.5, weight: _lens == i ? FontWeight.w800 : FontWeight.w600, color: _lens == i ? p.accent : p.muted, height: 1.1),
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Text(
+                                      _lensLabels[i],
+                                      style: context.sans(size: 12.5, weight: _lens == i ? FontWeight.w700 : FontWeight.w600, color: _lens == i ? p.ink : p.muted, height: 1.1),
+                                    ),
+                                    if (_lens == i)
+                                      Positioned(
+                                        left: 12,
+                                        right: 12,
+                                        bottom: 0,
+                                        child: Container(height: 2, decoration: BoxDecoration(color: p.accent, borderRadius: const BorderRadius.vertical(top: Radius.circular(2)))),
+                                      ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -332,7 +359,7 @@ class _AllTimeAnalysisScreenState extends State<AllTimeAnalysisScreen> {
                   else if (_lens == 1)
                     ..._timing(context, model, fmt, bestMonth)
                   else if (_lens == 2)
-                    ..._edge(context, model, fmt, payoff, expectancy, recoveryFactor, stats, peekTrade)
+                    ..._edge(context, model, fmt, payoff, expectancy, recoveryFactor, stats, peekIndex, last20.length, reduce)
                   else
                     ..._symbols(context, symbolRows, ordered),
 
@@ -343,6 +370,7 @@ class _AllTimeAnalysisScreenState extends State<AllTimeAnalysisScreen> {
                         child: Text('${range.label} · $count trade${count == 1 ? '' : 's'} · ${percent(stats.winRate, 0)} win rate', style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.faint)),
                       ),
                     ),
+                  const AppSignature(padding: EdgeInsets.fromLTRB(20, 10, 20, 4)),
                 ],
               ),
             ),
@@ -574,10 +602,11 @@ class _AllTimeAnalysisScreenState extends State<AllTimeAnalysisScreen> {
     ];
   }
 
-  List<Widget> _edge(BuildContext context, AnalysisModel model, Fmt fmt, double? payoff, double expectancy, String recoveryFactor, AggregateStats stats, Trade? peekTrade) {
+  List<Widget> _edge(BuildContext context, AnalysisModel model, Fmt fmt, double? payoff, double expectancy, String recoveryFactor, AggregateStats stats, int? peekIndex, int peekTotal, bool reduce) {
     final p = context.vp;
     final ordered = model.ordered;
     final last20 = ordered.length > 20 ? ordered.sublist(ordered.length - 20) : ordered;
+    final peekTrade = peekIndex != null && peekIndex < last20.length ? last20[peekIndex] : null;
     final streak = model.streaks;
     final maxBucket = model.rBuckets.fold<int>(1, (m, b) => b.count > m ? b.count : m);
     final covered = model.rBuckets.fold<int>(0, (a, b) => a + b.count);
@@ -627,29 +656,37 @@ class _AllTimeAnalysisScreenState extends State<AllTimeAnalysisScreen> {
                   }),
               ],
             ),
-            if (peekTrade != null) ...[
-              const SizedBox(height: 10),
-              Container(
-                padding: const EdgeInsets.fromLTRB(11, 9, 11, 9),
-                decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.border)),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text.rich(
-                        TextSpan(
-                          style: context.sans(size: 11.5, weight: FontWeight.w600, color: p.muted),
-                          children: [
-                            TextSpan(text: peekTrade.symbol, style: context.mono(size: 12.5, weight: FontWeight.w800, color: p.ink)),
-                            TextSpan(text: ' · ${shortDate(peekTrade.date)}'),
-                          ],
+            AnimatedSize(
+              duration: reduce ? Duration.zero : const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: AnimatedSwitcher(
+                duration: reduce ? Duration.zero : const Duration(milliseconds: 220),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
+                transitionBuilder: (child, animation) => FadeTransition(
+                  opacity: animation,
+                  child: SlideTransition(
+                    position: Tween<Offset>(begin: const Offset(0, 0.06), end: Offset.zero).animate(animation),
+                    child: child,
+                  ),
+                ),
+                child: peekTrade == null
+                    ? const SizedBox(width: double.infinity, key: ValueKey('no-streak-trade'))
+                    : Padding(
+                        key: ValueKey('streak-${peekTrade.id}'),
+                        padding: const EdgeInsets.only(top: 10),
+                        child: TradePeekCard(
+                          index: peekIndex! + 1,
+                          total: peekTotal,
+                          trade: peekTrade,
+                          pnl: tradePnl(peekTrade),
+                          fmt: fmt,
+                          onOpen: () => _openTrade(peekTrade),
                         ),
                       ),
-                    ),
-                    Text(fmt.money(tradePnl(peekTrade)), style: context.mono(size: 12.5, weight: FontWeight.w800, color: pnlColor(context, tradePnl(peekTrade)))),
-                  ],
-                ),
               ),
-            ],
+            ),
             const SizedBox(height: 14),
             StatStrip(
               items: [
@@ -846,8 +883,8 @@ class _Section extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.vp;
     return Container(
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border), bottom: last ? BorderSide(color: p.border) : BorderSide.none)),
-      padding: const EdgeInsets.fromLTRB(20, 15, 20, 16),
+      decoration: BoxDecoration(border: Border(bottom: last ? BorderSide.none : BorderSide(color: p.border))),
+      padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -855,10 +892,10 @@ class _Section extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.baseline,
             textBaseline: TextBaseline.alphabetic,
             children: [
-              Text(title, style: context.sans(size: 13.5, weight: FontWeight.w800, letterSpacing: -0.2, height: 1.15)),
+              Text(title, style: context.sans(size: 15, weight: FontWeight.w700, letterSpacing: -0.3, height: 1.15)),
               const SizedBox(width: 10),
               Expanded(
-                child: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.faint)),
+                child: Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, textAlign: TextAlign.right, style: context.sans(size: 11, weight: FontWeight.w500, color: p.muted)),
               ),
             ],
           ),
@@ -969,47 +1006,147 @@ class _LegendRow extends StatelessWidget {
   }
 }
 
+/// Geometry shared by the chart painter, the hit-test and the animated marker
+/// overlay so the marker lands on the exact trade point after resizing.
+class _EquityChartLayout {
+  _EquityChartLayout(this.size, this.points);
+  final Size size;
+  final List<EquityPoint> points;
+  static const double padX = 12;
+  static const double padTop = 10;
+  static const double tickH = 16;
+  static const double gap = 8;
+  static const double ddH = 28;
+
+  int get n => math.max(points.length - 1, 1);
+  double get eqBottom => size.height - tickH - gap - ddH;
+  double get eqH => eqBottom - padTop;
+  double get ddTop => eqBottom + gap;
+  double get maxValue => points.isEmpty ? 0 : math.max(0.0, points.fold<double>(0, (m, pt) => pt.value > m ? pt.value : m));
+  double get minValue => points.isEmpty ? 0 : math.min(0.0, points.fold<double>(0, (m, pt) => pt.value < m ? pt.value : m));
+  double get span => math.max(maxValue - minValue, 0.01);
+  double get minDd => points.fold<double>(0, (m, pt) => pt.drawdown < m ? pt.drawdown : m);
+  double get ddSpan => minDd < -0.004 ? -minDd : 1.0;
+
+  double xAt(int i) => padX + (i / n) * math.max(size.width - padX * 2, 1);
+  double yAt(double v) => padTop + ((maxValue - v) / span) * eqH;
+  double ddY(double dd) => ddTop + (dd.abs() / ddSpan) * ddH;
+}
+
 /// Dual-track equity curve and drawdown ribbon with tap/drag inspection and
-/// non-overlapping month ticks.
-class _EquityDrawdownChart extends StatelessWidget {
+/// non-overlapping month ticks. The selected trade marker glides between dots
+/// in an overlay instead of snapping in the painter.
+class _EquityDrawdownChart extends StatefulWidget {
   const _EquityDrawdownChart({required this.points, required this.selected, required this.onSelect});
   final List<EquityPoint> points;
   final int? selected;
   final ValueChanged<int> onSelect;
 
   @override
+  State<_EquityDrawdownChart> createState() => _EquityDrawdownChartState();
+}
+
+class _EquityDrawdownChartState extends State<_EquityDrawdownChart> {
+  static const double _height = 176;
+
+  void _pick(Offset local, double width) {
+    final count = widget.points.length - 1;
+    if (count <= 0) return;
+    final x = ((local.dx - _EquityChartLayout.padX) / math.max(width - _EquityChartLayout.padX * 2, 1)).clamp(0.0, 1.0);
+    final nearest = (x * count).round().clamp(1, count);
+    widget.onSelect(nearest);
+  }
+
+  /// Screen-reader / keyboard path: moves to the next trade dot in order.
+  void _cycle() {
+    final count = widget.points.length - 1;
+    if (count <= 0) return;
+    final current = widget.selected != null && widget.selected! > 0 && widget.selected! <= count ? widget.selected! : 0;
+    widget.onSelect(current >= count ? 1 : current + 1);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final p = context.vp;
-    final last = points.isEmpty ? 0.0 : points.last.value;
+    final reduce = context.reduceMotion;
+    final last = widget.points.isEmpty ? 0.0 : widget.points.last.value;
+    final selected = widget.selected != null && widget.selected! > 0 && widget.selected! < widget.points.length ? widget.selected : null;
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
-        void pick(Offset local) {
-          final count = points.length - 1;
-          if (count <= 0) return;
-          final x = ((local.dx - 10) / math.max(width - 20, 1)).clamp(0.0, 1.0);
-          final nearest = (x * count).round().clamp(1, count);
-          onSelect(nearest);
-        }
-
+        final layout = _EquityChartLayout(Size(width, _height), widget.points);
+        final marker = selected == null ? null : Offset(layout.xAt(selected), layout.yAt(widget.points[selected].value));
         return Semantics(
-          label: 'Equity curve and drawdown chart. Tap to inspect a trade.',
+          label: 'Equity curve and drawdown chart. Tap a dot to inspect a trade.',
+          button: true,
+          onTap: _cycle,
           child: GestureDetector(
             behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => pick(d.localPosition),
-            onHorizontalDragUpdate: (d) => pick(d.localPosition),
-            child: CustomPaint(
-              size: Size(width, 176),
-              painter: _EquityPainter(
-                points: points,
-                selected: selected,
-                lineColor: count0Tone(p, last),
-                accent: p.accent,
-                border: p.borderStrong,
-                faint: p.faint,
-                red: p.red,
-                surface: p.surface,
-                labelStyle: context.mono(size: 9, weight: FontWeight.w600, color: p.faint),
+            onTapDown: (d) => _pick(d.localPosition, width),
+            onHorizontalDragUpdate: (d) => _pick(d.localPosition, width),
+            child: SizedBox(
+              width: width,
+              height: _height,
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _EquityPainter(
+                        layout: layout,
+                        points: widget.points,
+                        lineColor: count0Tone(p, last),
+                        accent: p.accent,
+                        border: p.borderStrong,
+                        faint: p.faint,
+                        red: p.red,
+                        surface: p.surface,
+                        labelStyle: context.mono(size: 9, weight: FontWeight.w600, color: p.faint),
+                      ),
+                    ),
+                  ),
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: marker == null
+                          ? const SizedBox.shrink()
+                          : TweenAnimationBuilder<Offset>(
+                              tween: Tween<Offset>(begin: marker, end: marker),
+                              duration: reduce ? Duration.zero : const Duration(milliseconds: 300),
+                              curve: Curves.easeOutCubic,
+                              builder: (context, pos, _) => Stack(
+                                children: [
+                                  Positioned(
+                                    left: pos.dx - 0.5,
+                                    top: 4,
+                                    width: 1,
+                                    height: _height - _EquityChartLayout.tickH - _EquityChartLayout.gap - 4,
+                                    child: ColoredBox(color: p.accent.withValues(alpha: 0.45)),
+                                  ),
+                                  Positioned(
+                                    left: pos.dx - 9,
+                                    top: pos.dy - 9,
+                                    width: 18,
+                                    height: 18,
+                                    child: DecoratedBox(
+                                      decoration: BoxDecoration(color: p.accent.withValues(alpha: 0.22), shape: BoxShape.circle),
+                                      child: Center(
+                                        child: Container(
+                                          width: 9,
+                                          height: 9,
+                                          decoration: BoxDecoration(
+                                            color: p.accent,
+                                            shape: BoxShape.circle,
+                                            border: Border.all(color: p.surface, width: 1.5),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
@@ -1023,8 +1160,8 @@ Color count0Tone(VaultPalette p, double value) => value >= -0.004 ? p.green : p.
 
 class _EquityPainter extends CustomPainter {
   _EquityPainter({
+    required this.layout,
     required this.points,
-    required this.selected,
     required this.lineColor,
     required this.accent,
     required this.border,
@@ -1034,36 +1171,22 @@ class _EquityPainter extends CustomPainter {
     required this.labelStyle,
   });
 
+  final _EquityChartLayout layout;
   final List<EquityPoint> points;
-  final int? selected;
   final Color lineColor, accent, border, faint, red, surface;
   final TextStyle labelStyle;
 
   @override
   void paint(Canvas canvas, Size size) {
     if (points.isEmpty) return;
-    const padX = 10.0;
-    const padTop = 10.0;
-    const tickH = 16.0;
-    const gap = 8.0;
-    const ddH = 28.0;
-    final eqBottom = size.height - tickH - gap - ddH;
-    final eqH = eqBottom - padTop;
-    final ddTop = eqBottom + gap;
-    final n = math.max(points.length - 1, 1);
-    final values = [for (final pt in points) pt.value];
-    final min = math.min(0.0, values.reduce(math.min));
-    final max = math.max(0.0, values.reduce(math.max));
-    final span = math.max(max - min, 0.01);
-    final minDd = points.fold<double>(0, (m, pt) => pt.drawdown < m ? pt.drawdown : m);
-    final ddSpan = minDd < -0.004 ? -minDd : 1.0;
-
-    double xAt(int i) => padX + (i / n) * (size.width - padX * 2);
-    double yAt(double v) => padTop + ((max - v) / span) * eqH;
-    double ddY(double dd) => ddTop + (dd.abs() / ddSpan) * ddH;
+    const padX = _EquityChartLayout.padX;
+    const ddH = _EquityChartLayout.ddH;
+    final eqBottom = layout.eqBottom;
+    final ddTop = layout.ddTop;
+    final n = layout.n;
 
     // Zero line (dashed).
-    final zeroY = yAt(0);
+    final zeroY = layout.yAt(0);
     final dash = Paint()
       ..color = border
       ..strokeWidth = 1;
@@ -1072,13 +1195,13 @@ class _EquityPainter extends CustomPainter {
     }
 
     // Equity area + line.
-    final line = Path()..moveTo(xAt(0), yAt(values[0]));
-    for (var i = 1; i < values.length; i++) {
-      line.lineTo(xAt(i), yAt(values[i]));
+    final line = Path()..moveTo(layout.xAt(0), layout.yAt(points[0].value));
+    for (var i = 1; i < points.length; i++) {
+      line.lineTo(layout.xAt(i), layout.yAt(points[i].value));
     }
     final area = Path.from(line)
-      ..lineTo(xAt(n), eqBottom)
-      ..lineTo(xAt(0), eqBottom)
+      ..lineTo(layout.xAt(n), eqBottom)
+      ..lineTo(layout.xAt(0), eqBottom)
       ..close();
     canvas.drawPath(area, Paint()..color = lineColor.withValues(alpha: 0.11));
     canvas.drawPath(
@@ -1091,19 +1214,33 @@ class _EquityPainter extends CustomPainter {
         ..strokeCap = StrokeCap.round,
     );
 
+    // One visible dot per trade while the range is small enough to tap; long
+    // ranges keep only the end dot so the curve stays clean.
+    for (var i = 1; i < points.length; i++) {
+      final pt = Offset(layout.xAt(i), layout.yAt(points[i].value));
+      final last = i == points.length - 1;
+      if (n <= 32) {
+        canvas.drawCircle(pt, last ? 3.8 : 3.2, Paint()..color = surface);
+        canvas.drawCircle(pt, last ? 3.2 : 2.5, Paint()..color = lineColor);
+      } else if (last) {
+        canvas.drawCircle(pt, 3.4, Paint()..color = surface);
+        canvas.drawCircle(pt, 2.8, Paint()..color = lineColor);
+      }
+    }
+
     // Drawdown ribbon at the bottom.
     canvas.drawLine(Offset(padX, ddTop), Offset(size.width - padX, ddTop), Paint()..color = border..strokeWidth = 0.8);
-    if (minDd < -0.004) {
-      final dd = Path()..moveTo(xAt(0), ddTop);
+    if (layout.minDd < -0.004) {
+      final dd = Path()..moveTo(layout.xAt(0), ddTop);
       for (var i = 0; i < points.length; i++) {
-        dd.lineTo(xAt(i), ddY(points[i].drawdown));
+        dd.lineTo(layout.xAt(i), layout.ddY(points[i].drawdown));
       }
-      dd.lineTo(xAt(n), ddTop);
+      dd.lineTo(layout.xAt(n), ddTop);
       dd.close();
       canvas.drawPath(dd, Paint()..color = red.withValues(alpha: 0.24));
-      final ddLine = Path()..moveTo(xAt(0), ddY(points[0].drawdown));
+      final ddLine = Path()..moveTo(layout.xAt(0), layout.ddY(points[0].drawdown));
       for (var i = 0; i < points.length; i++) {
-        ddLine.lineTo(xAt(i), ddY(points[i].drawdown));
+        ddLine.lineTo(layout.xAt(i), layout.ddY(points[i].drawdown));
       }
       canvas.drawPath(
         ddLine,
@@ -1115,42 +1252,34 @@ class _EquityPainter extends CustomPainter {
       );
     }
 
-    // Month ticks.
-    var lastTickX = -100.0;
+    // Month ticks: the tick mark sits under the ribbon and the label sits in
+    // its own band below it, so the two can never overlap. Labels clamp inside
+    // the chart and skip when they would touch the previous label.
+    final tickBottom = ddTop + ddH;
+    var lastLabelRight = -100.0;
     for (var i = 0; i < points.length; i++) {
       final date = points[i].date;
       if (date.length < 7) continue;
       final ym = date.substring(0, 7);
       final prevYm = i == 0 ? '' : (points[i - 1].date.length >= 7 ? points[i - 1].date.substring(0, 7) : '');
       if (ym == prevYm) continue;
-      final x = xAt(i);
-      if (x - lastTickX < 30) continue;
       final month = int.tryParse(ym.substring(5, 7)) ?? 1;
       final painter = TextPainter(
         text: TextSpan(text: kMonthShort[month - 1], style: labelStyle),
         textDirection: TextDirection.ltr,
       )..layout();
+      final x = layout.xAt(i);
       final dx = (x - painter.width / 2).clamp(padX, size.width - padX - painter.width);
-      painter.paint(canvas, Offset(dx, size.height - tickH + 3));
-      canvas.drawLine(Offset(x, ddTop + ddH + 2), Offset(x, ddTop + ddH + 5), Paint()..color = faint..strokeWidth = 1);
-      lastTickX = x;
-    }
-
-    // Selected marker.
-    if (selected != null && selected! > 0 && selected! < points.length) {
-      final px = xAt(selected!);
-      final py = yAt(points[selected!].value);
-      canvas.drawLine(Offset(px, padTop), Offset(px, ddTop + ddH), Paint()..color = accent.withValues(alpha: 0.45)..strokeWidth = 1);
-      canvas.drawCircle(Offset(px, py), 8, Paint()..color = accent.withValues(alpha: 0.2));
-      canvas.drawCircle(Offset(px, py), 4, Paint()..color = accent);
-      canvas.drawCircle(Offset(px, py), 4, Paint()..color = surface..style = PaintingStyle.stroke..strokeWidth = 1.4);
-    } else {
-      canvas.drawCircle(Offset(xAt(n), yAt(values.last)), 3, Paint()..color = lineColor);
+      if (dx < lastLabelRight + 6) continue;
+      canvas.drawLine(Offset(x, tickBottom + 1), Offset(x, tickBottom + 5), Paint()..color = faint..strokeWidth = 1);
+      painter.paint(canvas, Offset(dx, size.height - _EquityChartLayout.tickH + 5));
+      lastLabelRight = dx + painter.width;
     }
   }
 
   @override
-  bool shouldRepaint(covariant _EquityPainter old) => old.points != points || old.selected != selected || old.lineColor != lineColor;
+  bool shouldRepaint(covariant _EquityPainter old) =>
+      old.points != points || old.layout.size != layout.size || old.lineColor != lineColor || old.border != border || old.faint != faint;
 }
 
 class _DonutPainter extends CustomPainter {
