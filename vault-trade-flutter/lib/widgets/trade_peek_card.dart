@@ -157,8 +157,14 @@ class TradePeekCard extends StatelessWidget {
                 Icon(Icons.open_in_new_rounded, size: 13, color: p.accent),
                 const SizedBox(width: 5),
                 Text('Open trade', style: context.sans(size: 11.5, weight: FontWeight.w700, color: p.accent)),
-                const Spacer(),
-                Text('Tap for full ticket', style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.faint)),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerRight,
+                    child: Text('Tap for full ticket', maxLines: 1, style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.faint)),
+                  ),
+                ),
               ],
             ),
           ],

@@ -724,6 +724,15 @@ class _DayCell extends StatelessWidget {
           ),
         );
 
+    // Every day of the month is a visible block, so the grid reads even on
+    // days without trades. Today gets the accent tint; traded days keep their
+    // win/loss shade.
+    final isToday = cell.isToday;
+    final fill = !cell.inMonth ? null : (soft ?? (isToday ? p.accentSoft : p.surface));
+    final line = selected
+        ? p.accent
+        : (!cell.inMonth ? Colors.transparent : (isToday ? p.accent.withValues(alpha: 0.5) : p.border));
+
     final content = has
         ? Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -771,9 +780,9 @@ class _DayCell extends StatelessWidget {
               height: 60,
               padding: const EdgeInsets.fromLTRB(5, 6, 5, 7),
               decoration: BoxDecoration(
-                color: soft,
+                color: fill,
                 borderRadius: BorderRadius.circular(11),
-                border: Border.all(color: selected ? p.accent : Colors.transparent, width: 1.8),
+                border: Border.all(color: line, width: selected ? 1.8 : 1),
               ),
               child: content,
             ),
@@ -801,6 +810,7 @@ class _WeekDayCell extends StatelessWidget {
     final key = dateKey(date);
     final tone = has ? (net > 0.004 ? p.green : (net < -0.004 ? p.red : p.gold)) : p.muted;
     final soft = has ? (net > 0.004 ? p.greenSoft : (net < -0.004 ? p.redSoft : p.goldSoft)) : null;
+    final isToday = key == todayKey();
     return Semantics(
       button: true,
       selected: selected,
@@ -815,16 +825,19 @@ class _WeekDayCell extends StatelessWidget {
             height: 74,
             padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 5),
             decoration: BoxDecoration(
-              color: soft,
+              color: soft ?? (isToday ? p.accentSoft : p.surface),
               borderRadius: BorderRadius.circular(13),
-              border: Border.all(color: selected ? p.accent : Colors.transparent, width: 1.8),
+              border: Border.all(
+                color: selected ? p.accent : (isToday ? p.accent.withValues(alpha: 0.5) : p.border),
+                width: selected ? 1.8 : 1,
+              ),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(_weekdayLetters[date.weekday % 7], style: context.sans(size: 10, weight: FontWeight.w600, color: p.faint, height: 1)),
                 const SizedBox(height: 3),
-                Text('${date.day}', style: context.sans(size: 14, weight: FontWeight.w700, color: p.ink, height: 1)),
+                Text('${date.day}', style: context.sans(size: 14, weight: FontWeight.w700, color: isToday ? p.accent : (has ? p.ink : p.inkDim), height: 1)),
                 const SizedBox(height: 4),
                 if (has) ...[
                   FittedBox(

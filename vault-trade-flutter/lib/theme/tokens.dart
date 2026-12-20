@@ -98,7 +98,7 @@ class VaultPalette extends ThemeExtension<VaultPalette> {
     redSoft: Color(0x14DC2626),
     shadow: Color(0x1415172A),
     heat: HeatColors(
-      empty: Color(0xFFEEF2F7),
+      empty: Color(0xFFE6ECF4),
       win: [Color(0xFFD1FAE5), Color(0xFFA7F3D0), Color(0xFF34D399), Color(0xFF047857)],
       loss: [Color(0xFFFEE2E2), Color(0xFFFCA5A5), Color(0xFFF87171), Color(0xFFDC2626)],
       even: [Color(0xFFFEF3C7), Color(0xFFFCD34D), Color(0xFFF59E0B), Color(0xFFB45309)],
@@ -129,7 +129,7 @@ class VaultPalette extends ThemeExtension<VaultPalette> {
     redSoft: Color(0x1FF05252),
     shadow: Color(0xB3000000),
     heat: HeatColors(
-      empty: Color(0xFF18181D),
+      empty: Color(0xFF1E1E25),
       win: [Color(0xFF0D3326), Color(0xFF0F543D), Color(0xFF0E835C), Color(0xFF10B981)],
       loss: [Color(0xFF3B1A1D), Color(0xFF642428), Color(0xFFA63235), Color(0xFFF05252)],
       even: [Color(0xFF3A2A12), Color(0xFF634517), Color(0xFF9F6D1B), Color(0xFFF59E0B)],

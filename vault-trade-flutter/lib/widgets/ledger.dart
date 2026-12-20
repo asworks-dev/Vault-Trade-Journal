@@ -47,11 +47,14 @@ class StatStrip extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    items[i].label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: context.sans(size: 11, weight: FontWeight.w500, color: p.muted, height: 1.25),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      items[i].label,
+                      maxLines: 1,
+                      style: context.sans(size: 11, weight: FontWeight.w500, color: p.muted, height: 1.25),
+                    ),
                   ),
                   const SizedBox(height: 3),
                   FittedBox(

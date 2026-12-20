@@ -480,7 +480,7 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
                     height: _yearStep,
                     child: Center(
                       child: Text(
-                        i == 0 || i == 2 || i == 4 ? _weekdayRail[i] : '',
+                        _weekdayRail[i],
                         style: context.sans(size: 8.5, weight: FontWeight.w700, color: p.muted, height: 1),
                       ),
                     ),
@@ -564,7 +564,7 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
               borderRadius: BorderRadius.circular(3),
               border: selected
                   ? Border.all(color: p.accent, width: 1.5)
-                  : (isToday ? Border.all(color: p.borderStrong, width: 1) : null),
+                  : Border.all(color: isToday ? p.borderStrong : p.border, width: 1),
             ),
           ),
         ),
@@ -651,7 +651,9 @@ class _ConsistencyScreenState extends State<ConsistencyScreen> {
             decoration: BoxDecoration(
               color: color,
               borderRadius: BorderRadius.circular(8),
-              border: selected ? Border.all(color: p.accent, width: 1.5) : null,
+              border: selected
+                  ? Border.all(color: p.accent, width: 1.5)
+                  : Border.all(color: stat == null ? p.borderStrong.withValues(alpha: p.isDark ? 0.55 : 0.85) : p.border, width: 1),
             ),
           ),
         ),

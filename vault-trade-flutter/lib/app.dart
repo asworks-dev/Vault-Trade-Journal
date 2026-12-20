@@ -13,6 +13,9 @@ import 'screens/shell.dart';
 import 'theme/tokens.dart';
 import 'widgets/toast.dart';
 
+/// Widest the app frame grows on tablets, landscape phones and desktop.
+const double kAppFrameMaxWidth = 600;
+
 class VaultTradeApp extends StatefulWidget {
   const VaultTradeApp({super.key, this.backend});
 
@@ -62,6 +65,9 @@ class _VaultTradeAppState extends State<VaultTradeApp> {
           navigatorObservers: [_routeObserver],
           builder: (context, child) {
             final dark = Theme.of(context).brightness == Brightness.dark;
+            final vp = Theme.of(context).extension<VaultPalette>() ?? palette;
+            final windowWidth = MediaQuery.sizeOf(context).width;
+            final framed = windowWidth > kAppFrameMaxWidth;
             return AnnotatedRegion<SystemUiOverlayStyle>(
               value: SystemUiOverlayStyle(
                 statusBarColor: Colors.transparent,
@@ -70,11 +76,30 @@ class _VaultTradeAppState extends State<VaultTradeApp> {
                 systemNavigationBarColor: palette.bg,
                 systemNavigationBarIconBrightness: dark ? Brightness.light : Brightness.dark,
               ),
-              child: Stack(
-                children: [
-                  Positioned.fill(child: child ?? const SizedBox.shrink()),
-                  VaultToastHost(controller: _controller, routeDepth: _routeDepth),
-                ],
+              child: ColoredBox(
+                color: vp.bg,
+                child: Stack(
+                  children: [
+                    // Phones use the full window. Wider windows (tablets,
+                    // landscape, desktop) keep a centered phone-width column so
+                    // charts, calendars and type never stretch edge to edge.
+                    Positioned.fill(
+                      child: Center(
+                        child: ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: kAppFrameMaxWidth),
+                          child: DecoratedBox(
+                            position: DecorationPosition.foreground,
+                            decoration: BoxDecoration(
+                              border: framed ? Border.symmetric(vertical: BorderSide(color: vp.border)) : null,
+                            ),
+                            child: child ?? const SizedBox.shrink(),
+                          ),
+                        ),
+                      ),
+                    ),
+                    VaultToastHost(controller: _controller, routeDepth: _routeDepth),
+                  ],
+                ),
               ),
             );
           },

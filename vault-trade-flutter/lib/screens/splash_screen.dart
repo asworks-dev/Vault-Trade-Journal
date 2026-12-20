@@ -54,13 +54,21 @@ class SplashScreen extends StatelessWidget {
               ),
               const Spacer(flex: 4),
               if (error == null)
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent)),
-                    const SizedBox(width: 10),
-                    Text('Opening your vault…', style: context.sans(size: 12.5, color: p.muted, weight: FontWeight.w600)),
-                  ],
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 24),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: p.accent)),
+                      const SizedBox(width: 10),
+                      Flexible(
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text('Opening your vault…', maxLines: 1, style: context.sans(size: 12.5, color: p.muted, weight: FontWeight.w600)),
+                        ),
+                      ),
+                    ],
+                  ),
                 )
               else
                 VaultCard(
