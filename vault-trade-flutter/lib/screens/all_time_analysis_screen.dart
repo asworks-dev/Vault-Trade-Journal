@@ -146,6 +146,9 @@ class _AllTimeAnalysisScreenState extends State<AllTimeAnalysisScreen> {
         final last20 = ordered.length > 20 ? ordered.sublist(ordered.length - 20) : ordered;
         final peekIndex = _streakIdx != null && _streakIdx! < last20.length ? _streakIdx : null;
         final symbolRows = _symbolRows(ordered);
+        final chartDotLabels = [
+          for (var i = 0; i < ordered.length; i++) 'Chart dot ${i + 1} of $count, ${ordered[i].symbol}, ${fmt.money(tradePnl(ordered[i]))}',
+        ];
 
         return Column(
           children: [
@@ -231,6 +234,7 @@ class _AllTimeAnalysisScreenState extends State<AllTimeAnalysisScreen> {
                                 height: 176,
                                 child: _EquityDrawdownChart(
                                   points: model.equity,
+                                  dotLabels: chartDotLabels,
                                   selected: _inspect,
                                   onSelect: (index) => setState(() => _inspect = _inspect == index ? null : index),
                                 ),
@@ -1037,8 +1041,11 @@ class _EquityChartLayout {
 /// non-overlapping month ticks. The selected trade marker glides between dots
 /// in an overlay instead of snapping in the painter.
 class _EquityDrawdownChart extends StatefulWidget {
-  const _EquityDrawdownChart({required this.points, required this.selected, required this.onSelect});
+  const _EquityDrawdownChart({required this.points, required this.dotLabels, required this.selected, required this.onSelect});
   final List<EquityPoint> points;
+
+  /// Accessible name for each trade dot, in trade order.
+  final List<String> dotLabels;
   final int? selected;
   final ValueChanged<int> onSelect;
 
@@ -1057,14 +1064,6 @@ class _EquityDrawdownChartState extends State<_EquityDrawdownChart> {
     widget.onSelect(nearest);
   }
 
-  /// Screen-reader / keyboard path: moves to the next trade dot in order.
-  void _cycle() {
-    final count = widget.points.length - 1;
-    if (count <= 0) return;
-    final current = widget.selected != null && widget.selected! > 0 && widget.selected! <= count ? widget.selected! : 0;
-    widget.onSelect(current >= count ? 1 : current + 1);
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = context.vp;
@@ -1076,20 +1075,60 @@ class _EquityDrawdownChartState extends State<_EquityDrawdownChart> {
         final width = constraints.maxWidth;
         final layout = _EquityChartLayout(Size(width, _height), widget.points);
         final marker = selected == null ? null : Offset(layout.xAt(selected), layout.yAt(widget.points[selected].value));
+        // Semantic buttons cover the dots that are actually painted: every
+        // trade while the range is short, the end dot only on long ranges.
+        // The chart itself is not a button, so pointer taps still reach the
+        // gesture detector instead of a page-wide accessibility overlay.
+        final tradeCount = math.max(widget.points.length - 1, 0);
+        final showEveryDot = tradeCount <= 32;
+        final spacing = tradeCount > 0 ? math.max(width - _EquityChartLayout.padX * 2, 1) / tradeCount : 32.0;
+        final dotBox = spacing.clamp(14.0, 32.0);
+        final dots = <Widget>[
+          for (var i = 1; i < widget.points.length; i++)
+            if (showEveryDot || i == widget.points.length - 1)
+              Builder(builder: (context) {
+                final dx = layout.xAt(i);
+                final dy = layout.yAt(widget.points[i].value);
+                return Positioned(
+                  left: (dx - dotBox / 2).clamp(0.0, math.max(width - dotBox, 0.0)),
+                  top: (dy - dotBox / 2).clamp(0.0, math.max(_height - dotBox, 0.0)),
+                  width: dotBox,
+                  height: dotBox,
+                  child: Semantics(
+                    container: true,
+                    button: true,
+                    selected: selected == i,
+                    label: i - 1 < widget.dotLabels.length ? widget.dotLabels[i - 1] : null,
+                    onTap: () => widget.onSelect(i),
+                    child: const SizedBox.expand(),
+                  ),
+                );
+              }),
+        ];
         return Semantics(
+          container: true,
+          explicitChildNodes: true,
           label: 'Equity curve and drawdown chart. Tap a dot to inspect a trade.',
-          button: true,
-          onTap: _cycle,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => _pick(d.localPosition, width),
-            onHorizontalDragUpdate: (d) => _pick(d.localPosition, width),
-            child: SizedBox(
-              width: width,
-              height: _height,
-              child: Stack(
-                children: [
-                  Positioned.fill(
+          child: SizedBox(
+            width: width,
+            height: _height,
+            child: Stack(
+              children: [
+                // Pointer surface only: kept out of the semantics tree so the
+                // browser never overlays an unlabeled tappable layer on the
+                // chart. The dot buttons below are the accessible controls.
+                Positioned.fill(
+                  child: ExcludeSemantics(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (d) => _pick(d.localPosition, width),
+                      onHorizontalDragUpdate: (d) => _pick(d.localPosition, width),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+                                Positioned.fill(
+                  child: IgnorePointer(
                     child: CustomPaint(
                       painter: _EquityPainter(
                         layout: layout,
@@ -1104,6 +1143,7 @@ class _EquityDrawdownChartState extends State<_EquityDrawdownChart> {
                       ),
                     ),
                   ),
+                ),
                   Positioned.fill(
                     child: IgnorePointer(
                       child: marker == null
@@ -1146,8 +1186,8 @@ class _EquityDrawdownChartState extends State<_EquityDrawdownChart> {
                             ),
                     ),
                   ),
-                ],
-              ),
+                ...dots,
+              ],
             ),
           ),
         );

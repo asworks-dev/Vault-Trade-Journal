@@ -65,11 +65,14 @@ class PageTopBar extends StatelessWidget {
                             overflow: TextOverflow.ellipsis,
                             style: context.sans(size: 8.6, weight: FontWeight.w700, color: p.muted, letterSpacing: 0.5, height: 1.15),
                           ),
-                        Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: context.sans(size: 17, weight: FontWeight.w700, letterSpacing: -0.3, height: 1.1),
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            style: context.sans(size: 17, weight: FontWeight.w700, letterSpacing: -0.3, height: 1.1),
+                          ),
                         ),
                       ],
                     ),
@@ -149,7 +152,11 @@ class SubPageBar extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.center,
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 17, weight: FontWeight.w700, letterSpacing: -0.3, height: 1.15)),
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: Text(title, maxLines: 1, style: context.sans(size: 17, weight: FontWeight.w700, letterSpacing: -0.3, height: 1.15)),
+                    ),
                     if (subtitle != null)
                       Text(subtitle!, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.muted, height: 1.2)),
                   ],

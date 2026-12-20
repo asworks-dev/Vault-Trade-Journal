@@ -111,6 +111,9 @@ class _PeriodAnalysisScreenState extends State<PeriodAnalysisScreen> {
     for (final item in priced) {
       cumulative.add(cumulative.last + item.pnl);
     }
+    final curveLabels = [
+      for (var i = 0; i < priced.length; i++) 'Chart dot ${i + 1} of ${priced.length}, ${priced[i].trade.symbol}, ${fmt.money(priced[i].pnl)}',
+    ];
     final finalPnl = cumulative.last;
     var peak = 0.0;
     var maxDrawdown = 0.0;
@@ -276,6 +279,7 @@ class _PeriodAnalysisScreenState extends State<PeriodAnalysisScreen> {
                                 height: 132,
                                 child: _EquityCurve(
                                   values: cumulative,
+                                  dotLabels: curveLabels,
                                   selectedIndex: _selectedIndex,
                                   onSelect: (index) => setState(() => _selectedIndex = index),
                                 ),
@@ -777,8 +781,11 @@ class _DayBar extends StatelessWidget {
 }
 
 class _EquityCurve extends StatefulWidget {
-  const _EquityCurve({required this.values, required this.selectedIndex, required this.onSelect});
+  const _EquityCurve({required this.values, required this.dotLabels, required this.selectedIndex, required this.onSelect});
   final List<double> values;
+
+  /// Accessible name for each trade dot, in trade order.
+  final List<String> dotLabels;
   final int? selectedIndex;
   final ValueChanged<int> onSelect;
 
@@ -815,13 +822,6 @@ class _EquityCurveState extends State<_EquityCurve> {
     widget.onSelect(nearest - 1);
   }
 
-  /// Screen-reader / keyboard path: cycles through trade dots in order.
-  void _cycle() {
-    final count = widget.values.length - 1;
-    if (count <= 0) return;
-    widget.onSelect(((widget.selectedIndex ?? -1) + 1) % count);
-  }
-
   @override
   Widget build(BuildContext context) {
     final p = context.vp;
@@ -835,20 +835,53 @@ class _EquityCurveState extends State<_EquityCurve> {
         final width = constraints.maxWidth;
         final points = _pointsFor(width);
         final marker = selectedPoint == null ? null : points[selectedPoint];
+        final count = math.max(points.length - 1, 0);
+        // One semantic button per dot: screen readers and browsers with
+        // accessibility on can select an exact trade. The chart itself is not
+        // a button, so pointer taps still reach the gesture detector below.
+        final spacing = count > 0 ? math.max(width - _padX * 2, 1) / count : 32.0;
+        final dotBox = spacing.clamp(14.0, 32.0);
+        final dots = <Widget>[
+          for (var i = 1; i < points.length; i++)
+            Positioned(
+              left: (points[i].dx - dotBox / 2).clamp(0.0, math.max(width - dotBox, 0.0)),
+              top: (points[i].dy - dotBox / 2).clamp(0.0, math.max(_height - dotBox, 0.0)),
+              width: dotBox,
+              height: dotBox,
+              child: Semantics(
+                container: true,
+                button: true,
+                selected: widget.selectedIndex == i - 1,
+                label: i - 1 < widget.dotLabels.length ? widget.dotLabels[i - 1] : null,
+                onTap: () => widget.onSelect(i - 1),
+                child: const SizedBox.expand(),
+              ),
+            ),
+        ];
         return Semantics(
+          container: true,
+          explicitChildNodes: true,
           label: 'Cumulative P&L by trade. Tap a dot to inspect a trade.',
-          button: true,
-          onTap: _cycle,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTapDown: (d) => _pick(d.localPosition, width),
-            onHorizontalDragUpdate: (d) => _pick(d.localPosition, width),
-            child: SizedBox(
-              height: _height,
-              width: width,
-              child: Stack(
-                children: [
-                  Positioned.fill(
+          child: SizedBox(
+            height: _height,
+            width: width,
+            child: Stack(
+              children: [
+                // Pointer surface only: kept out of the semantics tree so the
+                // browser never overlays an unlabeled tappable layer on the
+                // chart. The dot buttons below are the accessible controls.
+                Positioned.fill(
+                  child: ExcludeSemantics(
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTapDown: (d) => _pick(d.localPosition, width),
+                      onHorizontalDragUpdate: (d) => _pick(d.localPosition, width),
+                      child: const SizedBox.expand(),
+                    ),
+                  ),
+                ),
+                                Positioned.fill(
+                  child: IgnorePointer(
                     child: CustomPaint(
                       painter: _EquityPainter(
                         values: widget.values,
@@ -859,6 +892,7 @@ class _EquityCurveState extends State<_EquityCurve> {
                       ),
                     ),
                   ),
+                ),
                   Positioned.fill(
                     child: IgnorePointer(
                       child: marker == null
@@ -901,8 +935,8 @@ class _EquityCurveState extends State<_EquityCurve> {
                             ),
                     ),
                   ),
-                ],
-              ),
+                ...dots,
+              ],
             ),
           ),
         );

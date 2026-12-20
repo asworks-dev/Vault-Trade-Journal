@@ -348,8 +348,8 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
         // Strategy switcher row.
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: SizedBox(
-            height: 56,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 56),
             child: Row(
               children: [
                 Expanded(
@@ -359,7 +359,7 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
                     excludeSemantics: true,
                     pressedScale: 0.985,
                     child: Container(
-                      height: 56,
+                      constraints: const BoxConstraints(minHeight: 56),
                       padding: const EdgeInsets.fromLTRB(14, 8, 12, 8),
                       decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(14), border: Border.all(color: p.borderStrong)),
                       child: Row(
@@ -438,9 +438,24 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
                     children: [
                       Row(
                         children: [
-                          Text('Pre-trade readiness', style: context.sans(size: 11.5, weight: FontWeight.w600, color: p.muted)),
-                          const Spacer(),
-                          Text('$done of ${checklist.length} checked', style: context.sans(size: 11.5, weight: FontWeight.w800, color: p.ink)),
+                          Flexible(
+                            child: Text(
+                              'Pre-trade readiness',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: context.sans(size: 11.5, weight: FontWeight.w600, color: p.muted),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Align(
+                              alignment: Alignment.centerRight,
+                              child: FittedBox(
+                                fit: BoxFit.scaleDown,
+                                child: Text('$done of ${checklist.length} checked', maxLines: 1, style: context.sans(size: 11.5, weight: FontWeight.w800, color: p.ink)),
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                       const SizedBox(height: 8),
@@ -482,22 +497,33 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
                     Container(
                       padding: const EdgeInsets.symmetric(vertical: 12),
                       decoration: BoxDecoration(border: i == 0 ? null : Border(top: BorderSide(color: p.border))),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.baseline,
-                        textBaseline: TextBaseline.alphabetic,
-                        children: [
-                          Text(profileRows[i].k, style: context.sans(size: 12.5, weight: FontWeight.w500, color: p.muted)),
-                          const SizedBox(width: 16),
-                          Expanded(
-                            child: Text(
-                              profileRows[i].v.trim().isEmpty ? '—' : profileRows[i].v.trim(),
-                              textAlign: TextAlign.right,
-                              style: profileRows[i].v.trim().isEmpty
-                                  ? context.sans(size: 13, weight: FontWeight.w500, color: p.faint)
-                                  : context.sans(size: 13, weight: FontWeight.w700, color: p.ink, height: 1.38),
+                      child: LayoutBuilder(
+                        builder: (context, box) => Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            ConstrainedBox(
+                              constraints: BoxConstraints(maxWidth: box.maxWidth * 0.42),
+                              child: Padding(
+                                padding: const EdgeInsets.only(top: 2),
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: Text(profileRows[i].k, maxLines: 1, style: context.sans(size: 12.5, weight: FontWeight.w500, color: p.muted)),
+                                ),
+                              ),
                             ),
-                          ),
-                        ],
+                            const SizedBox(width: 16),
+                            Expanded(
+                              child: Text(
+                                profileRows[i].v.trim().isEmpty ? '—' : profileRows[i].v.trim(),
+                                textAlign: TextAlign.right,
+                                style: profileRows[i].v.trim().isEmpty
+                                    ? context.sans(size: 13, weight: FontWeight.w500, color: p.faint)
+                                    : context.sans(size: 13, weight: FontWeight.w700, color: p.ink, height: 1.38),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
               ],
@@ -515,10 +541,19 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Pre-trade checklist', style: context.sans(size: 13.5, weight: FontWeight.w800, letterSpacing: -0.2)),
-                    const Spacer(),
-                    if (done > 0) TextAction(label: 'Reset', icon: Icons.refresh_rounded, onTap: () => _resetTicks(strategy.id)),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text('Pre-trade checklist', maxLines: 1, style: context.sans(size: 13.5, weight: FontWeight.w800, letterSpacing: -0.2)),
+                      ),
+                    ),
+                    if (done > 0) ...[
+                      const SizedBox(width: 8),
+                      TextAction(label: 'Reset', icon: Icons.refresh_rounded, onTap: () => _resetTicks(strategy.id)),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 10),
@@ -685,10 +720,19 @@ class _PlaybookScreenState extends State<PlaybookScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Reference charts', style: context.sans(size: 13.5, weight: FontWeight.w800, letterSpacing: -0.2)),
-                    const Spacer(),
-                    if (canAddChart) TextAction(label: 'Add chart', icon: Icons.add_rounded, onTap: () => _addChart(strategy)),
+                    Flexible(
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Text('Reference charts', maxLines: 1, style: context.sans(size: 13.5, weight: FontWeight.w800, letterSpacing: -0.2)),
+                      ),
+                    ),
+                    if (canAddChart) ...[
+                      const SizedBox(width: 8),
+                      TextAction(label: 'Add chart', icon: Icons.add_rounded, onTap: () => _addChart(strategy)),
+                    ],
                   ],
                 ),
                 const SizedBox(height: 12),
