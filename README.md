@@ -10,7 +10,7 @@
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-2f855a?style=flat-square" alt="License: GPL-3.0-only"></a>
-    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.0"><img src="https://img.shields.io/badge/release-3.1.0-0f766e?style=flat-square" alt="Release 3.1.0"></a>
+    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.1"><img src="https://img.shields.io/badge/release-3.1.1-0f766e?style=flat-square" alt="Release 3.1.1"></a>
     <img src="https://img.shields.io/badge/platform-Windows%20x64-334155?style=flat-square" alt="Platform: Windows x64">
   </p>
 
@@ -78,13 +78,13 @@ Get the latest release from [github.com/asworks-dev/Vault-Trade-Journal/releases
 
 | Release asset | What it is |
 | --- | --- |
-| `Vault-Trade-Journal-Setup-2.3.0.exe` | **Windows installer (EXE).** Per-user setup for Windows 10/11 x64. No administrator rights needed, and uninstalling keeps your journal data. |
-| `Vault-Trade-Journal-2.3.0-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
-| `Vault-Trade-Journal-2.3.0-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
-| `Vault-Trade-Journal-2.3.0-source.tar.gz` | **Desktop source snapshot.** Clean `git archive` of tag `v3.1.0` (desktop app 2.3.0); no `node_modules`, build output, local data or development files. |
-| `Vault-Trade-Journal-Mobile-3.1.0.apk` | **Android app (APK).** Flutter build 3.1.0 (version code 4) for Android phones. |
-| `Vault-Trade-Journal-Mobile-3.1.0-source.tar.gz` | **Mobile source snapshot (tar.gz).** Clean `git archive` of `vault-trade-flutter/` at tag `v3.1.0`; unpack with `tar -xzf`. |
-| `Vault-Trade-Journal-Mobile-3.1.0-source.zip` | **Mobile source snapshot (ZIP for Windows).** The same `vault-trade-flutter/` tree as the tarball, zipped for Windows Explorer. |
+| `Vault-Trade-Journal-Setup-2.3.1.exe` | **Windows installer (EXE).** Per-user setup for Windows 10/11 x64. No administrator rights needed, and uninstalling keeps your journal data. |
+| `Vault-Trade-Journal-2.3.1-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
+| `Vault-Trade-Journal-2.3.1-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
+| `Vault-Trade-Journal-2.3.1-source.tar.gz` | **Desktop source snapshot.** Clean `git archive` of tag `v3.1.1` (desktop app 2.3.1); no `node_modules`, build output, local data or development files. |
+| `Vault-Trade-Journal-Mobile-3.1.1.apk` | **Android app (APK).** Flutter build 3.1.1 (version code 5) for Android phones. |
+| `Vault-Trade-Journal-Mobile-3.1.1-source.tar.gz` | **Mobile source snapshot (tar.gz).** Clean `git archive` of `vault-trade-flutter/` at tag `v3.1.1`; unpack with `tar -xzf`. |
+| `Vault-Trade-Journal-Mobile-3.1.1-source.zip` | **Mobile source snapshot (ZIP for Windows).** The same `vault-trade-flutter/` tree as the tarball, zipped for Windows Explorer. |
 | `SHA256SUMS.txt` | **Checksums.** SHA-256 hashes for every file in the release, including the mobile app and both mobile source archives. |
 
 **First launch**
@@ -96,8 +96,8 @@ Get the latest release from [github.com/asworks-dev/Vault-Trade-Journal/releases
 The Windows builds are not code-signed, so SmartScreen may ask you to confirm the first launch. To check a download, compare its hash with `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\Vault-Trade-Journal-Setup-2.3.0.exe -Algorithm SHA256
-Get-FileHash .\Vault-Trade-Journal-2.3.0-win-x64.msi -Algorithm SHA256
+Get-FileHash .\Vault-Trade-Journal-Setup-2.3.1.exe -Algorithm SHA256
+Get-FileHash .\Vault-Trade-Journal-2.3.1-win-x64.msi -Algorithm SHA256
 ```
 
 ## Mobile app (Android)
@@ -111,10 +111,10 @@ The Flutter phone app lives in [`vault-trade-flutter/`](vault-trade-flutter) and
   <img src="vault-trade-flutter/docs/screenshots/watchlist.png" alt="Mobile watchlist" width="24%">
 </p>
 
-- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.0.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.0/Vault-Trade-Journal-Mobile-3.1.0.apk) (81.0 MB)
-- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.0-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.0/Vault-Trade-Journal-Mobile-3.1.0-source.tar.gz)
-- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.0-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.0/Vault-Trade-Journal-Mobile-3.1.0-source.zip)
-- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.0/SHA256SUMS.txt)
+- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.1.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.1/Vault-Trade-Journal-Mobile-3.1.1.apk) (81.1 MB)
+- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.1-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.1/Vault-Trade-Journal-Mobile-3.1.1-source.tar.gz)
+- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.1-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.1/Vault-Trade-Journal-Mobile-3.1.1-source.zip)
+- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.1/SHA256SUMS.txt)
 - **Source and build steps:** [`vault-trade-flutter/README.md`](vault-trade-flutter/README.md)
 
 The APK is signed with the Flutter debug keystore. It installs on a phone but is not Play Store signed. Allow installs from this source on your phone when asked.
@@ -132,7 +132,7 @@ The APK is signed with the Flutter debug keystore. It installs on a phone but is
 - **Screenshots.** Attach multiple screenshots to a trade or reference image by file picker, drag and drop or paste (PNG, JPEG or WebP, up to 8 MB each). Open the full-screen gallery and move through images with the arrow keys.
 - **Backup & restore.** Use **Settings → Export ZIP** to save trades, strategies, watchlist items (including their reminder fields), settings and screenshots in one archive, and **Import ZIP** to bring them to another machine. Importing adds new items, keeps existing rows, and merges reminder fields on a stock that exists on both sides. **Settings → Backup & restore → Load sample data** fills a sample December 2026 (every weekday, 46 trades), three strategies and six watchlist stocks with notes and three upcoming reminders.
 - **Sync & QR invites.** Open **Sync** to find Vault Trade devices on the same network and pair only when both sides select each other. Open **QR** to show a single-use, five-minute invite or scan one with the in-app camera or a QR image. When a phone scans a phone invite with its system camera (`vaulttrade://pair`), the app opens its Sync approval screen, and when a phone approves a desktop invite the desktop app brings its sync window forward with a system notification. Vault data travels end to end encrypted (ECDH P-256, HKDF-SHA-256, AES-256-GCM); the QR code contains only the invite, never trades or screenshots. Secrets are wiped on completion, cancellation or expiry. See [docs/sync-protocol.md](docs/sync-protocol.md) for the protocol and security checklist, and [`scripts/sync-relay.mjs`](scripts/sync-relay.mjs) for the optional self-hosted relay for QR sync across networks.
-- **Light and dark themes.** A new journal opens in the light theme; the header switch remembers your choice. Display currency and Watchlist visibility are configurable in Settings.
+- **Light and dark themes.** A new journal opens in the light theme; the header switch remembers your choice. Display currency offers 155 ISO 4217 currencies, from US Dollar and Euro to Albanian Lek (ALL), Japanese Yen, Indian Rupee, Nigerian Naira, Kazakhstani Tenge and the Gulf dinars, and labels amounts with the currency symbol without converting them. Watchlist visibility is configurable in Settings.
 - **Keyboard and focus polish.** Visible focus rings, `Esc` to close drawers and dialogs, reduced-motion support and 44 px minimum hit targets on primary controls.
 
 ## Your data
@@ -174,7 +174,7 @@ npm run verify    # source, documentation and build checks (run after npm run bu
 
 ```bash
 npm run make
-npm run source:archive   # release/Vault-Trade-Journal-2.3.0-source.tar.gz from git HEAD
+npm run source:archive   # release/Vault-Trade-Journal-2.3.1-source.tar.gz from git HEAD
 npm run checksums        # release/SHA256SUMS.txt for the EXE, MSI, ZIP and desktop source archive (the published SHA256SUMS.txt also lists the mobile APK and mobile source archives)
 npm run verify
 node scripts/verify-release.mjs assets

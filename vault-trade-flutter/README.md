@@ -1,23 +1,23 @@
 # Vault Trade Journal — mobile (Flutter)
 
 A local-first trading journal for phones, rebuilt from the Vault Trade Journal
-desktop app 2.3.0. It uses the same vault files and the same encrypted sync
+desktop app 2.3.1. It uses the same vault files and the same encrypted sync
 protocol as desktop. The phone UI uses the desktop palette and sharp clean
 style: white and cobalt blue in light mode, obsidian black and electric
 turquoise in dark mode (Ink · Obsidian), the real VT logo, Manrope UI text and
 JetBrains Mono numbers, a glass top bar with a settings gear and a floating
 glass island bottom nav with icon-only tabs that reveal the active tab name in
 the accent colour. The launcher icon and splash use the VT monogram on
-obsidian. Version 3.1.0+4.
+obsidian. Version 3.1.1+5.
 
 No account, no cloud, no tracking. AS Works, GPL-3.0-only.
 
 ## Download
 
-- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.0.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.0/Vault-Trade-Journal-Mobile-3.1.0.apk) (81.0 MB)
-- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.0-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.0/Vault-Trade-Journal-Mobile-3.1.0-source.tar.gz)
-- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.0-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.0/Vault-Trade-Journal-Mobile-3.1.0-source.zip)
-- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.0/SHA256SUMS.txt)
+- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.1.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.1/Vault-Trade-Journal-Mobile-3.1.1.apk) (81.1 MB)
+- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.1-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.1/Vault-Trade-Journal-Mobile-3.1.1-source.tar.gz)
+- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.1-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.1/Vault-Trade-Journal-Mobile-3.1.1-source.zip)
+- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.1/SHA256SUMS.txt)
 - **All releases:** [Releases](https://github.com/asworks-dev/Vault-Trade-Journal/releases)
 
 The APK is signed with the Flutter debug keystore. It installs on a phone but is
@@ -89,8 +89,9 @@ not Play Store signed. Allow installs from this source on your phone when asked.
   local rows win, and a watchlist stock that exists on both sides merges its
   reminder fields with the same rule as sync. Legacy journal ZIP and plain
   `journal.json` import are also accepted.
-- **Settings** — Paper/Ink theme, display currency (labels only, no
-  conversion), Watchlist tab switch, sync entry, reminder test, full vault
+- **Settings** — Paper/Ink theme, display currency (155 ISO 4217
+  currencies, from US Dollar and Euro to Albanian Lek ALL, with search and
+  labels only, no conversion), Watchlist tab switch, sync entry, reminder test, full vault
   backup, PDF, local vault facts, licence and notices. Appearance offers
   Paper (Daylight) and Ink (Obsidian). Your vault rows show the bold value on
   the left and the muted label on the right.
