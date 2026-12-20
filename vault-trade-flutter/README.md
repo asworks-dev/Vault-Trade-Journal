@@ -14,7 +14,7 @@ No account, no cloud, no tracking. AS Works, GPL-3.0-only.
 
 ## Download
 
-- **Android APK:** [Vault-Trade-Journal-Mobile-3.0.0.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.0.0/Vault-Trade-Journal-Mobile-3.0.0.apk) (80.5 MB)
+- **Android APK:** [Vault-Trade-Journal-Mobile-3.0.0.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.0.0/Vault-Trade-Journal-Mobile-3.0.0.apk) (81.0 MB)
 - **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.0.0/SHA256SUMS.txt)
 - **All releases:** [Releases](https://github.com/asworks-dev/Vault-Trade-Journal/releases)
 
