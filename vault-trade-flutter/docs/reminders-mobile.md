@@ -12,7 +12,7 @@ mobile app store the same five reminder fields on every watchlist stock:
 | `reminderNote` | Optional message text. |
 | `reminderFiredFor` | Slot key (`YYYY-MM-DDTHH:MM`) already delivered. |
 
-`watchlist.json` stays compatible with desktop 2.2.0.
+`watchlist.json` stays compatible with the desktop app (2.3.0).
 
 ## How a reminder is scheduled
 
@@ -20,7 +20,12 @@ mobile app store the same five reminder fields on every watchlist stock:
 2. On save, the app asks for notification permission on Android 13+ and iOS.
 3. The app schedules one local notification with `flutter_local_notifications`
    and `timezone`.
-   - Channel: `watchlist_reminders` ("Watchlist reminders", high importance).
+   - Notification small icon: the drawable `res/drawable/ic_stat_vt.png`
+     (white VT monogram). It must be a drawable name: a `@mipmap/...` value
+     fails the plugin's icon check during initialize and nothing is ever
+     scheduled.
+   - Channel: `watchlist_reminders` ("Watchlist reminders", high importance,
+     public lock-screen visibility).
    - Notification id: a stable 31-bit hash of the stock id, so saving the same
      stock again replaces its old schedule.
    - Android first tries `exactAllowWhileIdle` (needs the exact-alarm grant).
@@ -71,10 +76,14 @@ after the next app start; re-save the stock to arm it in the new zone.
   decisions, fired-slot persistence and the controller, but no physical phone
   run was done here. Real notification delivery, permission dialogs, Doze
   timing and the boot receiver need one manual check on hardware.
+- **Settings → Phone reminders** sends an immediate test notification. If
+  it does not appear, the app opens this app's notification settings page so
+  notifications can be allowed.
 - Some Android makers block exact alarms by default. The fallback still
   delivers, but not to the minute.
-- The desktop 2.2.0 app does not send OS notifications from the mobile app;
-  the fields travel through sync and backup only.
+- The desktop app and the mobile app share the same five reminder fields
+  through sync and ZIP backups; a reminder set on one device is merged into
+  the same stock on the other device.
 
 ## Manual phone test
 

@@ -13,9 +13,11 @@ import {
   dialog,
   ipcMain,
   Menu,
+  nativeImage,
   protocol,
   session,
   shell,
+  Tray,
 } from 'electron';
 import { isCurrencyCode } from '../shared/currencies';
 import { normalizeJournal } from '../shared/defaults';
@@ -27,6 +29,7 @@ import {
 } from '../shared/vaultTransfer';
 import { normalizeStrategies } from '../shared/playbook';
 import { normalizeWatchlist } from '../shared/watchlist';
+import { buildDemoRows, demoCountSummary } from '../shared/demoData';
 import {
   applyVaultImport,
   importVaultFolderPayload,
@@ -35,7 +38,9 @@ import {
   writeVaultZip,
 } from './vaultArchive';
 import { JournalStore } from './store';
+import { ReminderService } from './reminders';
 import { SyncService, loadSyncDevice } from './syncService';
+import type { SyncState } from '../shared/syncState';
 import type {
   Bootstrap,
   JournalData,
@@ -72,9 +77,66 @@ protocol.registerSchemesAsPrivileged([
 ]);
 
 let mainWindow: BrowserWindow | null = null;
+let tray: Tray | null = null;
 let store: JournalStore;
 let syncService: SyncService | null = null;
+let reminderService: ReminderService | null = null;
+let isQuitting = false;
+let lastSyncPhase = '';
 let lastWindowReload = 0;
+
+// Windows shows toasts for a packaged app only when the process carries the
+// same AppUserModelId as its Start Menu shortcut (electron-builder uses appId).
+if (process.platform === 'win32') {
+  app.setAppUserModelId(app.isPackaged ? 'com.vaulttrade.journal' : process.execPath);
+}
+
+function appIconPath(): string {
+  return app.isPackaged
+    ? path.join(process.resourcesPath, 'icon.png')
+    : path.join(__dirname, '../../build/icon.png');
+}
+
+/** Brings the journal window back from the tray, minimised or behind other windows. */
+function showMainWindow(): void {
+  if (!mainWindow || mainWindow.isDestroyed()) {
+    createWindow();
+    return;
+  }
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+  mainWindow.flashFrame(false);
+}
+
+/** Tray icon keeps the app (and the reminder clock) alive after the window closes. */
+function createTray(): void {
+  if (tray) return;
+  try {
+    const iconPath = appIconPath();
+    if (!fs.existsSync(iconPath)) return;
+    tray = new Tray(nativeImage.createFromPath(iconPath).resize({ width: 32, height: 32 }));
+    tray.setToolTip('Vault Trade Journal — watchlist reminders are on');
+    tray.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: 'Open Vault Trade Journal', click: () => showMainWindow() },
+        { type: 'separator' },
+        {
+          label: 'Quit',
+          click: () => {
+            isQuitting = true;
+            app.quit();
+          },
+        },
+      ]),
+    );
+    tray.on('click', () => showMainWindow());
+    tray.on('double-click', () => showMainWindow());
+  } catch (error) {
+    console.error('[vault-trade] tray icon could not be created:', error);
+    tray = null;
+  }
+}
 
 /**
  * Only this window's own document may call the main process. The renderer is
@@ -358,6 +420,58 @@ function registerIpc(): void {
     if (error) throw new Error(error);
   });
 
+  guarded('vt:reminder:test', () => {
+    if (!reminderService) return { ok: false, error: 'Reminders are not ready yet.' };
+    return reminderService.test();
+  });
+
+  guarded('vt:demo:load', (): VaultTransferResult => {
+    const base = new Date();
+    const demo = buildDemoRows(base);
+    const tradeIds = new Set(store.journal.trades.map((trade) => trade.id));
+    const strategyIds = new Set(store.strategies.map((strategy) => strategy.id));
+    const watchIds = new Set(store.watchlist.map((item) => item.id));
+    const watchSymbols = new Set(store.watchlist.map((item) => item.symbol));
+    const trades = demo.trades.filter((trade) => !tradeIds.has(trade.id));
+    const strategies = demo.strategies.filter((strategy) => !strategyIds.has(strategy.id));
+    const watchlist = demo.watchlist.filter(
+      (item) => !watchIds.has(item.id) && !watchSymbols.has(item.symbol),
+    );
+    if (!trades.length && !strategies.length && !watchlist.length) {
+      return emptyVaultResult('The sample vault is already loaded.');
+    }
+    try {
+      const saved = store.saveVault({
+        journal: { trades: [...store.journal.trades, ...trades], updatedAt: new Date().toISOString() },
+        strategies: [...store.strategies, ...strategies],
+        watchlist: [...store.watchlist, ...watchlist],
+        settings: store.settings,
+      });
+      return {
+        ok: true,
+        message: `Loaded sample data: ${demoCountSummary({
+          trades: trades.length,
+          strategies: strategies.length,
+          watchlist: watchlist.length,
+        })} for December 2026.`,
+        trades: trades.length,
+        strategies: strategies.length,
+        watchlist: watchlist.length,
+        screenshots: 0,
+        skippedTrades: 0,
+        skippedStrategies: 0,
+        skippedWatchlist: 0,
+        journal: saved.journal,
+        strategiesData: saved.strategies,
+        watchlistData: saved.watchlist,
+      };
+    } catch (error) {
+      return emptyVaultResult(
+        `The sample data could not be saved: ${error instanceof Error ? error.message : String(error)}`
+      );
+    }
+  });
+
   const getSync = (): SyncService => {
     if (!syncService) throw new Error('Sync is not ready yet.');
     return syncService;
@@ -420,6 +534,15 @@ function createWindow(): void {
   mainWindow.once('ready-to-show', () => mainWindow?.show());
   mainWindow.webContents.setWindowOpenHandler(() => ({ action: 'deny' }));
   mainWindow.webContents.on('will-navigate', (event) => event.preventDefault());
+  // Closing the window hides it to the tray so reminders keep firing; Quit
+  // from the tray menu (or the OS) really exits. Without a tray icon the app
+  // closes normally, so the window can never get lost.
+  mainWindow.on('close', (event) => {
+    if (isQuitting || !tray) return;
+    event.preventDefault();
+    mainWindow?.hide();
+  });
+  mainWindow.on('focus', () => mainWindow?.flashFrame(false));
 
   const devUrl = process.env.VITE_DEV_SERVER_URL;
   if (devUrl && isLoopbackDevUrl(devUrl)) {
@@ -437,11 +560,30 @@ app.whenReady().then(() => {
   if (!singleInstance) return;
   Menu.setApplicationMenu(null);
   store = new JournalStore(app.getPath('userData'));
+  reminderService = new ReminderService({
+    store,
+    onFired: (event) => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('vt:reminder:fired', event);
+    },
+    onOpen: () => showMainWindow(),
+  });
   syncService = new SyncService(
     store,
     loadSyncDevice(app.getPath('userData')),
-    (state) => {
+    (state: SyncState) => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('vt:sync:state', state);
+      // Another device asked to sync: never leave the request waiting unseen
+      // in a minimised or hidden window.
+      if (state.phase === 'confirming' && lastSyncPhase !== 'confirming') {
+        showMainWindow();
+        mainWindow?.flashFrame(true);
+        const who = state.peer?.deviceName || 'Another device';
+        reminderService?.announceSyncRequest(
+          'Sync request',
+          `${who} wants to sync with this vault. Choose Accept & sync in Vault Trade.`,
+        );
+      }
+      lastSyncPhase = state.phase;
     },
   );
   // The camera scanner needs media access, but only for this window.
@@ -460,9 +602,11 @@ app.whenReady().then(() => {
   });
 
   createWindow();
+  createTray();
+  reminderService.start();
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+    showMainWindow();
   });
 });
 
@@ -486,10 +630,16 @@ process.on('uncaughtException', (error) => {
 });
 
 app.on('before-quit', () => {
+  isQuitting = true;
+  reminderService?.stop();
   syncService?.dispose();
 });
 
 app.on('window-all-closed', () => {
+  // With a tray icon the app keeps running (hidden) so reminders still fire;
+  // without one it exits like before so the process cannot get stuck.
+  if (process.platform === 'darwin' || tray) return;
   syncService?.dispose();
-  if (process.platform !== 'darwin') app.quit();
+  reminderService?.stop();
+  app.quit();
 });

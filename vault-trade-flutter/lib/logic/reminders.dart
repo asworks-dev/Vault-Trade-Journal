@@ -98,6 +98,53 @@ String reminderMessage(WatchItem item) {
   return parts.join('\n');
 }
 
+/// Reminder is switched on, valid, and has not fired for its slot yet.
+bool reminderIsPending(WatchItem item) {
+  if (!item.reminderOn) return false;
+  final slot = parseReminderSlot(item.reminderDate, item.reminderTime);
+  return slot != null && item.reminderFiredFor != slot.key;
+}
+
+/// Merges the reminder fields of two copies of the same watched stock (sync
+/// and backup imports keep the local row for everything else). Mirrors the
+/// desktop mergeReminderFields: the result is the same whichever side is
+/// local, so both devices converge.
+/// - a pending reminder beats no pending reminder;
+/// - two pending reminders keep the earlier slot (ties: the one that fired);
+/// - with neither pending, a slot that already fired beats no history.
+WatchItem mergeReminderFields(WatchItem local, WatchItem incoming) {
+  final same = local.reminderOn == incoming.reminderOn &&
+      local.reminderDate == incoming.reminderDate &&
+      local.reminderTime == incoming.reminderTime &&
+      local.reminderNote == incoming.reminderNote &&
+      local.reminderFiredFor == incoming.reminderFiredFor;
+  if (same) return local;
+  final localPending = reminderIsPending(local);
+  final incomingPending = reminderIsPending(incoming);
+  var takeIncoming = false;
+  if (localPending && incomingPending) {
+    final localKey = parseReminderSlot(local.reminderDate, local.reminderTime)!.key;
+    final incomingKey = parseReminderSlot(incoming.reminderDate, incoming.reminderTime)!.key;
+    if (incomingKey.compareTo(localKey) < 0) {
+      takeIncoming = true;
+    } else if (incomingKey == localKey && incoming.reminderFiredFor.compareTo(local.reminderFiredFor) > 0) {
+      takeIncoming = true;
+    }
+  } else if (incomingPending) {
+    takeIncoming = true;
+  } else if (!localPending) {
+    if (incoming.reminderFiredFor.compareTo(local.reminderFiredFor) > 0) takeIncoming = true;
+  }
+  if (!takeIncoming) return local;
+  return local.copyWith(
+    reminderOn: incoming.reminderOn,
+    reminderDate: incoming.reminderDate,
+    reminderTime: incoming.reminderTime,
+    reminderNote: incoming.reminderNote,
+    reminderFiredFor: incoming.reminderFiredFor,
+  );
+}
+
 /// Status text for the reminder card.
 ({String text, String tone}) reminderStatus(WatchItem item, DateTime now) {
   final slot = parseReminderSlot(item.reminderDate, item.reminderTime);

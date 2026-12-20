@@ -10,7 +10,7 @@
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-2f855a?style=flat-square" alt="License: GPL-3.0-only"></a>
-    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.0.0"><img src="https://img.shields.io/badge/release-3.0.0-0f766e?style=flat-square" alt="Release 3.0.0"></a>
+    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.0"><img src="https://img.shields.io/badge/release-3.1.0-0f766e?style=flat-square" alt="Release 3.1.0"></a>
     <img src="https://img.shields.io/badge/platform-Windows%20x64-334155?style=flat-square" alt="Platform: Windows x64">
   </p>
 
@@ -78,11 +78,14 @@ Get the latest release from [github.com/asworks-dev/Vault-Trade-Journal/releases
 
 | Release asset | What it is |
 | --- | --- |
-| `Vault-Trade-Journal-Setup-2.2.0.exe` | **Windows installer (EXE).** Per-user setup for Windows 10/11 x64. No administrator rights needed, and uninstalling keeps your journal data. |
-| `Vault-Trade-Journal-2.2.0-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
-| `Vault-Trade-Journal-2.2.0-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
-| `Vault-Trade-Journal-2.2.0-source.tar.gz` | **Source snapshot.** Clean `git archive` of tag `v2.2.0`; no `node_modules`, build output, local data or development files. |
-| `SHA256SUMS.txt` | **Checksums.** SHA-256 hashes for every file in the release, including the mobile app and mobile source. |
+| `Vault-Trade-Journal-Setup-2.3.0.exe` | **Windows installer (EXE).** Per-user setup for Windows 10/11 x64. No administrator rights needed, and uninstalling keeps your journal data. |
+| `Vault-Trade-Journal-2.3.0-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
+| `Vault-Trade-Journal-2.3.0-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
+| `Vault-Trade-Journal-2.3.0-source.tar.gz` | **Desktop source snapshot.** Clean `git archive` of tag `v3.1.0` (desktop app 2.3.0); no `node_modules`, build output, local data or development files. |
+| `Vault-Trade-Journal-Mobile-3.1.0.apk` | **Android app (APK).** Flutter build 3.1.0 (version code 4) for Android phones. |
+| `Vault-Trade-Journal-Mobile-3.1.0-source.tar.gz` | **Mobile source snapshot (tar.gz).** Clean `git archive` of `vault-trade-flutter/` at tag `v3.1.0`; unpack with `tar -xzf`. |
+| `Vault-Trade-Journal-Mobile-3.1.0-source.zip` | **Mobile source snapshot (ZIP for Windows).** The same `vault-trade-flutter/` tree as the tarball, zipped for Windows Explorer. |
+| `SHA256SUMS.txt` | **Checksums.** SHA-256 hashes for every file in the release, including the mobile app and both mobile source archives. |
 
 **First launch**
 
@@ -93,13 +96,13 @@ Get the latest release from [github.com/asworks-dev/Vault-Trade-Journal/releases
 The Windows builds are not code-signed, so SmartScreen may ask you to confirm the first launch. To check a download, compare its hash with `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\Vault-Trade-Journal-Setup-2.2.0.exe -Algorithm SHA256
-Get-FileHash .\Vault-Trade-Journal-2.2.0-win-x64.msi -Algorithm SHA256
+Get-FileHash .\Vault-Trade-Journal-Setup-2.3.0.exe -Algorithm SHA256
+Get-FileHash .\Vault-Trade-Journal-2.3.0-win-x64.msi -Algorithm SHA256
 ```
 
 ## Mobile app (Android)
 
-The Flutter phone app lives in [`vault-trade-flutter/`](vault-trade-flutter) and uses the same vault files and encrypted sync protocol as the desktop app. It has the desktop calendar with a week column and `1W/1L` day badges, week and month deep analysis, desktop-style PDF exports, the Playbook, all-time Analysis, Consistency map, Watchlist, phone reminders, backup and sync, and an obsidian dark theme.
+The Flutter phone app lives in [`vault-trade-flutter/`](vault-trade-flutter) and uses the same vault files and encrypted sync protocol as the desktop app. It has the desktop calendar with a week column and `1W/1L` day badges, week and month deep analysis, desktop-style PDF exports, the Playbook, all-time Analysis, Consistency map, Watchlist, phone reminders that arrive with the app closed or the phone locked, backup and LAN/QR sync, and an obsidian dark theme.
 
 <p align="center">
   <img src="vault-trade-flutter/docs/screenshots/journal-calendar.png" alt="Mobile journal calendar with week column and W/L badges" width="24%">
@@ -108,9 +111,10 @@ The Flutter phone app lives in [`vault-trade-flutter/`](vault-trade-flutter) and
   <img src="vault-trade-flutter/docs/screenshots/watchlist.png" alt="Mobile watchlist" width="24%">
 </p>
 
-- **Android APK:** [Vault-Trade-Journal-Mobile-3.0.0.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.0.0/Vault-Trade-Journal-Mobile-3.0.0.apk) (81.0 MB)
-- **Mobile source archive:** [Vault-Trade-Journal-Mobile-3.0.0-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.0.0/Vault-Trade-Journal-Mobile-3.0.0-source.tar.gz)
-- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.0.0/SHA256SUMS.txt)
+- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.0.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.0/Vault-Trade-Journal-Mobile-3.1.0.apk) (81.0 MB)
+- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.0-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.0/Vault-Trade-Journal-Mobile-3.1.0-source.tar.gz)
+- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.0-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.0/Vault-Trade-Journal-Mobile-3.1.0-source.zip)
+- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.0/SHA256SUMS.txt)
 - **Source and build steps:** [`vault-trade-flutter/README.md`](vault-trade-flutter/README.md)
 
 The APK is signed with the Flutter debug keystore. It installs on a phone but is not Play Store signed. Allow installs from this source on your phone when asked.
@@ -122,12 +126,12 @@ The APK is signed with the Flutter debug keystore. It installs on a phone but is
 - **Playbook & Rules.** Build a strategy library with a thesis, market profile, rule sections, a pre-trade checklist and reference screenshots. Create, edit, delete and share any strategy as a PDF.
 - **All-Time Analysis.** Review your full history or a 12-month, 90-day or 30-day window with net P&L, expectancy, drawdown, recovery factor, best and worst day, equity curve, outcome mix, monthly and weekday rhythm, streaks, R-multiple buckets and a symbol leaderboard. Export any range as a PDF.
 - **Watchlist.** Track stocks through Planned, Watching, Entered, Exited and Passed states with bias, session, catalyst, review date, entry/stop/take-profit/exit levels, triggers, notes and screenshots. Search, filter, sort, pin and export the list or a stock sheet as a PDF.
-- **Watchlist reminders.** Set a reminder on any stock with a local date, time and optional note. While the app is open on the computer, it checks the local clock and pops up a reminder (and a system notification when allowed) with the ticker, status, levels and your note. Reminders only fire while the app is running; the mobile app integration is specified in [docs/reminders.md](docs/reminders.md).
+- **Watchlist reminders.** Set a reminder on any stock with a local date, time and optional note. The desktop app checks the clock in its main process, keeps running in the notification-area tray when you close the window, and shows a native Windows notification even when the window is hidden; the phone app sends a local device notification at the set time even when the app is closed or the phone is locked. Both use the same five reminder fields, so a reminder set on one device syncs and backs up to the other. **Settings → Reminders & alerts → Test alert** checks desktop notifications; **Settings → Phone reminders** on the phone sends a test notification and opens the system notification settings when alerts are blocked. See [docs/reminders.md](docs/reminders.md).
 - **Consistency map.** A full-year activity heat map with previous and next year browsing, so your history keeps working year after year.
 - **Trade composer.** Record the signed result, symbol, entry price, stop loss, shares, percentage of the move captured, up to ten take-profit targets, entry and exit times and notes. The highest target is the exit price; leave risk/reward empty and it is calculated from entry, stop loss and the highest target. The journal uses a long-only trade model.
 - **Screenshots.** Attach multiple screenshots to a trade or reference image by file picker, drag and drop or paste (PNG, JPEG or WebP, up to 8 MB each). Open the full-screen gallery and move through images with the arrow keys.
-- **Backup & restore.** Use **Settings → Export ZIP** to save trades, strategies, watchlist items, settings and screenshots in one archive, and **Import ZIP** to bring them to another machine. Importing adds new items and never overwrites what is already there.
-- **Sync & QR invites.** Open **Sync** to find Vault Trade devices on the same network and pair only when both sides select each other. Open **QR** to show a single-use, five-minute invite or scan one with the in-app camera or a QR image. Vault data travels end to end encrypted (ECDH P-256, HKDF-SHA-256, AES-256-GCM); the QR code contains only the invite, never trades or screenshots. Secrets are wiped on completion, cancellation or expiry. See [docs/sync-protocol.md](docs/sync-protocol.md) for the protocol and security checklist, and [`scripts/sync-relay.mjs`](scripts/sync-relay.mjs) for the optional self-hosted relay for QR sync across networks.
+- **Backup & restore.** Use **Settings → Export ZIP** to save trades, strategies, watchlist items (including their reminder fields), settings and screenshots in one archive, and **Import ZIP** to bring them to another machine. Importing adds new items, keeps existing rows, and merges reminder fields on a stock that exists on both sides. **Settings → Backup & restore → Load sample data** fills a sample December 2026 (every weekday, 46 trades), three strategies and six watchlist stocks with notes and three upcoming reminders.
+- **Sync & QR invites.** Open **Sync** to find Vault Trade devices on the same network and pair only when both sides select each other. Open **QR** to show a single-use, five-minute invite or scan one with the in-app camera or a QR image. When a phone scans a phone invite with its system camera (`vaulttrade://pair`), the app opens its Sync approval screen, and when a phone approves a desktop invite the desktop app brings its sync window forward with a system notification. Vault data travels end to end encrypted (ECDH P-256, HKDF-SHA-256, AES-256-GCM); the QR code contains only the invite, never trades or screenshots. Secrets are wiped on completion, cancellation or expiry. See [docs/sync-protocol.md](docs/sync-protocol.md) for the protocol and security checklist, and [`scripts/sync-relay.mjs`](scripts/sync-relay.mjs) for the optional self-hosted relay for QR sync across networks.
 - **Light and dark themes.** A new journal opens in the light theme; the header switch remembers your choice. Display currency and Watchlist visibility are configurable in Settings.
 - **Keyboard and focus polish.** Visible focus rings, `Esc` to close drawers and dialogs, reduced-motion support and 44 px minimum hit targets on primary controls.
 
@@ -170,8 +174,8 @@ npm run verify    # source, documentation and build checks (run after npm run bu
 
 ```bash
 npm run make
-npm run source:archive   # release/Vault-Trade-Journal-2.2.0-source.tar.gz from git HEAD
-npm run checksums        # release/SHA256SUMS.txt for the EXE, MSI, ZIP and source archive
+npm run source:archive   # release/Vault-Trade-Journal-2.3.0-source.tar.gz from git HEAD
+npm run checksums        # release/SHA256SUMS.txt for the EXE, MSI, ZIP and desktop source archive (the published SHA256SUMS.txt also lists the mobile APK and mobile source archives)
 npm run verify
 node scripts/verify-release.mjs assets
 node scripts/verify-release.mjs runtime

@@ -9,6 +9,7 @@ import 'package:archive/archive.dart';
 
 import '../models/models.dart';
 import 'defaults.dart';
+import 'reminders.dart';
 import 'normalizers.dart';
 
 const String kVaultArchiveFormat = 'vault-trade.vault';
@@ -461,6 +462,14 @@ Future<VaultMergeOutcome> mergeVaultData({
   final watchlist = [...localWatchlist];
   for (final item in incoming.watchlist ?? const <WatchItem>[]) {
     if (existingWatchIds.contains(item.id)) {
+      // The local row keeps its fields, but a reminder that exists on only
+      // one side (e.g. a time set on the phone) is filled in here too.
+      final index = watchlist.indexWhere((w) => w.id == item.id);
+      if (index >= 0) {
+        final current = watchlist[index];
+        final merged = mergeReminderFields(current, item);
+        if (!identical(merged, current)) watchlist[index] = merged;
+      }
       skipped++;
       continue;
     }

@@ -3,12 +3,14 @@
 // Licensed under the GNU General Public License v3.0 only. See LICENSE.
 // Made by AS Works.
 import 'dart:async';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/vault_controller.dart';
+import '../services/system_insets.dart';
 import '../theme/tokens.dart';
 import 'all_time_analysis_screen.dart';
 import 'consistency_screen.dart';
@@ -117,7 +119,19 @@ class _MorphNavState extends State<_MorphNav> {
   VaultController get controller => widget.controller;
 
   @override
+  void initState() {
+    super.initState();
+    SystemInsets.instance.addListener(_onSystemInsets);
+    SystemInsets.instance.start();
+  }
+
+  void _onSystemInsets() {
+    if (mounted) setState(() {});
+  }
+
+  @override
   void dispose() {
+    SystemInsets.instance.removeListener(_onSystemInsets);
     _holdTimer?.cancel();
     super.dispose();
   }
@@ -168,9 +182,19 @@ class _MorphNavState extends State<_MorphNav> {
     final reduce = context.reduceMotion;
     final entries = _entries;
     final activeTab = controller.tab;
-    return SafeArea(
-      top: false,
-      minimum: const EdgeInsets.fromLTRB(14, 0, 14, 10),
+    // System navigation insets: take the largest of Flutter's padding and the
+    // Android window's real insets, so the pill never sits under the Samsung
+    // three-button navigation bar on Android 15/16 edge-to-edge builds.
+    final mq = MediaQuery.of(context);
+    final nativeInsets = SystemInsets.instance;
+    final keyboardOpen = mq.viewInsets.bottom > 0;
+    final bottomInset = keyboardOpen
+        ? 0.0
+        : [mq.padding.bottom, mq.viewPadding.bottom, nativeInsets.bottom].reduce(math.max);
+    final leftInset = [mq.padding.left, mq.viewPadding.left, nativeInsets.left].reduce(math.max);
+    final rightInset = [mq.padding.right, mq.viewPadding.right, nativeInsets.right].reduce(math.max);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(14 + leftInset, 0, 14 + rightInset, 10 + bottomInset),
       child: Align(
         alignment: Alignment.center,
         heightFactor: 1,

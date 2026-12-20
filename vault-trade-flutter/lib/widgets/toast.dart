@@ -2,10 +2,13 @@
 // Copyright (c) 2026 AS Works.
 // Licensed under the GNU General Public License v3.0 only. See LICENSE.
 // Made by AS Works.
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/vault_controller.dart';
 import '../models/models.dart';
+import '../services/system_insets.dart';
 import '../theme/tokens.dart';
 import 'ui.dart';
 
@@ -24,10 +27,14 @@ class VaultToastHost extends StatelessWidget {
       builder: (context, _) {
         final toast = controller.toast;
         final depth = routeDepth.value;
-        final bottom = MediaQuery.viewInsetsOf(context).bottom +
-            MediaQuery.paddingOf(context).bottom +
-            16 +
-            (depth <= 1 ? 86 : 18);
+        final mq = MediaQuery.of(context);
+        final keyboard = mq.viewInsets.bottom;
+        // Keep toasts above the system navigation bar even when Flutter's
+        // reported padding is smaller than the Android window insets.
+        final safeBottom = keyboard > 0
+            ? mq.padding.bottom
+            : [mq.padding.bottom, SystemInsets.instance.bottom].reduce(math.max);
+        final bottom = keyboard + safeBottom + 16 + (depth <= 1 ? 86 : 18);
         return Positioned(
           left: 14,
           right: 14,

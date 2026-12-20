@@ -8,6 +8,7 @@
    Journal-only build: no broker, strategy, screener or recovery contracts. */
 
 import type { Strategy } from './playbook';
+import type { ReminderFiredEvent } from './reminders';
 import type { SyncState } from './syncState';
 import type { VaultFolderPayload, VaultTransferResult } from './vaultTransfer';
 import type { WatchItem } from './watchlist';
@@ -115,4 +116,10 @@ export interface VaultApi {
   syncGetState(): Promise<SyncState>;
   /** Subscribes to sync state updates; returns the unsubscribe function. */
   onSyncState(listener: (state: SyncState) => void): () => void;
+  /** Subscribes to reminders fired by the main process; returns the unsubscribe function. */
+  onReminderFired(listener: (event: ReminderFiredEvent) => void): () => void;
+  /** Shows a test reminder notification through the real alert path. */
+  showTestReminder(): Promise<{ ok: boolean; error?: string }>;
+  /** Loads the built-in sample vault (December 2026, 3 strategies, 6 stocks). */
+  loadDemoData(): Promise<VaultTransferResult>;
 }

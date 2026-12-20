@@ -13,6 +13,11 @@
         android:label="Vault Trade Journal"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
+        <!-- Referenced here so release resource optimization keeps the white
+             notification icon that Dart looks up by name (ic_stat_vt). -->
+        <meta-data
+            android:name="com.vaulttrade.NOTIFICATION_ICON"
+            android:resource="@drawable/ic_stat_vt" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
@@ -33,6 +38,13 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>
                 <category android:name="android.intent.category.LAUNCHER"/>
+            </intent-filter>
+            <!-- Sync invites (vaulttrade://pair?…) opened from the phone camera or a link. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW"/>
+                <category android:name="android.intent.category.DEFAULT"/>
+                <category android:name="android.intent.category.BROWSABLE"/>
+                <data android:scheme="vaulttrade" android:host="pair"/>
             </intent-filter>
         </activity>
         <receiver android:exported="false" android:name="com.dexterous.flutterlocalnotifications.ScheduledNotificationReceiver" />

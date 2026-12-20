@@ -10,6 +10,8 @@ import 'data/vault_backend.dart';
 import 'data/vault_controller.dart';
 import 'screens/splash_screen.dart';
 import 'screens/shell.dart';
+import 'screens/sync_screen.dart';
+import 'services/deep_link_service.dart';
 import 'theme/tokens.dart';
 import 'widgets/toast.dart';
 
@@ -30,6 +32,8 @@ class _VaultTradeAppState extends State<VaultTradeApp> {
   late final VaultController _controller;
   late final ValueNotifier<int> _routeDepth;
   late final NavigatorObserver _routeObserver;
+  final GlobalKey<NavigatorState> _navigatorKey = GlobalKey<NavigatorState>();
+  String? _pendingInvite;
 
   @override
   void initState() {
@@ -37,11 +41,45 @@ class _VaultTradeAppState extends State<VaultTradeApp> {
     _routeDepth = ValueNotifier<int>(0);
     _routeObserver = _RouteDepthObserver(_routeDepth);
     _controller = VaultController(widget.backend ?? createVaultBackend());
+    _controller.addListener(_onControllerChanged);
     _controller.init();
+    // A sync invite opened from the phone camera (vaulttrade://pair?…) lands here.
+    DeepLinkService.instance.listen(_openInvite);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      final link = await DeepLinkService.instance.initialLink();
+      if (link != null && mounted) _openInvite(link);
+    });
+  }
+
+  void _onControllerChanged() {
+    final pending = _pendingInvite;
+    if (pending == null) return;
+    if (_controller.loading || _controller.bootError != null || !_controller.syncReady) return;
+    _pendingInvite = null;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _openInvite(pending);
+    });
+  }
+
+  void _openInvite(String link) {
+    if (link.trim().isEmpty) return;
+    if (_controller.loading || _controller.bootError != null || !_controller.syncReady) {
+      _pendingInvite = link;
+      return;
+    }
+    final navigator = _navigatorKey.currentState;
+    if (navigator == null) {
+      _pendingInvite = link;
+      return;
+    }
+    navigator.push(MaterialPageRoute<void>(
+      builder: (_) => SyncScreen(controller: _controller, initialInvite: link),
+    ));
   }
 
   @override
   void dispose() {
+    _controller.removeListener(_onControllerChanged);
     _controller.dispose();
     _routeDepth.dispose();
     super.dispose();
@@ -57,6 +95,7 @@ class _VaultTradeAppState extends State<VaultTradeApp> {
             : VaultPalette.of(_controller.settings.isDark);
         return MaterialApp(
           title: kAppName,
+          navigatorKey: _navigatorKey,
           debugShowCheckedModeBanner: false,
           theme: buildVaultTheme(VaultPalette.light),
           darkTheme: buildVaultTheme(VaultPalette.dark),

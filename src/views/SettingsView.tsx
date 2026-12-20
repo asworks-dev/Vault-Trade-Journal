@@ -7,6 +7,7 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import {
   ArrowLeftRight,
+  BellRing,
   Check,
   ChevronDown,
   Coins,
@@ -14,11 +15,13 @@ import {
   FolderOpen,
   Moon,
   Search,
+  Sparkles,
   Sun,
   Upload,
 } from 'lucide-react';
 import { currencyFor, searchCurrencies } from '../../shared/currencies';
 import { Modal } from '../components/Overlay';
+import { getApi } from '../services/api';
 import { readDroppedVaultFolder, readDroppedZipBase64 } from '../services/folderDrop';
 import { useVault } from '../store';
 
@@ -222,6 +225,30 @@ export function SettingsView() {
   const screenshots = screenshotUrls.size;
   const hasVaultData = journal.trades.length > 0 || strategies.length > 0 || watchlist.length > 0;
   const [importOpen, setImportOpen] = useState(false);
+  const [demoBusy, setDemoBusy] = useState(false);
+
+  const testReminder = async () => {
+    try {
+      const result = await getApi().showTestReminder();
+      if (result.ok) {
+        actions.notify('Test reminder sent — check your system notifications.', 'success');
+      } else {
+        actions.notify(result.error ?? 'The test reminder could not be shown.', 'error');
+      }
+    } catch (error) {
+      actions.notify(error instanceof Error ? error.message : String(error), 'error');
+    }
+  };
+
+  const loadSample = async () => {
+    if (demoBusy) return;
+    setDemoBusy(true);
+    try {
+      await actions.loadDemoData();
+    } finally {
+      setDemoBusy(false);
+    }
+  };
 
   return (
     <div className="page settings-page">
@@ -288,6 +315,26 @@ export function SettingsView() {
           <p className="fineprint settings-watchlist-note">
             On by default for the fifth sidebar slot. Turn it off and the page leaves the sidebar;
             nothing in watchlist.json is deleted.
+          </p>
+        </section>
+
+        <section className="card">
+          <header className="card-head">
+            <div>
+              <h2>Reminders &amp; alerts</h2>
+              <p>
+                Watchlist reminders fire at their set time while Vault Trade is running, including
+                when the window is closed to the tray. A system notification and an in-app popup
+                both appear; the tray menu has Quit when you want to stop reminders.
+              </p>
+            </div>
+            <button type="button" className="btn btn-secondary btn-sm" onClick={() => void testReminder()}>
+              <BellRing size={13} /> Test alert
+            </button>
+          </header>
+          <p className="fineprint">
+            If no alert appears, open Windows Settings → System → Notifications and turn on
+            notifications for Vault Trade Journal.
           </p>
         </section>
 
@@ -387,10 +434,21 @@ export function SettingsView() {
               <Upload size={14} />
               Import ZIP
             </button>
+            <button
+              type="button"
+              className="btn btn-secondary"
+              onClick={() => void loadSample()}
+              disabled={demoBusy}
+              title="Adds every weekday of December 2026, 3 strategies and 6 watchlist stocks with reminders"
+            >
+              <Sparkles size={14} /> {demoBusy ? 'Loading…' : 'Load sample data'}
+            </button>
           </div>
           <p className="fineprint transfer-note">
             The ZIP holds journal.json, strategies.json, watchlist.json, settings.json and the
-            screenshots folder. Importing adds new items and never overwrites what is already here.
+            screenshots folder. Importing adds new items and fills in reminder fields for stocks
+            already here; every other field of an existing item is kept. Sample data adds December
+            2026 trades, 3 strategies and 6 watchlist stocks (3 with upcoming reminders).
           </p>
         </section>
 
