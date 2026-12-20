@@ -6,10 +6,12 @@ import 'package:material_ui/material_ui.dart';
 
 import '../app_info.dart';
 import '../data/vault_controller.dart';
+import '../logic/all_time_analysis.dart';
 import '../logic/currencies.dart';
 import '../logic/format.dart';
 import '../theme/tokens.dart';
 import '../widgets/ui.dart';
+import 'backup_screen.dart';
 
 /// Settings (page 6): appearance, preferences, backup & reports, unboxed vault
 /// summary with a quiet fact ledger, about, and the licence sheet. Sync lives
@@ -117,6 +119,142 @@ class SettingsScreen extends StatelessWidget {
       ),
     );
     search.dispose();
+  }
+
+  void _openBackup(BuildContext context) {
+    Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => BackupScreen(controller: controller)));
+  }
+
+  String _rangeHint(AnalysisRange range) => switch (range) {
+        AnalysisRange.all => 'Every trade in the journal',
+        AnalysisRange.m12 => 'Rolling 12 months',
+        AnalysisRange.d90 => 'Rolling 90 days',
+        AnalysisRange.d30 => 'Rolling 30 days',
+      };
+
+  Future<void> _pickAnalysisRange(BuildContext context) async {
+    await showVaultSheet<void>(
+      context: context,
+      builder: (ctx) {
+        final p = ctx.vp;
+        return VaultSheet(
+          title: 'Share analysis as PDF',
+          scrollable: false,
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10, top: 2),
+                child: Text('Pick the lookback window for the analysis report.', style: ctx.sans(size: 11.5, weight: FontWeight.w500, color: p.muted)),
+              ),
+              for (final range in AnalysisRange.values)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 7),
+                  child: Pressable(
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      controller.shareAnalysisPdf(range);
+                    },
+                    semanticLabel: 'Share ${range.label} analysis as PDF',
+                    excludeSemantics: true,
+                    pressedScale: 0.98,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                      decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.border)),
+                      child: Row(
+                        children: [
+                          Icon(Icons.file_download_outlined, size: 18, color: p.accent),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(range.label, style: ctx.sans(size: 13.5, weight: FontWeight.w700, color: p.ink, height: 1.2)),
+                                const SizedBox(height: 2),
+                                Text(_rangeHint(range), style: ctx.sans(size: 11, weight: FontWeight.w500, color: p.muted, height: 1.3)),
+                              ],
+                            ),
+                          ),
+                          Icon(Icons.chevron_right_rounded, size: 16, color: p.faint),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _pickStrategyPdf(BuildContext context) async {
+    await showVaultSheet<void>(
+      context: context,
+      builder: (ctx) {
+        final p = ctx.vp;
+        final strategies = controller.strategies;
+        return VaultSheet(
+          title: 'Share a strategy as PDF',
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10, top: 2),
+                child: Text('Pick a strategy from the playbook to export as a PDF.', style: ctx.sans(size: 11.5, weight: FontWeight.w500, color: p.muted)),
+              ),
+              if (strategies.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 18),
+                  child: Text('No strategies in the playbook yet. Add one in Playbook, then share it here.', textAlign: TextAlign.center, style: ctx.sans(size: 12.5, weight: FontWeight.w500, color: p.muted, height: 1.45)),
+                )
+              else
+                for (final strategy in strategies)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: 7),
+                    child: Pressable(
+                      onTap: () {
+                        Navigator.of(ctx).pop();
+                        controller.sharePlaybookPdf(strategy);
+                      },
+                      semanticLabel: 'Share ${strategy.displayName} as PDF',
+                      excludeSemantics: true,
+                      pressedScale: 0.98,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                        decoration: BoxDecoration(color: p.surface, borderRadius: BorderRadius.circular(12), border: Border.all(color: p.border)),
+                        child: Row(
+                          children: [
+                            Icon(Icons.file_download_outlined, size: 18, color: p.accent),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(strategy.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: ctx.sans(size: 13.5, weight: FontWeight.w700, color: p.ink, height: 1.2)),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    strategy.thesis.trim().isEmpty ? 'No thesis yet' : strategy.thesis.trim(),
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: ctx.sans(size: 11, weight: FontWeight.w500, color: p.muted, height: 1.3),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            Icon(Icons.chevron_right_rounded, size: 16, color: p.faint),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   void _openLicence(BuildContext context) {
@@ -286,25 +424,39 @@ class SettingsScreen extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           const SizedBox(height: 20),
-                          const _SecHead('Backup & Reports', sub: 'Full vault ZIP includes all 4 JSON files and chart screenshots'),
+                          const _SecHead('Backup & Reports', sub: 'One vault backup, plus PDF reports for analysis, strategies & watchlist'),
                           _Ledger(children: [
                             _SetRow(
-                              icon: Icons.archive_outlined,
-                              title: controller.exporting ? 'Preparing archive…' : 'Export full vault',
-                              subtitle: 'ZIP backup of journal, playbook, watchlist & media',
-                              trailing: controller.exporting
+                              icon: Icons.backup_outlined,
+                              title: 'Backup',
+                              subtitle: '${controller.trades.length} trades · ${controller.strategies.length} strategies · ${controller.watchlist.length} stocks · export, import & sample data',
+                              trailing: controller.exporting || controller.importing
                                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                                   : Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
-                              onTap: controller.exporting ? null : controller.exportVault,
+                              onTap: controller.exporting || controller.importing ? null : () => _openBackup(context),
                             ),
                             _SetRow(
-                              icon: Icons.unarchive_outlined,
-                              title: controller.importing ? 'Merging backup…' : 'Import & merge backup',
-                              subtitle: 'Restores missing rows while keeping newer local entries',
-                              trailing: controller.importing
+                              icon: Icons.file_download_outlined,
+                              title: 'Share all-time analysis as PDF',
+                              subtitle: 'Full-history analysis report',
+                              trailing: controller.pdfBusy
                                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                                   : Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
-                              onTap: controller.importing ? null : controller.importVault,
+                              onTap: controller.pdfBusy ? null : () => controller.shareAnalysisPdf(AnalysisRange.all),
+                            ),
+                            _SetRow(
+                              icon: Icons.file_download_outlined,
+                              title: 'Share analysis by range',
+                              subtitle: 'Choose all time, 12 months, 90 days or 30 days',
+                              trailing: Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
+                              onTap: controller.pdfBusy ? null : () => _pickAnalysisRange(context),
+                            ),
+                            _SetRow(
+                              icon: Icons.file_download_outlined,
+                              title: 'Share a strategy as PDF',
+                              subtitle: controller.strategies.isEmpty ? 'No strategies in the playbook yet' : 'Pick one of ${controller.strategies.length} strateg${controller.strategies.length == 1 ? 'y' : 'ies'} to export',
+                              trailing: Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
+                              onTap: controller.pdfBusy || controller.strategies.isEmpty ? null : () => _pickStrategyPdf(context),
                             ),
                             _SetRow(
                               icon: Icons.file_download_outlined,
@@ -438,7 +590,7 @@ class _Ledger extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = context.vp;
     return Container(
-      decoration: BoxDecoration(border: Border.symmetric(vertical: BorderSide(color: p.border))),
+      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border), bottom: BorderSide(color: p.border))),
       child: Column(
         children: [
           for (var i = 0; i < children.length; i++)

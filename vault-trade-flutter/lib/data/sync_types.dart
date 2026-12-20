@@ -7,7 +7,7 @@ import 'package:flutter/foundation.dart';
 import '../logic/sync_protocol.dart';
 
 export '../logic/sync_protocol.dart'
-    show SyncApplied, SyncApplyInput, SyncProgress, SyncResultSummary, syncSummaryMessage;
+    show SyncApplied, SyncApplyInput, SyncConflict, SyncProgress, SyncResultSummary, syncSummaryMessage;
 
 class SyncPeerInfo {
   const SyncPeerInfo({
@@ -51,6 +51,7 @@ class SyncState {
     this.held = false,
     this.isTransferring = false,
     this.selectedPeerId,
+    this.conflicts = const [],
   });
 
   final String? mode;
@@ -70,6 +71,9 @@ class SyncState {
   final bool held;
   final bool isTransferring;
   final String? selectedPeerId;
+
+  /// Sections where both devices hold data and the user must choose a side.
+  final List<SyncConflict> conflicts;
 
   bool get isActive => phase != 'idle' && phase != 'done' && phase != 'cancelled' && phase != 'expired' && phase != 'error';
 
@@ -97,6 +101,7 @@ class SyncState {
     bool? held,
     bool? isTransferring,
     Object? selectedPeerId = _unset,
+    List<SyncConflict>? conflicts,
   }) =>
       SyncState(
         mode: mode == _unset ? this.mode : mode as String?,
@@ -116,6 +121,7 @@ class SyncState {
         held: held ?? this.held,
         isTransferring: isTransferring ?? this.isTransferring,
         selectedPeerId: selectedPeerId == _unset ? this.selectedPeerId : selectedPeerId as String?,
+        conflicts: conflicts ?? this.conflicts,
       );
 }
 
@@ -133,6 +139,10 @@ abstract class SyncEngine extends ChangeNotifier {
   Future<void> startQrHost({required bool syncSettings});
   Future<void> scanQr(String payload);
   Future<void> confirmGuest(bool accept);
+
+  /// Answers a `conflict` phase prompt with `'local'` or `'remote'` for each
+  /// conflicted section (`'journal'`, `'strategies'`, `'watchlist'`).
+  Future<void> resolveConflicts(Map<String, String> choices);
   Future<void> cancel();
   Future<void> reset();
   Future<void> disposeEngine();

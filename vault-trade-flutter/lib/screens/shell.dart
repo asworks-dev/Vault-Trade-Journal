@@ -74,9 +74,9 @@ class _ShellScreenState extends State<ShellScreen> {
             index: controller.tab,
             children: [
               JournalScreen(controller: controller),
-              PlaybookScreen(controller: controller),
               AllTimeAnalysisScreen(controller: controller),
               ConsistencyScreen(controller: controller),
+              PlaybookScreen(controller: controller),
               if (showWatch) WatchlistScreen(controller: controller) else const SizedBox.shrink(),
             ],
           ),
@@ -98,9 +98,9 @@ class _NavEntry {
 const Curve _navCurve = Cubic(0.23, 1, 0.32, 1);
 
 /// V5 pill-morph capsule: the active tab expands (flex 2.35) into an accent
-/// pill with icon and label; idle tabs keep the icon and a 3px dot. Holding an
-/// idle tab peeks its label above the bar and double-tapping the active tab
-/// pins every label under its icon.
+/// pill with icon and label; idle tabs show only their icon. Holding an idle
+/// tab peeks its label above the bar and double-tapping the active tab pins
+/// every label under its icon.
 class _MorphNav extends StatefulWidget {
   const _MorphNav({required this.controller});
   final VaultController controller;
@@ -124,9 +124,9 @@ class _MorphNavState extends State<_MorphNav> {
 
   List<_NavEntry> get _entries => [
         const _NavEntry(icon: Icons.edit_note_rounded, activeIcon: Icons.edit_note_rounded, label: 'Journal', tab: 0),
-        const _NavEntry(icon: Icons.menu_book_rounded, activeIcon: Icons.menu_book_rounded, label: 'Playbook', tab: 1),
-        const _NavEntry(icon: Icons.bar_chart_rounded, activeIcon: Icons.bar_chart_rounded, label: 'Analysis', tab: 2),
-        const _NavEntry(icon: Icons.grid_view_rounded, activeIcon: Icons.grid_view_rounded, label: 'Consistency', tab: 3),
+        const _NavEntry(icon: Icons.bar_chart_rounded, activeIcon: Icons.bar_chart_rounded, label: 'Analysis', tab: 1),
+        const _NavEntry(icon: Icons.grid_view_rounded, activeIcon: Icons.grid_view_rounded, label: 'Consistency', tab: 2),
+        const _NavEntry(icon: Icons.menu_book_rounded, activeIcon: Icons.menu_book_rounded, label: 'Playbook', tab: 3),
         if (controller.settings.watchlist)
           const _NavEntry(icon: Icons.star_outline_rounded, activeIcon: Icons.star_rounded, label: 'Watchlist', tab: 4),
       ];
@@ -317,15 +317,7 @@ class _MorphNavState extends State<_MorphNav> {
         ],
       );
     } else {
-      content = Column(
-        mainAxisSize: MainAxisSize.min,
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(entry.icon, size: 20, color: fg),
-          const SizedBox(height: 3),
-          Container(width: 3, height: 3, decoration: BoxDecoration(color: p.faint.withValues(alpha: 0.8), shape: BoxShape.circle)),
-        ],
-      );
+      content = Icon(entry.icon, size: 20, color: fg);
     }
     return Semantics(
       button: true,

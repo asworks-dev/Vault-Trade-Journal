@@ -541,7 +541,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> {
                           excludeSemantics: true,
                           child: Container(
                             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                            decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(10)),
+                            decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(16)),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
@@ -813,10 +813,10 @@ class _FormBar extends StatelessWidget {
                 constraints: const BoxConstraints(minWidth: 64),
                 padding: const EdgeInsets.symmetric(horizontal: 15),
                 alignment: Alignment.center,
-                decoration: BoxDecoration(color: onSave == null ? p.accent.withValues(alpha: 0.5) : p.accent, borderRadius: BorderRadius.circular(10)),
+                decoration: BoxDecoration(color: onSave == null ? p.accent.withValues(alpha: 0.5) : p.accent, borderRadius: BorderRadius.circular(18)),
                 child: saving
                     ? SizedBox(width: 15, height: 15, child: CircularProgressIndicator(strokeWidth: 2, color: p.onAccent))
-                    : Text('Done', style: context.sans(size: 13, weight: FontWeight.w800, color: p.onAccent, height: 1.1)),
+                    : Text('Done', style: context.sans(size: 13, weight: FontWeight.w700, color: p.onAccent, height: 1.1)),
               ),
             ),
           ),

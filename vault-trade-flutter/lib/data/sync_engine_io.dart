@@ -91,6 +91,7 @@ class IoSyncEngine extends SyncEngine {
   String? _relayAuth;
   int _requestCount = 0;
   int _selectCount = 0;
+  Completer<Map<String, String>>? _conflictCompleter;
 
   // ------------------------------------------------------------- lifecycle
 
@@ -100,7 +101,14 @@ class IoSyncEngine extends SyncEngine {
     notifyListeners();
   }
 
+  void _abortConflictPrompt() {
+    final pending = _conflictCompleter;
+    _conflictCompleter = null;
+    if (pending != null && !pending.isCompleted) pending.complete(const {'abort': '1'});
+  }
+
   Future<void> _teardown({bool keepState = true}) async {
+    _abortConflictPrompt();
     _beaconTimer?.cancel();
     _beaconTimer = null;
     _pruneTimer?.cancel();
@@ -154,6 +162,7 @@ class IoSyncEngine extends SyncEngine {
         held: false,
         peers: const [],
         selectedPeerId: null,
+        conflicts: const [],
       ));
     }
   }
@@ -167,6 +176,7 @@ class IoSyncEngine extends SyncEngine {
       progress: null,
       isTransferring: false,
       held: false,
+      conflicts: const [],
     ));
     unawaited(_teardown());
   }
@@ -1019,8 +1029,8 @@ class IoSyncEngine extends SyncEngine {
       token: token,
       transcript: transcript,
       buildLocal: (syncSettings) => context.buildLocal(syncSettings),
-      commit: ({required docs, required media, required remoteManifest, required syncSettings}) async {
-        final applied = await context.applyIncoming(SyncApplyInput(docs: docs, media: media, remoteManifest: remoteManifest));
+      commit: ({required docs, required media, required remoteManifest, required syncSettings, Map<String, String> choices = const {}}) async {
+        final applied = await context.applyIncoming(SyncApplyInput(docs: docs, media: media, remoteManifest: remoteManifest, choices: choices));
         _responderApplied = applied;
         return applied;
       },
@@ -1061,8 +1071,36 @@ class IoSyncEngine extends SyncEngine {
       held: false,
       qrPayload: null,
       expiresAtMs: null,
+      conflicts: const [],
     ));
     unawaited(_teardown());
+  }
+
+  /// Shows the per-section conflict prompt and waits for [resolveConflicts].
+  Future<Map<String, String>> _askConflicts(List<SyncConflict> conflicts, String peerName) async {
+    _abortConflictPrompt();
+    final completer = Completer<Map<String, String>>();
+    _conflictCompleter = completer;
+    _emit(_state.copyWith(
+      phase: 'conflict',
+      conflicts: conflicts,
+      progress: null,
+      message: 'Choose what to keep in each section for $peerName.',
+      nowMs: _now(),
+    ));
+    final choices = await completer.future;
+    if (_state.phase == 'conflict') {
+      _emit(_state.copyWith(phase: 'transferring', conflicts: const [], message: 'Transfer in progress…'));
+    }
+    return choices;
+  }
+
+  @override
+  Future<void> resolveConflicts(Map<String, String> choices) async {
+    final pending = _conflictCompleter;
+    if (pending == null || pending.isCompleted) return;
+    _conflictCompleter = null;
+    pending.complete(Map<String, String>.from(choices));
   }
 
   Future<void> _runInitiatorFlow(SyncChannel channel, String peerName, bool syncSettings, String settingsMode) async {
@@ -1078,7 +1116,12 @@ class IoSyncEngine extends SyncEngine {
         buildLocal: () => context.buildLocal(syncSettings),
         applyIncoming: context.applyIncoming,
         onProgress: (progress) => _emit(_state.copyWith(progress: progress, nowMs: _now())),
+        resolveConflicts: _askConflicts,
       );
+      if (_state.phase == 'cancelled') {
+        await _teardown();
+        return;
+      }
       _emit(_state.copyWith(
         phase: 'done',
         result: summary,
@@ -1089,9 +1132,14 @@ class IoSyncEngine extends SyncEngine {
         held: false,
         qrPayload: null,
         expiresAtMs: null,
+        conflicts: const [],
       ));
       await _teardown();
     } catch (error) {
+      if (_state.phase == 'cancelled') {
+        await _teardown();
+        return;
+      }
       try {
         await channel.call('s', 'abort', {}).timeout(const Duration(milliseconds: 600));
       } catch (_) {}
@@ -1139,6 +1187,7 @@ class IoSyncEngine extends SyncEngine {
   @override
   Future<void> cancel() async {
     final phase = _state.phase;
+    _abortConflictPrompt();
     if (!['idle', 'done', 'expired', 'error', 'cancelled'].contains(phase)) {
       if (_mode == 'lan' && _sessionCipher != null && _pairing && device.id.compareTo(_peerCreds?.device.id ?? '') < 0) {
         final creds = _peerCreds;
@@ -1177,6 +1226,7 @@ class IoSyncEngine extends SyncEngine {
       progress: null,
       isTransferring: false,
       held: false,
+      conflicts: const [],
     ));
     await _teardown();
   }

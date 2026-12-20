@@ -212,7 +212,7 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                           onTap: () => controller.toggleWatchPin(item.id),
                         ),
                         IconBtn(
-                          icon: Icons.picture_as_pdf_outlined,
+                          icon: Icons.file_download_outlined,
                           semanticLabel: 'Share stock as PDF',
                           size: 38,
                           iconSize: 19,
@@ -386,8 +386,8 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                                       height: 44,
                                       decoration: BoxDecoration(
                                         color: p.accentSoft,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(color: p.accent.withValues(alpha: 0.35)),
+                                        shape: BoxShape.circle,
+                                        border: Border.all(color: p.accent.withValues(alpha: 0.3)),
                                       ),
                                       alignment: Alignment.center,
                                       child: Icon(Icons.add_rounded, size: 21, color: p.accent),
@@ -473,10 +473,10 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                                       alignment: Alignment.center,
                                       decoration: BoxDecoration(
                                         color: p.accentSoft,
-                                        borderRadius: BorderRadius.circular(12),
-                                        border: Border.all(color: p.accent.withValues(alpha: 0.35)),
+                                        borderRadius: BorderRadius.circular(22),
+                                        border: Border.all(color: p.accent.withValues(alpha: 0.3)),
                                       ),
-                                      child: Text('Post', style: context.sans(size: 12.5, weight: FontWeight.w800, color: p.accent, height: 1.1)),
+                                      child: Text('Post', style: context.sans(size: 12.5, weight: FontWeight.w700, color: p.accent, height: 1.1)),
                                     ),
                                   ),
                                 ),
@@ -652,8 +652,9 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: VaultButton(
-                            label: controller.pdfBusy ? 'Preparing…' : 'Share PDF',
-                            icon: Icons.picture_as_pdf_outlined,
+                            label: controller.pdfBusy ? 'Preparing…' : 'PDF',
+                            semanticLabel: 'Share stock as PDF',
+                            icon: Icons.file_download_outlined,
                             variant: VaultButtonVariant.primary,
                             expand: true,
                             busy: controller.pdfBusy,
@@ -682,8 +683,8 @@ InputDecoration _inlineDecoration(VaultPalette p, String hint) => InputDecoratio
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
       filled: true,
       fillColor: p.surface,
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.borderStrong.withValues(alpha: p.isDark ? 0.85 : 1))),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(12), borderSide: BorderSide(color: p.accent, width: 1.5)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.borderStrong.withValues(alpha: p.isDark ? 0.85 : 1))),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(16), borderSide: BorderSide(color: p.accent, width: 1.5)),
     );
 
 class _Level extends StatelessWidget {

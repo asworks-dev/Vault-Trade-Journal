@@ -212,8 +212,9 @@ async function main() {
     await ab(['reload']);
     await waitForText('Your first trade starts here', 30000);
     assert((await pageHas('Journal')) && (await pageHas('Sync')) && (await pageHas('Settings')), 'journal top bar shows the page title, Sync and the Settings gear');
-    assert((await pageHas('WIN RATE')) && (await pageHas('FACTOR')) && (await pageHas('AVG WIN')) && (await pageHas('AVG LOSS')), 'empty journal shows the hairline stat strip');
+    assert((await pageHas('Win rate')) && (await pageHas('Factor')) && (await pageHas('Avg win')) && (await pageHas('Avg loss')), 'empty journal shows the hairline stat strip');
     assert((await pageHas('Log trade')) && (await pageHas('Tap + to log your first entry')), 'empty journal shows the first-run prompt and Log trade action');
+    assert((await pageHas('Vault Trade Journal')) && (await pageHas('Load sample vault')), 'journal top bar carries the app name and the empty state offers Load sample vault');
     const navSnap = (await snapshotLines()).join('\n');
     assert(['Journal', 'Playbook', 'Analysis', 'Consistency', 'Watchlist'].every((tab) => navSnap.includes(`button "${tab}"`)), 'morph capsule exposes all five tabs');
     report.push(await shot('01-journal-empty.png'));
@@ -252,16 +253,27 @@ async function main() {
     await clickButton('Back');
     await waitForText('+$156.00', 10000);
     await sleep(800);
-    assert((await pageHas('December 2026 · 1 tr')) && (await pageHas('WIN RATE')), 'journal shows the saved trade in the month hero');
+    assert((await pageHas('December 2026 · 1 tr')) && (await pageHas('Win rate')), 'journal shows the saved trade in the month hero');
     report.push(await shot('04-journal-one-trade.png'));
-    await sleep(2600);
+    await sleep(600);
+
+    // ---- The trade just added in Journal appears on the other tabs ----
+    await clickButton('Analysis');
+    await waitForText('+$156.00', 10000);
+    assert((await pageHas('1 tr')) && (await pageHas('Scorecard')), 'trade added in Journal appears in Analysis (+$156.00, 1 trade)');
+    await clickButton('Consistency');
+    await waitForText('1 trade · 1 trading day', 10000);
+    assert((await pageHas('+$156.00')) && (await pageHas('100%')), 'the same trade appears in Consistency (+$156.00, 1 trade, 100% win rate)');
+    await clickButton('Journal');
+    await waitForText('+$156.00', 10000);
+    await sleep(2200);
 
     // ---- Seed the demo vault for the populated views ----
     await evalJs(seedScript());
     await ab(['reload']);
     await waitFor('flutter semantics tree after seed', () => evalBool("document.querySelectorAll('flt-semantics').length > 15"), 30000);
     await waitForText('+$915.45', 20000);
-    assert((await pageHas('December 2026 · 8 tr · 5W/3L')) && (await pageHas('WIN RATE')) && (await pageHas('FACTOR')), 'seeded journal shows the month hero and metrics');
+    assert((await pageHas('December 2026 · 8 tr · 5W/3L')) && (await pageHas('Win rate')) && (await pageHas('Factor')), 'seeded journal shows the month hero and metrics');
     report.push(await shot('05-journal-top.png'));
 
     // Calendar rollups and deep analysis.
@@ -281,10 +293,21 @@ async function main() {
     await sleep(500);
     assert((await pageHas('Month analysis')) && (await pageHas('Cumulative P&L')) && (await pageHas('Win / loss')) && (await pageHas('Day by day')) && (await pageHas('Share period report as PDF')), 'month rollup opens the month deep analysis with KPIs, chart, split, day bars and PDF share');
     report.push(await shot('06c-month-analysis.png'));
+    await clickButton('Cumulative P&L Tap a dot to inspect a trade', { prefix: true });
+    await waitForText('Open trade.', 10000);
+    await sleep(450);
+    assert((await pageHas('of 8')) && (await pageHas('Open trade.')), 'tapping the P&L chart selects a trade dot and shows the animated trade card with its levels');
+    report.push(await shot('06c2-month-analysis-trade-card.png'));
+    await clickButton('Open trade.', { exact: false });
+    await waitForText('EXECUTION', 10000);
+    assert(await pageHas('NOTES'), 'the selected trade card opens the full trade ticket');
+    await clickButton('Back');
+    await waitForText('Cumulative P&L', 10000);
+    await sleep(500);
     await scrollUntilText('Symbol breakdown');
     assert((await pageHas('Risk / reward')) && (await pageHas('Symbol breakdown')), 'month analysis shows the risk/reward stats and symbol breakdown');
-    await scrollUntilText('BEST DAY');
-    assert((await pageHas('BEST DAY')) && (await pageHas('WORST DAY')), 'month analysis ends with the period facts');
+    await scrollUntilText('Best day');
+    assert((await pageHas('Best day')) && (await pageHas('Worst day')), 'month analysis ends with the period facts');
     report.push(await shot('06d-month-analysis-detail.png'));
     await clickButton('Back');
     await waitForText('DEC report', 10000);
@@ -347,16 +370,34 @@ async function main() {
     await waitForText('Scorecard', 10000);
     assert((await pageHas('+$915.45')) && (await pageHas('12M')) && (await pageHas('90D')) && (await pageHas('30D')) && (await pageHas('Overview')) && (await pageHas('Timing')) && (await pageHas('Edge')) && (await pageHas('Symbols')), 'analysis renders the range segments, hero, chart and lens bar');
     report.push(await shot('13-analysis.png'));
+    await clickButton('Equity curve and drawdown', { prefix: true });
+    await waitForText('Peak drop', 10000);
+    await sleep(450);
+    assert((await pageHas('Open trade.')) && (await pageHas('Peak drop')), 'tapping the analysis chart selects a trade and shows the animated trade card with its drawdown');
+    report.push(await shot('13b-analysis-trade-card.png'));
+    await clickButton('Open trade.', { exact: false });
+    await waitForText('EXECUTION', 10000);
+    await clickButton('Back');
+    await waitForText('Scorecard', 10000);
+    await sleep(500);
     await scrollUntilText('Outcome mix');
     assert((await pageHas('Month by month')) && (await pageHas('Wins')) && (await pageHas('Losses')), 'analysis overview shows month bars and outcome mix');
     report.push(await shot('14-analysis-overview.png'));
     await wheel(-5200);
     await clickButton('Timing');
     await waitForText('Day of week', 10000);
-    assert((await pageHas('Time of day')) && (await pageHas('Session highlights')), 'analysis timing lens shows weekday, time of day and session highlights');
+    await sleep(600);
     report.push(await shot('15-analysis-timing.png'));
+    await scrollUntilText('Session highlights');
+    assert((await pageHas('Time of day')) && (await pageHas('Session highlights')), 'analysis timing lens shows weekday, time of day and session highlights');
     await clickButton('Edge');
     await waitForText('R-multiple distribution', 10000);
+    await scrollUntilText('Streaks & rhythm');
+    await clickButton('Trade 1,', { prefix: true });
+    await waitForText('Open trade.', 10000);
+    await sleep(450);
+    assert(await pageHas('Open trade.'), 'tapping a streak square shows the same animated trade card');
+    report.push(await shot('16b-analysis-streak-trade-card.png'));
     await scrollUntilText('Risk & recovery');
     assert((await pageHas('Risk & recovery')) && (await pageHas('Streaks & rhythm')), 'analysis edge lens shows streaks, R multiples and risk/recovery');
     report.push(await shot('16-analysis-edge.png'));
@@ -369,13 +410,13 @@ async function main() {
 
     // ---- Consistency ----
     await clickButton('Consistency');
-    await waitForText('TRADING DAYS', 10000);
-    assert((await pageHas('Year')) && (await pageHas('Month')) && (await pageHas('GREEN')) && (await pageHas('RED')) && (await pageHas('BREAKEVEN')) && (await pageHas('WIN RATE')) && (await pageHas('GREEN STREAK')), 'consistency year map renders with the hairline stats and fact grid');
+    await waitForText('Trading days', 10000);
+    assert((await pageHas('Year')) && (await pageHas('Month')) && (await pageHas('Green')) && (await pageHas('Red')) && (await pageHas('Breakeven')) && (await pageHas('Win rate')) && (await pageHas('Green streak')), 'consistency year map renders with the hairline stats and fact grid');
     assert((await pageHas('Tap a day to open in Journal')) && (await pageHas('Open in Journal')), 'consistency year map shows the legend, hint and selected-day readout');
     report.push(await shot('18-consistency-year.png'));
     await clickButton('Month');
     await waitForText('December 2026', 10000);
-    assert((await pageHas('TRADING DAYS')) && (await pageHas('WIN RATE')), 'consistency month map renders the current month summary');
+    assert((await pageHas('Trading days')) && (await pageHas('Win rate')), 'consistency month map renders the current month summary');
     report.push(await shot('19-consistency-month.png'));
 
     // ---- Watchlist, filter sheet, stock detail and editor ----
@@ -463,13 +504,80 @@ async function main() {
     await clickButton('Journal');
     await wheel(-5200);
     await waitForText('+$915.45', 10000);
-    assert((await pageHas('December 2026 · 8 tr · 5W/3L')) && (await pageHas('WIN RATE')), 'dark journal keeps the hero, sparkline and metrics');
+    assert((await pageHas('December 2026 · 8 tr · 5W/3L')) && (await pageHas('Win rate')), 'dark journal keeps the hero, sparkline and metrics');
     report.push(await shot('31-journal-dark.png'));
     await clickButton('Settings');
     await waitForText('Appearance', 10000);
     await clickButton('Daylight theme', { prefix: true });
     await waitFor('light settings saved', () => evalBool("JSON.parse(localStorage.getItem('vault.settings') || '{}').theme === 'light'"));
     assert(await pageHas('Daylight theme, Clean slate, selected'), 'theme returns to Daylight and persists');
+
+    // ---- Settings PDF rows, Backup page, drop import and sample loader ----
+    await scrollUntilText('Share watchlist as PDF');
+    assert((await pageHas('Backup')) && (await pageHas('Share all-time analysis as PDF')) && (await pageHas('Share analysis by range')) && (await pageHas('Share a strategy as PDF')) && !(await pageHas('Export full vault')), 'settings shows one Backup row plus PDF share rows for analysis ranges, strategies and watchlist');
+    report.push(await shot('32-settings-reports.png'));
+
+    await clickButton('Share all-time analysis as PDF', { prefix: true });
+    await waitForText('PDF downloaded.', 15000);
+
+    await clickButton('Share analysis by range', { prefix: true });
+    await waitForText('Pick the lookback window', 10000);
+    assert((await pageHas('All time')) && (await pageHas('12 months')) && (await pageHas('90 days')) && (await pageHas('30 days')), 'analysis range sheet lists all time, 12 months, 90 days and 30 days');
+    report.push(await shot('33-settings-analysis-range-sheet.png'));
+    await clickButton('Share 12 months analysis as PDF');
+    await waitFor('range sheet closed', async () => !(await pageHas('Pick the lookback window')), 10000);
+    await waitForText('PDF downloaded.', 15000);
+
+    await clickButton('Share a strategy as PDF', { prefix: true });
+    await waitForText('Pick a strategy from the playbook', 10000);
+    assert((await pageHas('Opening Range Breakout')) && (await pageHas('VWAP Reclaim')), 'strategy PDF sheet lists the playbook strategies');
+    report.push(await shot('34-settings-strategy-sheet.png'));
+    await clickButton('Share Opening Range Breakout as PDF');
+    await waitFor('strategy sheet closed', async () => !(await pageHas('Pick a strategy from the playbook')), 10000);
+    await waitForText('PDF downloaded.', 15000);
+
+    await clickButton('Share watchlist as PDF', { prefix: true });
+    await waitForText('PDF downloaded.', 15000);
+
+    await clickButton('Backup.', { prefix: true });
+    await waitForText('Import backup.', 10000);
+    assert((await pageHas('Export full vault')) && (await pageHas('Load sample vault')) && (await pageHas('Import backup. Drop a ZIP or JSON file here')) && (await pageHas('Vault Trade Journal')), 'Backup page shows export, the click-or-drop import box, the sample loader and the app name');
+    report.push(await shot('35-backup-page.png'));
+    await clickButton('Export full vault');
+    await waitForText('ZIP downloaded.', 15000);
+
+    const droppedBackup = JSON.stringify({ format: 'vault-trade.journal.folder', version: 1, updatedAt: '2026-12-20T09:00:00.000Z', trades: [{ id: 'drop_trade_1', date: '2026-12-20', symbol: 'DROP', entryPrice: 10, exitPrice: 12, shares: 10, result: 20, notes: 'Dropped backup trade' }] });
+    await evalJs(`(() => {
+      const dt = new DataTransfer();
+      dt.items.add(new File([${JSON.stringify(droppedBackup)}], 'dropped-backup.json', { type: 'application/json' }));
+      const make = (type) => {
+        const ev = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt });
+        if (!ev.dataTransfer) Object.defineProperty(ev, 'dataTransfer', { value: dt });
+        return ev;
+      };
+      window.dispatchEvent(make('dragenter'));
+      window.dispatchEvent(make('dragover'));
+      window.dispatchEvent(make('drop'));
+      return 'dropped';
+    })()`);
+    await waitForText('Imported 1 trade.', 15000);
+    await sleep(700);
+    const afterDropRaw = await evalJs("JSON.stringify((JSON.parse(localStorage.getItem('vault.journal') || '{}').trades || []).map((t) => t.id))");
+    const afterDrop = JSON.parse(JSON.parse(afterDropRaw));
+    assert(Array.isArray(afterDrop) && afterDrop.includes('drop_trade_1') && afterDrop.length === 9, 'dropping a backup file on the Backup page imports its trade and saves it');
+    report.push(await shot('35b-backup-after-import.png'));
+
+    await clickButton('Load sample vault');
+    await waitForText('Sample vault loaded', 25000);
+    await sleep(900);
+    const afterSampleRaw = await evalJs("JSON.stringify({ t: (JSON.parse(localStorage.getItem('vault.journal') || '{}').trades || []).length, s: (JSON.parse(localStorage.getItem('vault.strategies') || '[]')).length, w: (JSON.parse(localStorage.getItem('vault.watchlist') || '[]')).length })");
+    const afterSample = JSON.parse(JSON.parse(afterSampleRaw));
+    assert(afterSample.t > 40 && afterSample.s === 5 && afterSample.w >= 6, `Load sample vault fills Journal, Playbook and Watchlist (${JSON.stringify(afterSample)})`);
+    report.push(await shot('36-backup-sample-loaded.png'));
+    await clickButton('Back');
+    await waitForText('Backup & Reports', 10000);
+    await clickButton('Back');
+    await waitForText('Log new trade', 10000);
 
     // ---- Error log ----
     const errors = (await ab(['errors'], { allowFail: true })).trim();

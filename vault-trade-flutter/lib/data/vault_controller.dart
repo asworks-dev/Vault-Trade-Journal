@@ -11,6 +11,7 @@ import '../logic/all_time_analysis.dart';
 import '../logic/calendar.dart';
 import '../logic/currencies.dart';
 import '../logic/defaults.dart';
+import '../logic/demo_data.dart';
 import '../logic/format.dart';
 import '../logic/metrics.dart';
 import '../logic/normalizers.dart';
@@ -56,7 +57,7 @@ class VaultController extends ChangeNotifier implements SyncContext {
 
   // Navigation
   int tab = 0;
-  static const List<String> tabTitles = ['Journal', 'Playbook', 'Analysis', 'Consistency', 'Watchlist'];
+  static const List<String> tabTitles = ['Journal', 'Analysis', 'Consistency', 'Playbook', 'Watchlist'];
   DateTime cursorMonth = DateTime(DateTime.now().year, DateTime.now().month);
   String scope = 'month'; // 'all' | 'month' | 'week' | 'day:YYYY-MM-DD'
   String? focusKey;
@@ -212,15 +213,25 @@ class VaultController extends ChangeNotifier implements SyncContext {
     return [for (final item in indexed) item.$2];
   }
 
-  Future<void> _persistTrades(List<Trade> nextTrades) async {
+  /// Writes the journal and returns false when the disk write failed, in which
+  /// case the in-memory list and timestamp are rolled back to the last saved
+  /// state so the UI never shows a trade that is not on disk.
+  Future<bool> _persistTrades(List<Trade> nextTrades) async {
+    final prevTrades = _trades;
+    final prevUpdatedAt = _updatedAt;
     _trades = nextTrades;
     _notify();
     try {
       final saved = await backend.saveJournal(JournalData(trades: nextTrades, updatedAt: _updatedAt));
       _updatedAt = saved.updatedAt;
       _notify();
+      return true;
     } catch (error) {
+      _trades = prevTrades;
+      _updatedAt = prevUpdatedAt;
+      _notify();
       showToast('Could not save journal.json: $error', tone: 'error');
+      return false;
     }
   }
 
@@ -243,6 +254,8 @@ class VaultController extends ChangeNotifier implements SyncContext {
       next[index] = clean;
     }
     if (quiet) {
+      final prevTrades = _trades;
+      final prevUpdatedAt = _updatedAt;
       try {
         _trades = _sorted(next);
         final saved = await backend.saveJournal(JournalData(trades: _trades, updatedAt: _updatedAt));
@@ -250,12 +263,14 @@ class VaultController extends ChangeNotifier implements SyncContext {
         _notify();
         return true;
       } catch (error) {
+        _trades = prevTrades;
+        _updatedAt = prevUpdatedAt;
+        _notify();
         showToast('Draft not saved: $error', tone: 'error');
         return false;
       }
     }
-    await _persistTrades(_sorted(next));
-    return true;
+    return _persistTrades(_sorted(next));
   }
 
   Future<bool> saveTradeQuietly(Trade trade) => saveTrade(trade, quiet: true);
@@ -264,7 +279,8 @@ class VaultController extends ChangeNotifier implements SyncContext {
     final index = _trades.indexWhere((t) => t.id == id);
     if (index < 0) return null;
     final removed = _trades[index];
-    await _persistTrades(_trades.where((trade) => trade.id != id).toList());
+    final saved = await _persistTrades(_trades.where((trade) => trade.id != id).toList());
+    if (!saved) return null;
     if (selectedDayKey != null && tradesForDay(selectedDayKey!).isEmpty) {
       scope = 'month';
     }
@@ -277,8 +293,7 @@ class VaultController extends ChangeNotifier implements SyncContext {
     final next = [..._trades];
     if (next.any((t) => t.id == trade.id)) return;
     next.add(trade);
-    await _persistTrades(_sorted(next));
-    showToast('Trade restored.');
+    if (await _persistTrades(_sorted(next))) showToast('Trade restored.');
   }
 
   // ---------------------------------------------------------------- settings
@@ -286,33 +301,36 @@ class VaultController extends ChangeNotifier implements SyncContext {
   Future<void> setTheme(String theme) async {
     if (theme != 'dark' && theme != 'light') return;
     if (_settings.theme == theme) return;
-    _settings = _settings.copyWith(theme: theme);
-    _notify();
-    await _saveSettings();
+    await _saveSettings(_settings.copyWith(theme: theme));
   }
 
   Future<void> setCurrency(String code) async {
     if (!isCurrencyCode(code)) return;
     final clean = code.toUpperCase();
     if (_settings.currency == clean) return;
-    _settings = _settings.copyWith(currency: clean);
-    _notify();
-    await _saveSettings();
+    await _saveSettings(_settings.copyWith(currency: clean));
   }
 
   Future<void> setWatchlistEnabled(bool enabled) async {
     if (_settings.watchlist == enabled) return;
-    _settings = _settings.copyWith(watchlist: enabled);
-    if (!enabled && tab == 4) tab = 0;
-    _notify();
-    await _saveSettings();
+    await _saveSettings(_settings.copyWith(watchlist: enabled));
+    if (!enabled && !_settings.watchlist && tab == 4) {
+      tab = 0;
+      _notify();
+    }
   }
 
-  Future<void> _saveSettings() async {
+  /// Saves settings and restores the previous values when the write fails.
+  Future<void> _saveSettings(Settings next) async {
+    final previous = _settings;
+    _settings = next;
+    _notify();
     try {
-      _settings = await backend.saveSettings(_settings);
+      _settings = await backend.saveSettings(next);
       _notify();
     } catch (error) {
+      _settings = previous;
+      _notify();
       showToast('Could not save settings.json: $error', tone: 'error');
     }
   }
@@ -382,6 +400,7 @@ class VaultController extends ChangeNotifier implements SyncContext {
     } else {
       next[index] = clean;
     }
+    final previous = _strategies;
     _strategies = next;
     _notify();
     try {
@@ -390,12 +409,15 @@ class VaultController extends ChangeNotifier implements SyncContext {
       if (announce) showToast(index < 0 ? 'Strategy added to the playbook.' : 'Strategy saved.');
       return clean;
     } catch (error) {
+      _strategies = previous;
+      _notify();
       showToast('Could not save strategies.json: $error', tone: 'error');
       return null;
     }
   }
 
   Future<void> deleteStrategy(String id) async {
+    final previous = _strategies;
     final next = _strategies.where((s) => s.id != id).toList();
     _strategies = next;
     _notify();
@@ -404,20 +426,29 @@ class VaultController extends ChangeNotifier implements SyncContext {
       _notify();
       showToast('Strategy deleted.');
     } catch (error) {
+      _strategies = previous;
+      _notify();
       showToast('Could not save strategies.json: $error', tone: 'error');
     }
   }
 
   // --------------------------------------------------------------- watchlist
 
-  Future<void> _persistWatchlist(List<WatchItem> next) async {
+  /// Writes the watchlist and returns false when the disk write failed, in
+  /// which case the in-memory list is rolled back.
+  Future<bool> _persistWatchlist(List<WatchItem> next) async {
+    final previous = _watchlist;
     _watchlist = _sortWatch(next);
     _notify();
     try {
       _watchlist = _sortWatch(await backend.saveWatchlist(_watchlist));
       _notify();
+      return true;
     } catch (error) {
+      _watchlist = previous;
+      _notify();
       showToast('Could not save watchlist.json: $error', tone: 'error');
+      return false;
     }
   }
 
@@ -461,7 +492,7 @@ class VaultController extends ChangeNotifier implements SyncContext {
     } else {
       next.add(clean);
     }
-    await _persistWatchlist(next);
+    if (!await _persistWatchlist(next)) return null;
     await _scheduleItem(clean, askPermission: askPermission || (clean.reminderOn && !(existing?.reminderOn ?? false)));
     if (announce) {
       showToast(existingIndex < 0 ? '${clean.symbol} added to the watchlist.' : '${clean.symbol} saved.');
@@ -480,8 +511,8 @@ class VaultController extends ChangeNotifier implements SyncContext {
   Future<WatchItem?> removeWatchItem(String id) async {
     final item = _watchlist.where((w) => w.id == id).firstOrNull;
     if (item == null) return null;
+    if (!await _persistWatchlist(_watchlist.where((w) => w.id != id).toList())) return null;
     await notifications.cancel(NotificationService.idForItem(id));
-    await _persistWatchlist(_watchlist.where((w) => w.id != id).toList());
     return item;
   }
 
@@ -491,8 +522,9 @@ class VaultController extends ChangeNotifier implements SyncContext {
       showToast('${item.symbol} is already on the watchlist.', tone: 'error');
       return;
     }
-    await _persistWatchlist([..._watchlist, item]);
-    await _scheduleItem(item);
+    if (await _persistWatchlist([..._watchlist, item])) {
+      await _scheduleItem(item);
+    }
   }
 
   Future<void> addWatchNote(WatchItem item, String text) async {
@@ -571,16 +603,19 @@ class VaultController extends ChangeNotifier implements SyncContext {
       final next = [
         for (final w in _watchlist) fired.containsKey(w.id) ? w.copyWith(reminderFiredFor: fired[w.id]) : w,
       ];
+      final previous = _watchlist;
       _watchlist = next;
       _notify();
       try {
         _watchlist = _sortWatch(await backend.saveWatchlist(next));
+        _notify();
+        final names = due.map((d) => d.item.symbol).join(', ');
+        showToast('Reminder sent for $names.', tone: 'info');
       } catch (error) {
+        _watchlist = previous;
+        _notify();
         showToast('Could not save reminder state: $error', tone: 'error');
       }
-      final names = due.map((d) => d.item.symbol).join(', ');
-      showToast('Reminder sent for $names.', tone: 'info');
-      _notify();
     } finally {
       _reminderBusy = false;
     }
@@ -619,12 +654,7 @@ class VaultController extends ChangeNotifier implements SyncContext {
         return;
       }
       if (picked.canceled || picked.bytes == null) return;
-      final parsed = parseVaultBytes(picked.filename, picked.bytes!);
-      if (!parsed.ok) {
-        showToast(parsed.error!, tone: 'error');
-        return;
-      }
-      await applyImportForTest(parsed.vault!);
+      await _importBytes(picked.filename, picked.bytes!);
     } catch (error) {
       showToast('Import failed: $error', tone: 'error');
     } finally {
@@ -633,8 +663,34 @@ class VaultController extends ChangeNotifier implements SyncContext {
     }
   }
 
+  /// Imports backup bytes from a picked file or a drag-and-drop callback.
+  Future<void> importVaultBytes(String filename, Uint8List bytes) async {
+    if (importing) return;
+    importing = true;
+    _notify();
+    try {
+      await _importBytes(filename, bytes);
+    } catch (error) {
+      showToast('Import failed: $error', tone: 'error');
+    } finally {
+      importing = false;
+      _notify();
+    }
+  }
+
+  Future<void> _importBytes(String filename, Uint8List bytes) async {
+    final parsed = parseVaultBytes(filename, bytes);
+    if (!parsed.ok) {
+      showToast(parsed.error!, tone: 'error');
+      return;
+    }
+    await _applyImport(parsed.vault!);
+  }
+
   @visibleForTesting
-  Future<void> applyImportForTest(ParsedVault parsed) async {
+  Future<void> applyImportForTest(ParsedVault parsed) => _applyImport(parsed);
+
+  Future<void> _applyImport(ParsedVault parsed) async {
     final outcome = await mergeVaultData(
       localJournal: JournalData(trades: _trades, updatedAt: _updatedAt),
       localSettings: _settings,
@@ -643,6 +699,11 @@ class VaultController extends ChangeNotifier implements SyncContext {
       incoming: parsed,
       storeMedia: backend.saveImportedScreenshot,
     );
+    final previousTrades = _trades;
+    final previousUpdatedAt = _updatedAt;
+    final previousStrategies = _strategies;
+    final previousWatchlist = _watchlist;
+    final previousSettings = _settings;
     _trades = _sortWatchTrades(outcome.journal.trades);
     _updatedAt = outcome.journal.updatedAt;
     _strategies = outcome.strategies;
@@ -657,12 +718,81 @@ class VaultController extends ChangeNotifier implements SyncContext {
         watchlist: _watchlist,
       );
     } catch (error) {
+      _trades = previousTrades;
+      _updatedAt = previousUpdatedAt;
+      _strategies = previousStrategies;
+      _watchlist = previousWatchlist;
+      _settings = previousSettings;
+      _notify();
       showToast('Import failed: could not write the vault files.', tone: 'error');
       return;
     }
     showToast(vaultBackupMessage(outcome));
     await _rescheduleAll();
     _notify();
+  }
+
+  /// Adds the deterministic sample journal, playbook and watchlist. Existing
+  /// rows are kept; sample IDs already present are skipped so tapping twice
+  /// never duplicates anything. All three files are rolled back together when
+  /// any write fails.
+  Future<void> loadDemoData() async {
+    if (importing) return;
+    final demo = buildDemoVault(DateTime.now());
+    final knownTrades = _trades.map((t) => t.id).toSet();
+    final knownStrategies = _strategies.map((s) => s.id).toSet();
+    final knownWatch = _watchlist.map((w) => w.id).toSet();
+    final watchSymbols = _watchlist.map((w) => w.symbol).toSet();
+    final addTrades = [
+      for (final t in demo.trades)
+        if (!knownTrades.contains(t.id)) t,
+    ].take(kTradeLimit - _trades.length < 0 ? 0 : kTradeLimit - _trades.length).toList();
+    final addStrategies = [
+      for (final s in demo.strategies)
+        if (!knownStrategies.contains(s.id)) s,
+    ].take(kStrategyLimit - _strategies.length < 0 ? 0 : kStrategyLimit - _strategies.length).toList();
+    final addWatch = [
+      for (final w in demo.watchlist)
+        if (!knownWatch.contains(w.id) && !watchSymbols.contains(w.symbol)) w,
+    ].take(kWatchLimit - _watchlist.length < 0 ? 0 : kWatchLimit - _watchlist.length).toList();
+    if (addTrades.isEmpty && addStrategies.isEmpty && addWatch.isEmpty) {
+      showToast('The sample vault is already loaded.', tone: 'info');
+      return;
+    }
+    importing = true;
+    _notify();
+    final previousTrades = _trades;
+    final previousUpdatedAt = _updatedAt;
+    final previousStrategies = _strategies;
+    final previousWatchlist = _watchlist;
+    _trades = _sorted([..._trades, ...addTrades]);
+    _strategies = [..._strategies, ...addStrategies];
+    _watchlist = _sortWatch([..._watchlist, ...addWatch]);
+    _notify();
+    try {
+      final journal = await backend.saveJournal(JournalData(trades: _trades, updatedAt: _updatedAt));
+      _updatedAt = journal.updatedAt;
+      _strategies = await backend.saveStrategies(_strategies);
+      _watchlist = _sortWatch(await backend.saveWatchlist(_watchlist));
+    } catch (error) {
+      _trades = previousTrades;
+      _updatedAt = previousUpdatedAt;
+      _strategies = previousStrategies;
+      _watchlist = previousWatchlist;
+      importing = false;
+      _notify();
+      showToast('Could not load the sample vault: $error', tone: 'error');
+      return;
+    }
+    importing = false;
+    _notify();
+    final parts = <String>[
+      if (addTrades.isNotEmpty) '${addTrades.length} trades',
+      if (addStrategies.isNotEmpty) '${addStrategies.length} strategies',
+      if (addWatch.isNotEmpty) '${addWatch.length} watchlist stocks',
+    ];
+    showToast('Sample vault loaded: ${parts.join(', ')}.');
+    await _rescheduleAll();
   }
 
   List<Trade> _sortWatchTrades(List<Trade> input) {
@@ -771,7 +901,13 @@ class VaultController extends ChangeNotifier implements SyncContext {
       remoteManifest: input.remoteManifest,
       localDevice: device,
       mediaUrl: (name) => store[name] ?? 'vt-media://screenshots/$name',
+      choices: input.choices,
     );
+    final previousTrades = _trades;
+    final previousUpdatedAt = _updatedAt;
+    final previousStrategies = _strategies;
+    final previousWatchlist = _watchlist;
+    final previousSettings = _settings;
     _trades = _sorted(outcome.journal.trades);
     _updatedAt = outcome.journal.updatedAt;
     _strategies = outcome.strategies;
@@ -787,14 +923,21 @@ class VaultController extends ChangeNotifier implements SyncContext {
         watchlist: _watchlist,
       );
     } catch (error) {
+      _trades = previousTrades;
+      _updatedAt = previousUpdatedAt;
+      _strategies = previousStrategies;
+      _watchlist = previousWatchlist;
+      _settings = previousSettings;
+      _notify();
       showToast('Sync changes could not be saved: $error', tone: 'error');
+      return const SyncApplied();
     }
     await _rescheduleAll();
     _notify();
     return SyncApplied(
       trades: outcome.addedTrades + outcome.updatedTrades,
-      strategies: outcome.addedStrategies,
-      watchlist: outcome.addedWatchlist,
+      strategies: outcome.addedStrategies + outcome.updatedStrategies,
+      watchlist: outcome.addedWatchlist + outcome.updatedWatchlist,
       screenshots: stored,
       settingsApplied: settingsApplied,
     );

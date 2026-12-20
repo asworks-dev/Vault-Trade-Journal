@@ -6,7 +6,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:vault_trade_flutter/app.dart';
 import 'package:vault_trade_flutter/data/vault_controller.dart';
+import 'package:vault_trade_flutter/logic/all_time_analysis.dart';
 import 'package:vault_trade_flutter/logic/defaults.dart';
+import 'package:vault_trade_flutter/logic/metrics.dart';
+import 'package:vault_trade_flutter/logic/vault_transfer.dart';
 import 'package:vault_trade_flutter/models/models.dart';
 
 import 'support/fake_backend.dart';
@@ -91,8 +94,8 @@ void main() {
   testWidgets('empty journal opens with the desktop-palette shell', (tester) async {
     await pumpApp(tester);
     expect(find.text('Journal'), findsWidgets);
-    expect(find.text('FACTOR'), findsOneWidget);
-    expect(find.text('WIN RATE'), findsOneWidget);
+    expect(find.text('Factor'), findsOneWidget);
+    expect(find.text('Win rate'), findsOneWidget);
     expect(find.byIcon(Icons.menu_book_rounded), findsOneWidget);
     expect(find.byIcon(Icons.bar_chart_rounded), findsOneWidget);
     expect(find.byIcon(Icons.grid_view_rounded), findsOneWidget);
@@ -126,7 +129,7 @@ void main() {
     expect(find.textContaining('No trades in'), findsWidgets);
 
     await tapNav(tester, 'Consistency');
-    expect(find.text('TRADING DAYS'), findsOneWidget);
+    expect(find.text('Trading days'), findsOneWidget);
     expect(find.text('No trading days yet'), findsOneWidget);
 
     await tapNav(tester, 'Watchlist');
@@ -270,6 +273,95 @@ void main() {
       expect(backend.trades, isEmpty);
       await controller.restoreTrade(removed!);
       expect(backend.trades.length, 1);
+    });
+
+    test('load sample vault fills every section and is idempotent', () async {
+      final backend = FakeBackend(trades: [sampleTrade(id: 'mine', symbol: 'IBM', result: 12)]);
+      final controller = VaultController(backend);
+      await controller.init();
+      addTearDown(controller.dispose);
+
+      await controller.loadDemoData();
+      final trades = controller.trades.length;
+      final strategies = controller.strategies.length;
+      final watch = controller.watchlist.length;
+      expect(trades, greaterThan(30));
+      expect(backend.trades.length, trades);
+      expect(strategies, 3);
+      expect(backend.strategies.length, 3);
+      expect(watch, 6);
+      expect(backend.watchlist.length, 6);
+      expect(controller.trades.any((t) => t.id == 'mine'), isTrue, reason: 'existing rows are kept');
+      expect(controller.trades.any((t) => t.date == todayKey()), isTrue, reason: 'today has sample trades');
+      final now = DateTime.now();
+      expect(tradesForMonth(controller.trades, now.year, now.month), isNotEmpty);
+      final model = analyzeTrades(controller.trades, AnalysisRange.d30, now, controller.fmt);
+      expect(model.count, greaterThan(0));
+      expect(controller.strategies.every((s) => s.thesis.isNotEmpty && s.entry.isNotEmpty), isTrue);
+      expect(controller.watchlist.every((w) => w.symbol.isNotEmpty && w.triggers.isNotEmpty), isTrue);
+
+      // Loading again must not duplicate anything.
+      await controller.loadDemoData();
+      expect(controller.trades.length, trades);
+      expect(controller.strategies.length, strategies);
+      expect(controller.watchlist.length, watch);
+      expect(backend.trades.length, trades);
+    });
+
+    test('failed saves roll back in-memory state', () async {
+      final backend = FakeBackend();
+      final controller = VaultController(backend);
+      await controller.init();
+      addTearDown(controller.dispose);
+
+      expect(await controller.saveTrade(sampleTrade(id: 'keep')), isTrue);
+      final updatedAt = controller.updatedAt;
+      backend.failSaves = true;
+
+      expect(await controller.saveTrade(sampleTrade(id: 'lost')), isFalse);
+      expect(controller.trades.map((t) => t.id).toList(), ['keep']);
+      expect(backend.trades.map((t) => t.id).toList(), ['keep']);
+      expect(controller.updatedAt, updatedAt);
+
+      expect(await controller.saveStrategy(blankStrategy('Nope')), isNull);
+      expect(controller.strategies, isEmpty);
+      expect(backend.strategies, isEmpty);
+
+      expect(await controller.saveWatchItem(sampleWatch(), announce: false), isNull);
+      expect(controller.watchlist, isEmpty);
+      expect(backend.watchlist, isEmpty);
+
+      expect(await controller.deleteTrade('keep'), isNull);
+      expect(controller.trades.length, 1);
+
+      await controller.setTheme('dark');
+      expect(controller.settings.theme, 'light');
+      expect(backend.settings.theme, 'light');
+
+      backend.failSaves = false;
+      expect(await controller.saveTrade(sampleTrade(id: 'works')), isTrue);
+      expect(controller.trades.map((t) => t.id).toSet(), {'keep', 'works'});
+    });
+
+    test('importVaultBytes merges a backup ZIP into the vault', () async {
+      final backend = FakeBackend();
+      final controller = VaultController(backend);
+      await controller.init();
+      addTearDown(controller.dispose);
+
+      final files = await buildVaultBackup(
+        journal: JournalData(trades: [sampleTrade(id: 'from_backup')], updatedAt: '2026-12-19T10:00:00.000Z'),
+        settings: const Settings(),
+        strategies: const [],
+        watchlist: const [],
+        readScreenshot: (url) async => null,
+        appVersion: '3.0.0',
+        now: DateTime.utc(2026, 12, 19),
+      );
+      await controller.importVaultBytes('vault-backup.zip', encodeZip(files));
+      expect(controller.importing, isFalse);
+      expect(controller.trades.single.id, 'from_backup');
+      expect(backend.trades.single.id, 'from_backup');
     });
   });
 }

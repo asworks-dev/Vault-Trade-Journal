@@ -161,7 +161,7 @@ class _SyncScreenState extends State<SyncScreen> {
           body: 'Both phones find each other on the local network. Select the same device on both screens and the vaults merge with end-to-end encryption.',
           bullets: const [
             'Nothing leaves your Wi-Fi network.',
-            'Trades merge by newest journal; strategies and stocks keep the local copy on conflict.',
+            'Data on only one device transfers automatically. If both devices changed a section, you choose which side to keep.',
             'Includes screenshots, playbook, watchlist and settings.',
           ],
           buttonLabel: 'Find nearby devices',
@@ -192,6 +192,15 @@ class _SyncScreenState extends State<SyncScreen> {
         ),
       ];
     }
+    if (state.phase == 'conflict' && state.conflicts.isNotEmpty) {
+      return [
+        _ConflictCard(
+          key: ValueKey('conflict-${state.conflicts.map((c) => '${c.section}:${c.localCount}:${c.remoteCount}').join('|')}'),
+          engine: engine,
+          state: state,
+        ),
+      ];
+    }
     if (state.isTransferring || state.phase == 'transferring') {
       return [_TransferCard(engine: engine, state: state, onCancel: engine.cancel)];
     }
@@ -208,6 +217,15 @@ class _SyncScreenState extends State<SyncScreen> {
     final activeQr = state.mode == 'qr' && state.phase != 'idle' && state.phase != 'cancelled' && state.phase != 'expired' && state.phase != 'error' && state.phase != 'done';
     if (activeQr || (state.mode == 'qr' && state.phase == 'done')) {
       if (state.phase == 'done') return [_DoneCard(state: state, onDone: engine.reset)];
+      if (state.phase == 'conflict' && state.conflicts.isNotEmpty) {
+        return [
+          _ConflictCard(
+            key: ValueKey('conflict-${state.conflicts.map((c) => '${c.section}:${c.localCount}:${c.remoteCount}').join('|')}'),
+            engine: engine,
+            state: state,
+          ),
+        ];
+      }
       if (state.isTransferring || state.phase == 'transferring') {
         return [_TransferCard(engine: engine, state: state, onCancel: engine.cancel)];
       }
@@ -685,6 +703,135 @@ String _groupCode(String code) {
     out.add(clean.substring(i, math.min(i + 3, clean.length)));
   }
   return out.join(' ');
+}
+
+/// Per-section conflict prompt shown on the device that started the sync when
+/// both sides hold different rows in the same section. Rows that exist on only
+/// one device are still added automatically; this picks the winner for rows
+/// that exist on both.
+class _ConflictCard extends StatefulWidget {
+  const _ConflictCard({super.key, required this.engine, required this.state});
+  final SyncEngine engine;
+  final SyncState state;
+
+  @override
+  State<_ConflictCard> createState() => _ConflictCardState();
+}
+
+class _ConflictCardState extends State<_ConflictCard> {
+  final Map<String, String> _choices = {};
+  bool _sending = false;
+
+  @override
+  void initState() {
+    super.initState();
+    for (final conflict in widget.state.conflicts) {
+      _choices[conflict.section] = 'local';
+    }
+  }
+
+  Future<void> _apply() async {
+    if (_sending) return;
+    setState(() => _sending = true);
+    await widget.engine.resolveConflicts(Map<String, String>.from(_choices));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    final state = widget.state;
+    final peer = state.peerName ?? 'the other device';
+    return VaultCard(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(14)),
+                alignment: Alignment.center,
+                child: Icon(Icons.call_split_rounded, size: 21, color: p.accent),
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Choose what to keep', style: context.sans(size: 15, weight: FontWeight.w800)),
+                    const SizedBox(height: 3),
+                    Text(
+                      '$peer has different data in these sections. New rows from either device are always added; pick which side wins where both have entries.',
+                      style: context.sans(size: 11.5, weight: FontWeight.w500, color: p.muted, height: 1.4),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          for (final conflict in state.conflicts) ...[
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.fromLTRB(12, 11, 12, 12),
+              margin: const EdgeInsets.only(bottom: 10),
+              decoration: BoxDecoration(
+                color: p.surfaceAlt.withValues(alpha: p.isDark ? 0.4 : 0.55),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: p.border),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(child: Text(conflict.label, style: context.sans(size: 13.5, weight: FontWeight.w800, letterSpacing: -0.1))),
+                      const SizedBox(width: 8),
+                      Text('${conflict.localCount} here · ${conflict.remoteCount} on $peer', style: context.mono(size: 10.5, weight: FontWeight.w600, color: p.muted)),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  SegmentedControl(
+                    semanticLabel: '${conflict.label} conflict: keep this device or use other device',
+                    value: _choices[conflict.section] ?? 'local',
+                    height: 38,
+                    options: const [SegmentOption('Keep this device', 'local'), SegmentOption('Use other device', 'remote')],
+                    onChanged: (value) => setState(() => _choices[conflict.section] = value),
+                  ),
+                  const SizedBox(height: 7),
+                  Text(
+                    (_choices[conflict.section] ?? 'local') == 'local'
+                        ? 'Keeps your entries from this device and sends them to $peer.'
+                        : 'Uses $peer’s entries over yours. Rows that exist only here are still added to $peer.',
+                    style: context.sans(size: 10.8, weight: FontWeight.w500, color: p.muted, height: 1.4),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 4),
+          VaultButton(
+            label: _sending ? 'Applying…' : 'Apply & finish sync',
+            icon: Icons.sync_rounded,
+            variant: VaultButtonVariant.primary,
+            expand: true,
+            busy: _sending,
+            onTap: _sending ? null : _apply,
+          ),
+          const SizedBox(height: 8),
+          VaultButton(
+            label: 'Cancel sync',
+            variant: VaultButtonVariant.danger,
+            expand: true,
+            onTap: _sending ? null : widget.engine.cancel,
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _ConfirmGuestCard extends StatelessWidget {
