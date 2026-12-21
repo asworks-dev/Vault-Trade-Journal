@@ -5,7 +5,7 @@
  * Licensed under the GNU General Public License v3.0 only. See LICENSE.
  * Made by AS Works.
  *
- * Release verification gates for Vault Trade Journal 2.3.2.
+ * Release verification gates for Vault Trade Journal 2.3.3.
  *
  * Usage:
  *   node scripts/verify-release.mjs source
@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = '2.3.2';
+const VERSION = '2.3.3';
 const INSTALLER = `Vault-Trade-Journal-Setup-${VERSION}.exe`;
 const MSI = `Vault-Trade-Journal-${VERSION}-win-x64.msi`;
 const PORTABLE = `Vault-Trade-Journal-${VERSION}-win-x64.zip`;

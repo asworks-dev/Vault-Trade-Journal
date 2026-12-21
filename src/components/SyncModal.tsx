@@ -7,7 +7,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   CheckCircle2,
+  Copy,
   Loader2,
   Monitor,
   QrCode,
@@ -155,6 +157,9 @@ export function SyncModal({ initialTab, onClose }: SyncModalProps) {
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState<string | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
+  const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [pasteLink, setPasteLink] = useState('');
+  const [copied, setCopied] = useState(false);
   const appliedNonce = useRef(0);
 
   useEffect(() => {
@@ -195,6 +200,13 @@ export function SyncModal({ initialTab, onClose }: SyncModalProps) {
     actions.applySyncVault(state.vault);
   }, [state, actions]);
 
+  useEffect(() => {
+    if (state?.qrPayload) {
+      setInviteLink(state.qrPayload);
+      setCopied(false);
+    }
+  }, [state?.qrPayload]);
+
   const run = useCallback(async (work: () => Promise<unknown>) => {
     setActionError(null);
     setBusy(true);
@@ -212,6 +224,7 @@ export function SyncModal({ initialTab, onClose }: SyncModalProps) {
     setScanning(false);
     setScanError(null);
     setActionError(null);
+    setCopied(false);
     setTab(next);
     void (async () => {
       try {
@@ -227,6 +240,8 @@ export function SyncModal({ initialTab, onClose }: SyncModalProps) {
     setActionError(null);
     setScanning(false);
     setScanError(null);
+    setInviteLink(null);
+    setCopied(false);
     try {
       await getApi().syncCancel();
       await getApi().syncReset();
@@ -267,6 +282,54 @@ export function SyncModal({ initialTab, onClose }: SyncModalProps) {
     } finally {
       setBusy(false);
     }
+  };
+
+  const copyInvite = async () => {
+    if (!inviteLink) return;
+    let ok = false;
+    try {
+      await navigator.clipboard.writeText(inviteLink);
+      ok = true;
+    } catch {
+      ok = false;
+    }
+    if (!ok) {
+      const area = document.createElement('textarea');
+      area.value = inviteLink;
+      area.setAttribute('readonly', '');
+      area.style.position = 'fixed';
+      area.style.opacity = '0';
+      document.body.appendChild(area);
+      area.select();
+      try {
+        ok = document.execCommand('copy');
+      } catch {
+        ok = false;
+      }
+      document.body.removeChild(area);
+    }
+    if (ok) {
+      setActionError(null);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } else {
+      setActionError('Could not copy the invite link to the clipboard.');
+    }
+  };
+
+  const handlePaste = () => {
+    const text = pasteLink.trim();
+    if (!text) {
+      setScanError('Paste a Vault Trade invite link first.');
+      return;
+    }
+    setScanError(null);
+    setActionError(null);
+    setBusy(true);
+    void getApi()
+      .syncScanQr(text)
+      .catch((error) => setScanError(messageOf(error)))
+      .finally(() => setBusy(false));
   };
 
   const phase = state?.phase ?? 'idle';
@@ -372,7 +435,7 @@ export function SyncModal({ initialTab, onClose }: SyncModalProps) {
             <p>{current.message ?? 'Transfer in progress…'}</p>
           </div>
         </div>
-        {current.safetyCode ? (
+        {current.mode === 'qr' && current.safetyCode ? (
           <div className="sync-safety">
             <span>Safety code — check it matches on both devices</span>
             <strong className="mono">{formatSafetyCode(current.safetyCode)}</strong>
@@ -519,7 +582,7 @@ export function SyncModal({ initialTab, onClose }: SyncModalProps) {
             </span>
             <div className="sync-option-copy">
               <h3>Scan someone&apos;s QR</h3>
-              <p>Scan the QR shown on the other device with this device&apos;s camera.</p>
+              <p>Scan the QR shown on the other device, or paste its invite link below.</p>
             </div>
             <button
               type="button"
@@ -555,9 +618,40 @@ export function SyncModal({ initialTab, onClose }: SyncModalProps) {
               {busy ? <Loader2 className="spin" size={14} /> : <QrCode size={14} />} Start
             </button>
           </section>
+          <section className="sync-option sync-paste">
+            <div className="sync-option-copy">
+              <h3>Paste an invite link</h3>
+              <p>No camera? Copy the invite link on the other device and paste it here.</p>
+            </div>
+            <div className="sync-paste-row">
+              <input
+                type="text"
+                className="text-input sync-paste-input mono"
+                value={pasteLink}
+                onChange={(event) => setPasteLink(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') handlePaste();
+                }}
+                placeholder="vaulttrade://pair?sid=..."
+                aria-label="Invite link"
+                spellCheck={false}
+                autoCapitalize="off"
+                autoCorrect="off"
+                disabled={busy}
+              />
+              <button type="button" className="btn btn-primary" onClick={handlePaste} disabled={busy || !pasteLink.trim()}>
+                Use invite link
+              </button>
+            </div>
+            {scanError ? (
+              <p className="sync-error-text" role="alert">
+                {scanError}
+              </p>
+            ) : null}
+          </section>
           <p className="sync-hint">
-            Works on the same Wi-Fi or across networks (Wi-Fi or mobile data). Payloads stay
-            end-to-end encrypted through the relay; the relay only sees a random session topic.
+            Works on the same Wi-Fi or across networks. Pairing and transfer are end-to-end
+            encrypted; the QR holds only the short invite.
           </p>
         </div>
       );
@@ -581,7 +675,19 @@ export function SyncModal({ initialTab, onClose }: SyncModalProps) {
               This device: <strong>{state.device.name}</strong>
               {state.syncSettings ? ' · Settings included' : ' · Settings not included'}
             </p>
+            <p className="sync-hint">
+              Same Wi-Fi works with just the scan. On different networks, send the invite link to
+              the other device and paste it there.
+            </p>
             <div className="sync-actions">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                onClick={() => void copyInvite()}
+                disabled={!inviteLink || busy}
+              >
+                {copied ? <Check size={13} /> : <Copy size={13} />} {copied ? 'Copied' : 'Copy invite link'}
+              </button>
               <button type="button" className="btn btn-secondary" onClick={() => void cancel()} disabled={busy}>
                 <X size={13} /> Cancel invite
               </button>

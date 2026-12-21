@@ -1,23 +1,23 @@
 # Vault Trade Journal — mobile (Flutter)
 
 A local-first trading journal for phones, rebuilt from the Vault Trade Journal
-desktop app 2.3.2. It uses the same vault files and the same encrypted sync
+desktop app 2.3.3. It uses the same vault files and the same encrypted sync
 protocol as desktop. The phone UI uses the desktop palette and sharp clean
 style: white and cobalt blue in light mode, obsidian black and electric
 turquoise in dark mode (Ink · Obsidian), the real VT logo, Manrope UI text and
 JetBrains Mono numbers, a glass top bar with a settings gear and a floating
 glass island bottom nav with icon-only tabs that reveal the active tab name in
 the accent colour. The launcher icon and splash use the VT monogram on
-obsidian. Version 3.1.2+6.
+obsidian. Version 3.1.3+7.
 
 No account, no cloud, no tracking. AS Works, GPL-3.0-only.
 
 ## Download
 
-- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.2.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.2/Vault-Trade-Journal-Mobile-3.1.2.apk) (81.1 MB)
-- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.2-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.2/Vault-Trade-Journal-Mobile-3.1.2-source.tar.gz)
-- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.2-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.2/Vault-Trade-Journal-Mobile-3.1.2-source.zip)
-- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.2/SHA256SUMS.txt)
+- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.3.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.3/Vault-Trade-Journal-Mobile-3.1.3.apk) (81.1 MB)
+- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.3-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.3/Vault-Trade-Journal-Mobile-3.1.3-source.tar.gz)
+- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.3-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.3/Vault-Trade-Journal-Mobile-3.1.3-source.zip)
+- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.3/SHA256SUMS.txt)
 - **All releases:** [Releases](https://github.com/asworks-dev/Vault-Trade-Journal/releases)
 
 The APK is signed with the Flutter debug keystore. It installs on a phone but is
@@ -78,18 +78,25 @@ not Play Store signed. Allow installs from this source on your phone when asked.
 - **Sync with another device** — same wire protocol and `vaulttrade://pair`
   QR invite as desktop: P-256 ECDH, HKDF, AES-256-GCM, token proof, sequence
   checks, manifest diff and merge. Nearby LAN mode (UDP discovery on 47823 and
-  HTTP on the LAN) and QR host/guest mode. QR sync works on the same Wi-Fi and
-  across different networks (for example home Wi-Fi to mobile data): the guest
-  tries the host's LAN addresses for four seconds, then connects through the
-  built-in MQTT-over-TLS relays (EMQX and HiveMQ public test brokers, port
-  8883). The relays only see a random session topic and end-to-end encrypted
-  envelopes; public test brokers have no uptime guarantee, and a self-hosted
-  relay can be set at build time with `--dart-define=VT_SYNC_RELAY=...` (it is
-  tried before the built-in relays). The QR camera screen has close and torch
-  buttons on dark circles. Scanning a phone’s invite with the system camera
-  opens `vaulttrade://pair` straight in the app’s Sync approval screen, and a
-  desktop invite approved on the phone brings the desktop sync window forward
-  with a notification.
+  HTTP on the LAN) and QR host/guest mode. The QR invite is short (only `sid`,
+  `tok`, `exp`, `fp`; about 145 characters), appears immediately, and the host
+  starts the built-in relays in the background. Scanning a phone QR with
+  another phone scans the invite with the system camera (`vaulttrade://pair`), or
+  on desktop you can paste the link copied with **Copy invite link**. QR sync
+  works on the same Wi-Fi and across different networks (for example home Wi-Fi
+  to mobile data): on the same network the guest finds the host with a UDP probe
+  on port 47823, and across networks it connects through the built-in
+  MQTT-over-TLS relays (EMQX and HiveMQ public test brokers, port 8883), each
+  bounded by a hard 6-second timeout that covers TCP, TLS and MQTT. Relays see
+  only a random session topic and end-to-end encrypted envelopes; public test
+  brokers have no uptime guarantee, and a self-hosted relay can be set at build
+  time with `--dart-define=VT_SYNC_RELAY=...` (it is tried before the built-in
+  relays). During a QR transfer both devices show the same 6-character safety
+  code; Same-Network mode does not show it because both sides already confirm
+  the device. A newer invite with extra query fields still pairs with an older
+  app because unknown fields are ignored. The QR camera screen has close and torch
+  buttons on dark circles. A desktop invite approved on the phone brings the
+  desktop sync window forward with a notification.
 - **Backup and restore** — full vault ZIP with `manifest.json`, the four JSON
   documents and every screenshot. **Export full vault** opens the system save
   dialog (`ACTION_CREATE_DOCUMENT` on Android) so you choose the folder and

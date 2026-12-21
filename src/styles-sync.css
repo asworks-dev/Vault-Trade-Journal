@@ -586,6 +586,34 @@
   margin-top: 2px;
 }
 
+.sync-paste {
+  grid-column: 1 / -1;
+  gap: 8px;
+}
+
+.sync-paste-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.sync-paste-input {
+  flex: 1;
+  min-width: 0;
+  height: 34px;
+  font-size: 12px;
+}
+
+.sync-paste-row .btn {
+  flex-shrink: 0;
+  height: 34px;
+}
+
+.sync-paste .sync-error-text {
+  margin: 0;
+}
+
 /* ---------- QR host + scanner ---------- */
 
 .sync-qr-host {

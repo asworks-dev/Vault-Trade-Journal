@@ -76,7 +76,7 @@ Uint8List _publishPacket(String topic, List<int> payload) =>
 
 /// Minimal MQTT 3.1.1 client over TLS (QoS 0, clean session).
 class MqttConnection {
-  MqttConnection._(this._socket, this._onMessage, this._onClose) {
+  MqttConnection._(this._socket, this._onMessage, this._onClose, this._deadline) {
     _subscription = _socket.listen(
       _onData,
       onDone: _handleClosed,
@@ -88,6 +88,8 @@ class MqttConnection {
   final Socket _socket;
   final void Function(String topic, Uint8List payload) _onMessage;
   final void Function()? _onClose;
+  /// One hard deadline covers TCP, TLS, CONNACK and SUBACK together.
+  final DateTime _deadline;
   late final StreamSubscription<Uint8List> _subscription;
   final Map<int, Completer<void>> _subWaiters = {};
   Completer<void>? _connack;
@@ -98,19 +100,35 @@ class MqttConnection {
   bool _closed = false;
   bool _closeNotified = false;
 
+  static Duration _remaining(DateTime deadline) {
+    final left = deadline.difference(DateTime.now());
+    return left.isNegative ? Duration.zero : left;
+  }
+
   static Future<MqttConnection> connect(
     String host,
     int port,
     void Function(String topic, Uint8List payload) onMessage, {
     void Function()? onClose,
+    Duration timeout = _connectTimeout,
   }) async {
-    Socket socket;
+    final deadline = DateTime.now().add(timeout);
+    ConnectionTask<SecureSocket>? task;
+    SecureSocket socket;
     try {
-      socket = await SecureSocket.connect(host, port, timeout: _connectTimeout);
+      // startConnect + cancel covers the TLS handshake too. SecureSocket.connect
+      // only times the TCP connect, so a stalled TLS handshake could hang forever.
+      task = await SecureSocket.startConnect(host, port).timeout(_remaining(deadline));
+      final pending = task;
+      socket = await pending.socket.timeout(_remaining(deadline), onTimeout: () {
+        pending.cancel();
+        throw SyncRpcError('The relay did not answer in time.');
+      });
     } catch (_) {
+      task?.cancel();
       throw SyncRpcError('The relay is not reachable.');
     }
-    final conn = MqttConnection._(socket, onMessage, onClose);
+    final conn = MqttConnection._(socket, onMessage, onClose, deadline);
     try {
       await conn._handshake();
     } catch (_) {
@@ -125,7 +143,7 @@ class MqttConnection {
     _connack = completer;
     final id = 'vt-${DateTime.now().millisecondsSinceEpoch.toRadixString(36)}-${identityHashCode(this)}';
     _write(_connectPacket(id));
-    await completer.future.timeout(_connectTimeout, onTimeout: () {
+    await completer.future.timeout(_remaining(_deadline), onTimeout: () {
       throw SyncRpcError('The relay did not answer in time.');
     });
     _pingTimer = Timer.periodic(_pingInterval, (_) {
@@ -149,7 +167,7 @@ class MqttConnection {
     _subWaiters[packetId] = completer;
     try {
       _write(_subscribePacket(packetId, topic));
-      await completer.future.timeout(_connectTimeout, onTimeout: () {
+      await completer.future.timeout(_remaining(_deadline), onTimeout: () {
         throw SyncRpcError('The relay did not confirm the subscription.');
       });
     } finally {
