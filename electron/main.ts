@@ -91,6 +91,10 @@ if (process.platform === 'win32') {
   app.setAppUserModelId(app.isPackaged ? 'com.vaulttrade.journal' : process.execPath);
 }
 
+// Notification sounds are played by the renderer, also while the window sits
+// hidden in the tray, so the page must not wait for a click before playing.
+app.commandLine.appendSwitch('autoplay-policy', 'no-user-gesture-required');
+
 function appIconPath(): string {
   return app.isPackaged
     ? path.join(process.resourcesPath, 'icon.png')
@@ -472,6 +476,33 @@ function registerIpc(): void {
     }
   });
 
+  guarded('vt:vault:delete-all', async (): Promise<VaultTransferResult> => {
+    try {
+      // Stop any running sync first so a transfer cannot write data back in.
+      if (syncService) await syncService.cancel();
+      const fresh = store.deleteAll();
+      return {
+        ok: true,
+        message: 'All data was deleted. Vault Trade is starting fresh.',
+        trades: 0,
+        strategies: 0,
+        watchlist: 0,
+        screenshots: 0,
+        skippedTrades: 0,
+        skippedStrategies: 0,
+        skippedWatchlist: 0,
+        journal: fresh.journal,
+        settings: fresh.settings,
+        strategiesData: fresh.strategies,
+        watchlistData: fresh.watchlist,
+      };
+    } catch (error) {
+      return emptyVaultResult(
+        `All data could not be deleted: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  });
+
   const getSync = (): SyncService => {
     if (!syncService) throw new Error('Sync is not ready yet.');
     return syncService;
@@ -528,6 +559,8 @@ function createWindow(): void {
       nodeIntegration: false,
       sandbox: true,
       webSecurity: true,
+      // Keep timers and audio running while the window is hidden in the tray.
+      backgroundThrottling: false,
     },
   });
 
@@ -566,6 +599,9 @@ app.whenReady().then(() => {
       if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('vt:reminder:fired', event);
     },
     onOpen: () => showMainWindow(),
+    onSound: () => {
+      if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send('vt:notification:sound');
+    },
   });
   syncService = new SyncService(
     store,

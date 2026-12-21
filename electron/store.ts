@@ -226,4 +226,35 @@ export class JournalStore {
     this.write('settings.json', this.settingsData);
     return this.settingsData;
   }
+
+  /**
+   * Deletes everything kept in the vault folder (documents, screenshots,
+   * exports, .bak copies and corrupt leftovers), then writes a fresh empty
+   * vault with the default settings. Used by "Delete all data".
+   */
+  deleteAll(): { journal: JournalData; strategies: Strategy[]; watchlist: WatchItem[]; settings: Settings } {
+    if (fs.existsSync(this.dir)) {
+      for (const entry of fs.readdirSync(this.dir)) {
+        fs.rmSync(path.join(this.dir, entry), { recursive: true, force: true });
+      }
+    }
+    privateDir(this.dir);
+    privateDir(this.screenshotsDir);
+    const settings = defaultSettings();
+    const journal: JournalData = { trades: [], updatedAt: new Date().toISOString() };
+    this.journalData = journal;
+    this.strategiesData = [];
+    this.watchlistData = [];
+    this.settingsData = settings;
+    this.write('journal.json', journal);
+    this.write('strategies.json', []);
+    this.write('watchlist.json', []);
+    this.write('settings.json', settings);
+    return {
+      journal: this.journalData,
+      strategies: this.strategiesData,
+      watchlist: this.watchlistData,
+      settings: this.settingsData,
+    };
+  }
 }

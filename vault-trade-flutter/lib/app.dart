@@ -12,6 +12,7 @@ import 'screens/splash_screen.dart';
 import 'screens/shell.dart';
 import 'screens/sync_screen.dart';
 import 'services/deep_link_service.dart';
+import 'services/notification_service.dart';
 import 'theme/tokens.dart';
 import 'widgets/toast.dart';
 
@@ -19,10 +20,13 @@ import 'widgets/toast.dart';
 const double kAppFrameMaxWidth = 600;
 
 class VaultTradeApp extends StatefulWidget {
-  const VaultTradeApp({super.key, this.backend});
+  const VaultTradeApp({super.key, this.backend, this.notifications});
 
   /// Injectable backend for tests. Production uses the platform default.
   final VaultBackend? backend;
+
+  /// Injectable notification service for tests. Production uses the platform default.
+  final NotificationService? notifications;
 
   @override
   State<VaultTradeApp> createState() => _VaultTradeAppState();
@@ -40,7 +44,10 @@ class _VaultTradeAppState extends State<VaultTradeApp> {
     super.initState();
     _routeDepth = ValueNotifier<int>(0);
     _routeObserver = _RouteDepthObserver(_routeDepth);
-    _controller = VaultController(widget.backend ?? createVaultBackend());
+    _controller = VaultController(
+      widget.backend ?? createVaultBackend(),
+      notifications: widget.notifications,
+    );
     _controller.addListener(_onControllerChanged);
     _controller.init();
     // A sync invite opened from the phone camera (vaulttrade://pair?…) lands here.

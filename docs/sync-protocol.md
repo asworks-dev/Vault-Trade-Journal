@@ -36,9 +36,9 @@ compatible with each other.
 | Max envelope | 1 MiB |
 | Max screenshot | 8 MiB, 5 000 files, 512 MiB total |
 | Max peers on LAN | 32 |
-| QR URI | `vaulttrade://pair?sid=…&tok=…&exp=…&fp=…` (+ optional `h=` legacy hosts, `r=` self-hosted relay) |
-| Built-in relay keys | `emqx`, `hivemq` (MQTT over TLS, port 8883; known to both apps, not listed in the QR) |
-| QR LAN probe | UDP port 47823 (`qr-probe` → `qr-host` reply) |
+| QR URI | `vaulttrade://pair?sid=…&tok=…&exp=…&fp=…&h=…` (+ optional `r=` self-hosted relay) |
+| Built-in relay keys | `emqx`, `hivemq` (MQTT over TLS, IPv4, port 8883; known to both apps, not listed in the QR) |
+| QR LAN probe | UDP port 47823 (`qr-probe` → `qr-host` reply, only for invites without `h` addresses) |
 
 `vaulttrade://pair` is an app-only URI. The QR never contains trade data, JSON or
 image bytes. External browsers/cameras cannot open it as a web page. Only the
@@ -50,15 +50,16 @@ in-app scanner parses it.
 - `tok`: single-use invite token (stored as a secret; hashed for the relay).
 - `exp`: absolute expiry in milliseconds (`Date.now() + 300 000` at Start).
 - `fp`: 32 hex characters of SHA-256 over the host's ECDH P-256 public key.
-- `h` (optional, legacy and browser preview only): comma-separated host
-  candidates (`<ip>:<port>` or `preview`), max 8. New desktop and mobile QR
-  invites leave it out and use the UDP probe instead. The preview still sends
+- `h` (optional): comma-separated host candidates (`<ip>:<port>` or `preview`),
+  max 8. New desktop and mobile QR invites carry up to four LAN IPv4
+  `address:port` entries here so a guest on the same network connects directly;
+  older invites without `h` fall back to the UDP probe. The preview sends
   `h=preview`.
 - `r` (optional): self-hosted HTTP relay base URL for cross-network sync.
 
-A new invite is only `sid`, `tok`, `exp`, `fp` (about 145 characters, QR version
-8 instead of 10). Built-in relays are compiled into both apps, so they are not
-listed in the QR.
+A new invite carries `sid`, `tok`, `exp`, `fp` and up to four `h` entries (about
+150–250 characters). Built-in relays are compiled into both apps, so they are
+not listed in the QR.
 
 `parsePairUri` is forward compatible: **unknown query fields are ignored**
 (including the old `m` field), so an invite from a newer app still pairs with an
@@ -117,30 +118,43 @@ enforces `now < exp` and an upper bound on `exp`.
    `expiresAt = now + 300 000`, a fresh key pair, and a 5-minute idle timer. It
    opens the temporary HTTP listener, binds a UDP responder on port `47823`
    (`reuseAddr`, best effort) and shows the QR **immediately**: the `vaulttrade://pair`
-   URI carries only `sid`, `tok`, `exp`, `fp` (plus `r` when `VT_SYNC_RELAY` is
-   configured and registers in time). Built-in relays connect **in the
-   background** after the QR is on screen; a link that resolves after the invite
-   was cancelled or replaced is closed at once, and a broker that never connects
-   never delays or blocks the QR. When `VT_SYNC_RELAY` is configured, that relay
-   registration is still awaited (bounded by the relay timeout) so `r` can be put
-   in the invite; it never touches the built-in relay path.
+   URI carries `sid`, `tok`, `exp`, `fp`, the host's LAN addresses in `h` (up to
+   four IPv4 `address:port` entries, read from the local interfaces without any
+   network call) plus `r` when `VT_SYNC_RELAY` is configured and registers in
+   time. Built-in relays connect **in the background** after the QR is on
+   screen; a link that resolves after the invite was cancelled or replaced is
+   closed at once, and a broker that never connects never delays or blocks the
+   QR. When `VT_SYNC_RELAY` is configured, that relay registration is still
+   awaited (bounded by the relay timeout) so `r` can be put in the invite; it
+   never touches the built-in relay path.
 3. The guest scans the QR with the in-app scanner (or pastes the invite link on
    desktop). `scanQr` validates the URI, expiry, optional hosts, relay and key
    fingerprint, then picks a transport:
    - the self-hosted relay when `r` is present (falls through on failure);
-   - otherwise a UDP probe on port `47823`: the guest sends
-     `{ vt: 'vaulttrade-sync', v: 1, kind: 'qr-probe', sid }` to `127.0.0.1`,
-     `255.255.255.255` and each interface's subnet broadcast every 250 ms for
-     up to 2.5 s. The host with the same `sid` replies unicast
-     `{ kind: 'qr-host', sid, port, ts }`; the guest uses the datagram source IP
-     and that port. Any legacy `h` hosts are tried in parallel with a 4-second
-     timeout;
-   - otherwise the built-in relays in fixed order (`emqx`, then `hivemq`): the
-     guest connects, sends a token-encrypted `join` with its device info, public
-     key and expiry, and moves to the next broker if connect, handshake or join
-     fails. One relay attempt is bounded by a 6-second hard timeout that covers
-     TCP, TLS, CONNACK, SUBACK and the join reply together.
-   **The token is single-use**: a second join is rejected.
+   - otherwise the `h` LAN addresses from the invite, tried in parallel with a
+     4-second timeout. When the invite has no `h` addresses (older invites) the
+     guest first sends a UDP probe on port `47823`: `{ vt: 'vaulttrade-sync',
+     v: 1, kind: 'qr-probe', sid }` to `127.0.0.1`, `255.255.255.255` and each
+     interface's subnet broadcast every 250 ms for up to 2.5 s. The host with
+     the same `sid` replies unicast `{ kind: 'qr-host', sid, port, ts }`; the
+     guest uses the datagram source IP and that port;
+   - otherwise the built-in relays (`emqx`, `hivemq`) in parallel: in each
+     round the guest connects to both over IPv4 (A records only; HiveMQ's IPv6
+     records do not accept MQTT) and sends the same token-encrypted `join` with
+     its device info, public key and expiry on each. The first channel that
+     receives a reply wins and the other channel closes at once.
+     One round is bounded by a 6-second hard timeout that covers DNS, TCP, TLS,
+     CONNACK, SUBACK and the join reply together. While waiting for the join
+     reply the guest re-sends the join (as a fresh envelope) every 1.8 s, and it
+     repeats the rounds for up to 24 s or until the invite expires, because a
+     host's background broker link may still be subscribing and a QoS 0 publish
+     can be dropped. The host keeps retrying a broker that failed at start, and
+     answers a repeated join from the same guest (same device id and public key)
+     with the current status instead of rejecting it, so a lost join reply does
+     not burn the invite. If every transport fails, the message names the relay
+     error in plain words, for example "Relay error: The relay did not answer in
+     time.".
+   **The token is single-use**: a second join from a different guest is rejected.
 4. The host shows the guest's device name and waits for explicit **Accept** or
    **Reject**. Reject/invalid token/expired invite never reveals vault data.
 5. On Accept, the host answers the next `join-status` poll with its device info,
@@ -153,7 +167,8 @@ enforces `now < exp` and an upper bound on `exp`.
    5-minute mark passes, the session stays up. The timer is shown as held/paused.
    Only after the transfer completes and is acknowledged (or is cancelled) does
    `isTransferring` become false, and the server/socket/tokens are torn down and
-   wiped.
+   wiped. After `finalize` the host tears its transport down 800 ms later (guarded
+   by the session id) so the finalize reply can still be published over MQTT.
 7. In QR mode the **host's** settings win: the guest pulls `settings.json` from
    the host (when the host enabled "Include settings") and never overwrites the
    host's settings. In Mode 1 the initiator's settings win and the responder
@@ -214,7 +229,7 @@ Both modes use the same encrypted RPC layer:
   the token), and opaque ciphertext envelopes addressed to host/guest. The host
   extends the relay TTL when a transfer starts so the hold rule also applies
   remotely. When no self-hosted relay is configured, the built-in MQTT-over-TLS
-  relays (`broker.emqx.io` and `broker.hivemq.com`, port 8883) carry the same
+  relays (`broker.emqx.io` and `broker.hivemq.com`, port 8883, IPv4 only) carry the same
   token-encrypted and session-encrypted envelopes: the host subscribes to
   `vaulttrade/sync/v1/<sid>/host`, the guest to `vaulttrade/sync/v1/<sid>/guest`,
   with QoS 0, clean sessions and 60-second keepalive over a 25-second ping. The
@@ -225,12 +240,14 @@ Both modes use the same encrypted RPC layer:
   The host link reconnects with a short backoff while the invite is open and every
   link is closed in `teardown()`. Every relay connect has one hard 6-second
   deadline that covers TCP, TLS, CONNACK and SUBACK, so a stalled TLS handshake
-  can never hang QR pairing. On the guest the next broker is tried when the
-  current one fails to connect or answer the join in time.
+  can never hang QR pairing. On the guest both brokers are tried in parallel in each round and the first
+  join reply wins.
 - The QR code/URI contains no vault JSON or screenshot bytes.
-- LAN discovery for QR is a best-effort UDP probe on port 47823; it carries only
+- Same-network QR sync uses the host's LAN addresses carried in the invite (HTTP
+  on a random port) and still encrypts every message end to end. Older invites
+  without addresses use a best-effort UDP probe on port 47823; it carries only
   the random `sid`, works only on the same network, and never replaces encryption.
-  If the network blocks broadcasts or the probe gets no reply, the guest falls
+  If the network blocks the direct connection or broadcasts, the guest falls
   back to the built-in relays.
 - Electron camera access is granted only to the app's own window through
   `session.defaultSession` permission handlers.

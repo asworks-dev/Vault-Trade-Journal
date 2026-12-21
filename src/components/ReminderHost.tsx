@@ -16,6 +16,7 @@ import {
   type ReminderSlot,
 } from '../services/reminders';
 import { getApi } from '../services/api';
+import { playNotificationSound } from '../services/notificationSound';
 import { useVault } from '../store';
 
 interface ShownReminder {
@@ -75,6 +76,13 @@ export function ReminderHost() {
     });
   }, [native, actions, push]);
 
+  useEffect(() => {
+    if (!native) return undefined;
+    // The main process sends this for every system notification (reminders,
+    // test alerts and sync requests); play the bundled sound for each one.
+    return getApi().onNotificationSound(() => playNotificationSound());
+  }, [native]);
+
   const check = useCallback(async () => {
     if (native || busyRef.current) return;
     const now = new Date();
@@ -96,6 +104,7 @@ export function ReminderHost() {
         for (const { item, slot } of due) claimedRef.current.delete(`${item.id}|${slot.key}`);
         return;
       }
+      playNotificationSound();
       push(
         due.map(({ item, slot }) => {
           const title = reminderTitle(item);

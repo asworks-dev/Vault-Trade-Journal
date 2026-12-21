@@ -5,6 +5,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../data/vault_controller.dart';
+import '../logic/defaults.dart';
 import '../logic/format.dart';
 import '../logic/reminders.dart';
 import '../models/models.dart';
@@ -98,8 +99,8 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
   Future<void> _toggleReminder(WatchItem item, bool on) async {
     if (_reminderBusy) return;
     if (on && parseReminderSlot(item.reminderDate, item.reminderTime) == null) {
-      openWatchEditor(context, controller, item: item);
-      controller.showToast('Pick a reminder date and time, then save.', tone: 'info');
+      // No time chosen yet: pick the date and time right here in two taps.
+      await _quickEditReminder(item);
       return;
     }
     setState(() => _reminderBusy = true);
@@ -118,6 +119,69 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
             controller.showToast('Reminder set.', tone: 'success');
           }
         }
+      }
+    } finally {
+      if (mounted) setState(() => _reminderBusy = false);
+    }
+  }
+
+  /// Tap-to-edit reminder time: pick the date, pick the time, done. The
+  /// reminder switches on and is rescheduled immediately; every other field
+  /// stays in the full Edit screen.
+  Future<void> _quickEditReminder(WatchItem item) async {
+    if (_reminderBusy) return;
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final existing = parseReminderSlot(item.reminderDate, item.reminderTime);
+    // Open on the saved day, never on a past day the picker rejects.
+    var initialDate = today;
+    if (existing != null) {
+      final savedDay = DateTime(existing.at.year, existing.at.month, existing.at.day);
+      if (!savedDay.isBefore(today)) initialDate = savedDay;
+    }
+    final date = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: today,
+      lastDate: DateTime(now.year + 5, 12, 31),
+      helpText: 'Reminder date',
+    );
+    if (date == null || !mounted) return;
+    final TimeOfDay initialTime;
+    if (existing != null) {
+      initialTime = TimeOfDay(hour: existing.at.hour, minute: existing.at.minute);
+    } else {
+      // A brand-new reminder starts five minutes from now.
+      final next = now.add(const Duration(minutes: 5));
+      initialTime = TimeOfDay(hour: next.hour, minute: next.minute);
+    }
+    final time = await showTimePicker(
+      context: context,
+      initialTime: initialTime,
+      helpText: 'Reminder time',
+    );
+    if (time == null || !mounted) return;
+    final picked = DateTime(date.year, date.month, date.day, time.hour, time.minute);
+    if (!picked.isAfter(DateTime.now())) {
+      controller.showToast('Pick a time in the future for the reminder.', tone: 'info');
+      return;
+    }
+    final timeText = '${time.hour.toString().padLeft(2, '0')}:${time.minute.toString().padLeft(2, '0')}';
+    setState(() => _reminderBusy = true);
+    try {
+      final saved = await controller.saveWatchItem(
+        item.copyWith(reminderOn: true, reminderDate: dateKey(picked), reminderTime: timeText),
+        announce: false,
+        askPermission: true,
+      );
+      if (saved == null || !mounted) return;
+      final ok = await controller.rescheduleReminder(saved, askPermission: false);
+      if (!mounted) return;
+      final slot = parseReminderSlot(saved.reminderDate, saved.reminderTime);
+      if (controller.mode != 'preview' && !ok) {
+        controller.showToast('Saved, but the phone declined the schedule. Check notification permissions.', tone: 'info');
+      } else {
+        controller.showToast('Reminder set for ${slot == null ? 'the chosen time' : formatReminderSlot(slot)}.', tone: 'success');
       }
     } finally {
       if (mounted) setState(() => _reminderBusy = false);
@@ -496,24 +560,54 @@ class _WatchDetailScreenState extends State<WatchDetailScreen> {
                         children: [
                           Row(
                             children: [
-                              Container(
-                                width: 38,
-                                height: 38,
-                                decoration: BoxDecoration(color: item.reminderOn ? p.accentSoft : p.surfaceAlt, borderRadius: BorderRadius.circular(12)),
-                                alignment: Alignment.center,
-                                child: Icon(item.reminderOn ? Icons.notifications_active_rounded : Icons.notifications_none_rounded, size: 19, color: item.reminderOn ? p.accent : p.muted),
-                              ),
-                              const SizedBox(width: 11),
                               Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text('Reminder', style: context.sans(size: 13.5, weight: FontWeight.w800)),
-                                    const SizedBox(height: 2),
-                                    Text(slot == null ? 'Not scheduled' : '${formatReminderSlot(slot)} · your local time', style: context.sans(size: 11.5, weight: FontWeight.w600, color: p.muted, height: 1.3)),
-                                  ],
+                                child: Pressable(
+                                  onTap: _reminderBusy ? null : () => _quickEditReminder(item),
+                                  semanticLabel: slot == null
+                                      ? 'Set reminder date and time'
+                                      : 'Edit reminder time. ${formatReminderSlot(slot)}',
+                                  excludeSemantics: true,
+                                  pressedScale: 0.99,
+                                  child: Row(
+                                    children: [
+                                      Container(
+                                        width: 38,
+                                        height: 38,
+                                        decoration: BoxDecoration(color: item.reminderOn ? p.accentSoft : p.surfaceAlt, borderRadius: BorderRadius.circular(12)),
+                                        alignment: Alignment.center,
+                                        child: Icon(item.reminderOn ? Icons.notifications_active_rounded : Icons.notifications_none_rounded, size: 19, color: item.reminderOn ? p.accent : p.muted),
+                                      ),
+                                      const SizedBox(width: 11),
+                                      Expanded(
+                                        child: Column(
+                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          children: [
+                                            Text('Reminder', style: context.sans(size: 13.5, weight: FontWeight.w800)),
+                                            const SizedBox(height: 2),
+                                            Row(
+                                              crossAxisAlignment: CrossAxisAlignment.start,
+                                              children: [
+                                                Flexible(
+                                                  child: Text(
+                                                    slot == null ? 'Not scheduled · tap to set' : '${formatReminderSlot(slot)} · your local time',
+                                                    style: context.sans(size: 11.5, weight: FontWeight.w600, color: p.muted, height: 1.3),
+                                                  ),
+                                                ),
+                                                const SizedBox(width: 5),
+                                                Padding(
+                                                  padding: const EdgeInsets.only(top: 1),
+                                                  child: Icon(Icons.edit_outlined, size: 13, color: p.accent),
+                                                ),
+                                              ],
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
                               ),
+                              const SizedBox(width: 8),
                               _reminderBusy
                                   ? const SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))
                                   : VaultSwitch(value: item.reminderOn, label: 'Phone reminder on', onChanged: (v) => _toggleReminder(item, v)),

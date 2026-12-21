@@ -189,6 +189,26 @@ class SettingsScreen extends StatelessWidget {
     );
   }
 
+  Future<void> _confirmDeleteAll(BuildContext context) async {
+    if (controller.deletingAll) return;
+    final trades = controller.trades.length;
+    final strategies = controller.strategies.length;
+    final watchlist = controller.watchlist.length;
+    final ok = await showConfirmDialog(
+      context: context,
+      title: 'Delete all data?',
+      message: 'This permanently removes $trades trade${trades == 1 ? '' : 's'}, '
+          '$strategies strateg${strategies == 1 ? 'y' : 'ies'}, '
+          '$watchlist watchlist stock${watchlist == 1 ? '' : 's'}, every screenshot, all reminders and '
+          'your settings from this phone.\n\nThis cannot be undone.',
+      confirmLabel: 'Delete everything',
+      cancelLabel: 'Cancel',
+      destructive: true,
+    );
+    if (!ok || !context.mounted) return;
+    await controller.deleteAllData();
+  }
+
   Future<void> _pickStrategyPdf(BuildContext context) async {
     await showVaultSheet<void>(
       context: context,
@@ -506,7 +526,42 @@ class SettingsScreen extends StatelessWidget {
                       ),
                     ),
 
-                    // 5. About.
+                    // 5. Start fresh.
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 20),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const SizedBox(height: 20),
+                          const _SecHead('Start fresh', sub: 'Erase everything on this phone'),
+                          _Ledger(children: [
+                            _SetRow(
+                              icon: Icons.delete_forever_outlined,
+                              title: 'Delete all data',
+                              subtitle: controller.deletingAll
+                                  ? 'Deleting…'
+                                  : 'Remove all trades, strategies, watchlist stocks, screenshots and settings',
+                              danger: true,
+                              trailing: controller.deletingAll
+                                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                                  : Icon(Icons.chevron_right_rounded, color: p.red, size: 16),
+                              onTap: controller.deletingAll || controller.importing || controller.exporting
+                                  ? null
+                                  : () => _confirmDeleteAll(context),
+                            ),
+                          ]),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(0, 8, 0, 0),
+                            child: Text(
+                              'The journal opens again empty with the default settings. This cannot be undone; export a backup first if you may want your history.',
+                              style: context.sans(size: 11, weight: FontWeight.w500, color: p.muted, height: 1.45),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+
+                    // 6. About.
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 20),
                       child: Column(
@@ -605,12 +660,13 @@ class _Ledger extends StatelessWidget {
 }
 
 class _SetRow extends StatelessWidget {
-  const _SetRow({required this.icon, required this.title, required this.subtitle, this.trailing, this.onTap});
+  const _SetRow({required this.icon, required this.title, required this.subtitle, this.trailing, this.onTap, this.danger = false});
   final IconData icon;
   final String title;
   final String subtitle;
   final Widget? trailing;
   final VoidCallback? onTap;
+  final bool danger;
 
   @override
   Widget build(BuildContext context) {
@@ -621,14 +677,14 @@ class _SetRow extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 34),
         child: Row(
           children: [
-            Icon(icon, size: 18, color: p.muted),
+            Icon(icon, size: 18, color: danger ? p.red : p.muted),
             const SizedBox(width: 13),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(title, style: context.sans(size: 13.5, weight: FontWeight.w600, color: p.ink, height: 1.3)),
+                  Text(title, style: context.sans(size: 13.5, weight: FontWeight.w600, color: danger ? p.red : p.ink, height: 1.3)),
                   const SizedBox(height: 2),
                   Text(subtitle, style: context.sans(size: 11.5, weight: FontWeight.w500, color: p.muted, height: 1.35)),
                 ],

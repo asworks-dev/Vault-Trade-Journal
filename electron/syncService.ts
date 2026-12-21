@@ -144,6 +144,29 @@ const DIRECT_JOIN_TIMEOUT_MS = 4000;
 const QR_PROBE_TIMEOUT_MS = 2500;
 /** How long one relay may take to answer the token-encrypted join. */
 const BROKER_JOIN_TIMEOUT_MS = 6000;
+/** How often the guest re-sends the join while a relay has not answered yet. */
+const BROKER_RESEND_MS = 1800;
+/** Total time the guest keeps trying relays before it gives up. */
+const BROKER_TOTAL_MS = 24_000;
+
+/** Picks the clearest relay failure from the parallel broker attempts. */
+function summarizeRelayFailures(failures: string[]): string {
+  if (!failures.length) return 'The relay did not answer in time.';
+  if (failures.some((failure) => /did not answer in time/i.test(failure))) {
+    return 'The relay did not answer in time.';
+  }
+  const counts = new Map<string, number>();
+  for (const failure of failures) counts.set(failure, (counts.get(failure) ?? 0) + 1);
+  let best = failures[0];
+  let bestCount = 0;
+  for (const [message, count] of counts) {
+    if (count > bestCount) {
+      best = message;
+      bestCount = count;
+    }
+  }
+  return best;
+}
 
 function normalizeRemoteAddress(raw: string): string {
   if (raw.startsWith('::ffff:')) return raw.slice(7);
@@ -152,6 +175,21 @@ function normalizeRemoteAddress(raw: string): string {
 
 function formatHost(host: string): string {
   return net.isIPv6(host) ? `[${host}]` : host;
+}
+
+/** LAN addresses this computer offers in a QR invite so a phone on the same Wi-Fi joins directly. */
+function localLanHosts(port: number): string[] {
+  const hosts: string[] = [];
+  for (const entries of Object.values(os.networkInterfaces())) {
+    for (const entry of entries ?? []) {
+      if (entry.family !== 'IPv4' || entry.internal) continue;
+      // 169.254.x.x is a link-local address with no route from another device.
+      if (entry.address.startsWith('169.254.')) continue;
+      const host = `${entry.address}:${port}`;
+      if (!hosts.includes(host)) hosts.push(host);
+    }
+  }
+  return hosts.slice(0, 4);
 }
 
 function broadcastOf(address: string, netmask: string): string {
@@ -1260,7 +1298,14 @@ export class SyncService {
     };
     const vault = commit?.vault ?? this.lastVaultUpdate ?? undefined;
     this.dispatch({ type: 'transfer-done', result, ...(vault ? { vault } : {}) });
-    this.teardown();
+    // Keep the transport open briefly so the finalize reply can reach the
+    // guest over the relay; without this the MQTT link closes before the reply
+    // is published and the guest waits for its 18 s request timeout.
+    const doneSid = this.sid;
+    this.clearTimers();
+    this.pendingTeardown = setTimeout(() => {
+      if (this.sid === doneSid && this.state.phase === 'done') this.teardown();
+    }, 800);
   }
 
   /* ── Mode 2: QR host ─────────────────────────────────────────────────── */
@@ -1303,14 +1348,15 @@ export class SyncService {
         }
       }
 
-      // The QR carries only the short invite. LAN guests find this host with
-      // the UDP probe; the built-in relays are known to both apps and connect
-      // in the background, so a slow or blocked broker never delays the QR.
+      // The QR carries this computer's LAN addresses so a phone on the same
+      // Wi-Fi joins directly, and the built-in relays cover other networks.
+      // Broker links connect in the background, so a slow or blocked broker
+      // never delays the QR.
       const invite: PairInvite = {
         sid: this.sid,
         token: this.token,
         exp: this.expiresAt,
-        hosts: [],
+        hosts: localLanHosts(this.serverPort),
         fp: fingerprint,
         ...(relayForQr ? { relay: relayForQr } : {}),
       };
@@ -1484,16 +1530,23 @@ export class SyncService {
     if (this.mode !== 'qr' || this.role !== 'host' || !this.expiresAt) {
       throw new SyncRpcError('No invite is waiting.');
     }
+    if (Date.now() >= this.expiresAt) throw new SyncRpcError('This invite has expired.');
+    if (payload.exp !== this.expiresAt) throw new SyncRpcError('This invite does not belong to this session.');
+    const device = sanitizeDevice(payload.device);
+    if (!device || device.id === this.device.id) throw new SyncRpcError('Invalid device details.');
+    const pub = payload.pub;
+    if (!isPublicKey(pub)) throw new SyncRpcError('Invalid pairing key.');
+    // A repeated join from the same guest (for example, the first join reached
+    // us but its reply was lost on a public relay) is answered as pending again.
+    const existing = this.guestJoined ? this.peerCreds : null;
+    if (existing && existing.device.id === device.id && existing.pub === pub) {
+      return this.handleJoinStatus();
+    }
     if (this.state.phase !== 'waiting') {
       throw new SyncRpcError(
         this.guestJoined ? 'This invite was already used.' : 'This invite is no longer waiting.',
       );
     }
-    if (Date.now() >= this.expiresAt) throw new SyncRpcError('This invite has expired.');
-    if (payload.exp !== this.expiresAt) throw new SyncRpcError('This invite does not belong to this session.');
-    const device = sanitizeDevice(payload.device);
-    if (!device || device.id === this.device.id) throw new SyncRpcError('Invalid device details.');
-    if (!isPublicKey(payload.pub)) throw new SyncRpcError('Invalid pairing key.');
     this.guestJoined = true;
     this.guestStatus = 'pending';
     this.peerCreds = {
@@ -1502,7 +1555,7 @@ export class SyncService {
       port: 0,
       sessionId: this.sid,
       token: '',
-      pub: payload.pub,
+      pub,
     };
     this.dispatch({ type: 'guest-joined', peer: this.summaryOf(device) });
     return { ok: true, status: 'pending' };
@@ -1651,9 +1704,14 @@ export class SyncService {
       }
 
       if (!channel) {
-        const legacyHosts = invite.hosts.filter((host) => host !== 'preview');
-        const probed = await this.probeQrHost(invite.sid);
-        const directHosts = probed ? [probed, ...legacyHosts.filter((host) => host !== probed)] : legacyHosts;
+        // A new QR carries the host's LAN addresses. Older invites relied on
+        // the UDP probe, so probe only when the invite has no addresses.
+        const qrHosts = invite.hosts.filter((host) => host !== 'preview');
+        let directHosts = qrHosts;
+        if (!directHosts.length) {
+          const probed = await this.probeQrHost(invite.sid);
+          if (probed) directHosts = [probed];
+        }
         if (directHosts.length) {
           channel = await this.joinDirect(invite, directHosts);
           joined = channel !== null;
@@ -1661,42 +1719,28 @@ export class SyncService {
       }
 
       if (!channel) {
-        for (const broker of MQTT_BROKERS) {
-          let candidate: MqttGuestChannel | null = null;
-          try {
-            candidate = await MqttGuestChannel.connect(
-              broker,
-              invite.sid,
-              this.tokenCipher as EnvelopeCipher,
-              () => this.sessionCipher,
-            );
-            await withTimeout(
-              candidate.call('t', 'join', {
-                device: this.device,
-                pub: this.keyPair.publicKey,
-                exp: invite.exp,
-              }),
-              BROKER_JOIN_TIMEOUT_MS,
-              'The relay did not answer in time.',
-            );
-            channel = candidate;
+        const deadline = Math.min(invite.exp - 500, Date.now() + BROKER_TOTAL_MS);
+        let relayError = '';
+        const stillConnecting = () =>
+          this.role === 'guest' && ['connecting', 'awaiting-host'].includes(this.state.phase);
+        while (!channel && Date.now() < deadline && stillConnecting()) {
+          const budget = Math.min(BROKER_JOIN_TIMEOUT_MS, deadline - Date.now());
+          if (budget < 1000) break;
+          const result = await this.raceBrokerJoins(invite, budget, stillConnecting);
+          if (result.channel) {
+            channel = result.channel;
             joined = true;
             break;
-          } catch {
-            try {
-              candidate?.close();
-            } catch {
-              /* Already closed. */
-            }
-            channel = null;
           }
+          if (result.error) relayError = result.error;
+          if (Date.now() < deadline && stillConnecting()) await sleep(500);
         }
-      }
-
-      if (!channel) {
-        throw new SyncRpcError(
-          'Could not reach the other device. Keep Vault Trade open on both devices, check that both have internet, then start a new QR invite.',
-        );
+        if (!channel) {
+          const detail = relayError ? ` Relay error: ${relayError}` : '';
+          throw new SyncRpcError(
+            `Could not reach the other device. Keep Vault Trade open on both devices, check that both have internet, then start a new QR invite.${detail}`,
+          );
+        }
       }
       if (this.role !== 'guest' || !['connecting', 'awaiting-host'].includes(this.state.phase)) {
         if (channel instanceof MqttGuestChannel) channel.close();
@@ -1767,6 +1811,94 @@ export class SyncService {
     } catch (error) {
       this.fail(new Error(describeSyncError(error)));
     }
+  }
+
+  /**
+   * Tries every built-in relay at once and resolves with the first channel
+   * that receives a reply to the join. Losing channels are closed at once.
+   */
+  private raceBrokerJoins(
+    invite: PairInvite,
+    budgetMs: number,
+    stillConnecting: () => boolean,
+  ): Promise<{ channel: MqttGuestChannel | null; error: string }> {
+    const keyPair = this.keyPair;
+    const tokenCipher = this.tokenCipher;
+    if (!keyPair || !tokenCipher) {
+      return Promise.resolve({ channel: null, error: 'The sync key is missing.' });
+    }
+    return new Promise((resolve) => {
+      const active = new Set<MqttGuestChannel>();
+      const failures: string[] = [];
+      let pending = MQTT_BROKERS.length;
+      let settled = false;
+      let timer: NodeJS.Timeout | null = null;
+      const finish = (channel: MqttGuestChannel | null, error: string) => {
+        if (settled) return;
+        settled = true;
+        if (timer) clearTimeout(timer);
+        for (const candidate of active) {
+          if (candidate === channel) continue;
+          try {
+            candidate.close();
+          } catch {
+            /* Already closed. */
+          }
+        }
+        active.clear();
+        resolve({ channel, error });
+      };
+      timer = setTimeout(() => finish(null, summarizeRelayFailures(failures)), budgetMs + 250);
+      for (const broker of MQTT_BROKERS) {
+        void (async () => {
+          const started = Date.now();
+          let candidate: MqttGuestChannel | null = null;
+          try {
+            candidate = await MqttGuestChannel.connect(broker, invite.sid, tokenCipher, () => this.sessionCipher);
+            if (settled) {
+              candidate.close();
+              return;
+            }
+            active.add(candidate);
+            const left = Math.max(500, budgetMs - (Date.now() - started));
+            await withTimeout(
+              candidate.call(
+                't',
+                'join',
+                { device: this.device, pub: keyPair.publicKey, exp: invite.exp },
+                { resendMs: BROKER_RESEND_MS },
+              ),
+              left,
+              'The relay did not answer in time.',
+            );
+            if (settled) {
+              candidate.close();
+              return;
+            }
+            if (!stillConnecting()) {
+              candidate.close();
+              finish(null, 'The sync was cancelled.');
+              return;
+            }
+            active.delete(candidate);
+            finish(candidate, '');
+          } catch (error) {
+            if (candidate) {
+              try {
+                candidate.close();
+              } catch {
+                /* Already closed. */
+              }
+              active.delete(candidate);
+            }
+            if (settled) return;
+            failures.push(messageOf(error));
+            pending -= 1;
+            if (pending <= 0) finish(null, summarizeRelayFailures(failures));
+          }
+        })();
+      }
+    });
   }
 
   /** Tries every direct LAN address in parallel with a short timeout. */

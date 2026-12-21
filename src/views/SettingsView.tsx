@@ -17,6 +17,7 @@ import {
   Search,
   Sparkles,
   Sun,
+  Trash2,
   Upload,
 } from 'lucide-react';
 import { currencyFor, searchCurrencies } from '../../shared/currencies';
@@ -209,6 +210,71 @@ function ImportBackupDialog({ onClose }: { onClose: () => void }) {
   );
 }
 
+function DeleteAllDataDialog({ onClose }: { onClose: () => void }) {
+  const { journal, strategies, watchlist, actions } = useVault();
+  const [busy, setBusy] = useState(false);
+
+  const confirm = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const ok = await actions.deleteAllData();
+      if (ok) onClose();
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Modal
+      title="Delete all data?"
+      subtitle="Start fresh on this computer. This cannot be undone."
+      onClose={busy ? () => undefined : onClose}
+      className="import-modal"
+    >
+      <p className="delete-all-lead">
+        This removes everything below from this computer and resets the theme, display currency
+        and watchlist preference to their defaults:
+      </p>
+      <ul className="delete-all-list">
+        <li>
+          <strong>{journal.trades.length}</strong>{' '}
+          {journal.trades.length === 1 ? 'trade' : 'trades'} — journal entries, results, notes and
+          review screenshots
+        </li>
+        <li>
+          <strong>{strategies.length}</strong>{' '}
+          {strategies.length === 1 ? 'strategy' : 'strategies'} — playbook rules, checklists and
+          reference screenshots
+        </li>
+        <li>
+          <strong>{watchlist.length}</strong>{' '}
+          {watchlist.length === 1 ? 'watchlist stock' : 'watchlist stocks'} — levels, notes and every
+          reminder
+        </li>
+        <li>Local backup copies and scratch files in the vault folder</li>
+      </ul>
+      <p className="fineprint">
+        Want a copy first? Cancel and use Export ZIP. Once deleted, the files cannot be recovered.
+      </p>
+      <div className="import-modal-foot">
+        <button type="button" className="btn btn-ghost" onClick={onClose} disabled={busy}>
+          Cancel
+        </button>
+        <button
+          type="button"
+          className="btn btn-danger"
+          onClick={() => void confirm()}
+          disabled={busy}
+        >
+          <Trash2 size={14} />
+          {busy ? 'Deleting…' : 'Delete everything'}
+        </button>
+      </div>
+    </Modal>
+  );
+}
+
 export function SettingsView() {
   const { settings, mode, appVersion, dataDir, journal, strategies, watchlist, actions } = useVault();
   // One image can be used by more than one page; the backup stores it once.
@@ -225,6 +291,7 @@ export function SettingsView() {
   const screenshots = screenshotUrls.size;
   const hasVaultData = journal.trades.length > 0 || strategies.length > 0 || watchlist.length > 0;
   const [importOpen, setImportOpen] = useState(false);
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [demoBusy, setDemoBusy] = useState(false);
 
   const testReminder = async () => {
@@ -453,6 +520,31 @@ export function SettingsView() {
         </section>
 
         {importOpen ? <ImportBackupDialog onClose={() => setImportOpen(false)} /> : null}
+        {deleteOpen ? <DeleteAllDataDialog onClose={() => setDeleteOpen(false)} /> : null}
+
+        <section className="card delete-card">
+          <header className="card-head">
+            <div>
+              <h2>Start fresh</h2>
+              <p>
+                Delete all data and begin again with an empty journal. Every trade, strategy,
+                watchlist stock, screenshot and preference on this computer is removed.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="btn btn-danger btn-sm"
+              onClick={() => setDeleteOpen(true)}
+            >
+              <Trash2 size={13} />
+              Delete all data
+            </button>
+          </header>
+          <p className="fineprint">
+            The vault folder is emptied and the app returns to its default settings. This cannot
+            be undone; export a ZIP backup first if you may want your history later.
+          </p>
+        </section>
 
         <section className="card about-card">
           <div>

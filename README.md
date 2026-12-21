@@ -10,8 +10,8 @@
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-2f855a?style=flat-square" alt="License: GPL-3.0-only"></a>
-    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.3"><img src="https://img.shields.io/badge/release-3.1.3-0f766e?style=flat-square" alt="Release 3.1.3"></a>
-    <img src="https://img.shields.io/badge/platform-Windows%20x64-334155?style=flat-square" alt="Platform: Windows x64">
+    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.5"><img src="https://img.shields.io/badge/release-3.1.5-0f766e?style=flat-square" alt="Release 3.1.5"></a>
+    <img src="https://img.shields.io/badge/platform-Windows%20x64%20%C2%B7%20Android-334155?style=flat-square" alt="Platform: Windows x64 and Android">
   </p>
 
   <p>
@@ -25,52 +25,125 @@
 </div>
 
 <p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/screenshots/journal-dark.png">
-    <img src="docs/screenshots/journal-light.png" alt="Trading Journal view with a monthly calendar and performance metrics" width="100%">
-  </picture>
+  <img src="docs/photos/hero.png" alt="Vault Trade Journal — desktop trading journal with journal, playbook, all-time analysis, consistency map, watchlist, encrypted sync and settings" width="100%">
 </p>
-<p align="center"><sub><strong>Trading Journal</strong> — monthly calendar, weekly rollups and a full performance strip, in light or dark mode.</sub></p>
+<p align="center"><sub><strong>Vault Trade Journal</strong> — the trading journal, performance metrics, playbook, analysis, watchlist and encrypted sync in one focused desktop (and Android) app.</sub></p>
 
 ## Overview
 
-Vault Trade Journal is a standalone desktop journal for Windows and the journal-only edition of Vault Trade. It keeps the calendar, performance metrics, consistency map, trade composer, playbook, all-time analysis and stock watchlist in one focused app: no broker connection, no Python runtime, no cloud account and no licensing gate.
+Vault Trade Journal is a standalone desktop journal for Windows and the journal-only edition of Vault Trade. It keeps the calendar, performance metrics, consistency map, trade composer, playbook, all-time analysis and stock watchlist in one focused app: no broker connection, no Python runtime, no cloud account and no licensing gate. The Android app in [`vault-trade-flutter/`](vault-trade-flutter) uses the same vault files and encrypted sync protocol.
 
 > **No license key. No activation. No account. No subscription. No telemetry.**  
 > Download it, open it, and start journaling.
 
 - **Opens straight into the journal.** There is no license prompt, activation screen or license card in Settings.
-- **Local-first by design.** Trades, strategies, watchlist items, screenshots and preferences live in a plain folder on your computer.
+- **Local-first by design.** Trades, strategies, watchlist items, screenshots and preferences live in a plain folder on your computer or phone.
+- **A fresh start whenever you want.** **Settings → Delete all data** erases the journal, playbook, watchlist, screenshots, reminders, backup copies and preferences after a confirmation, then opens an empty vault with the default settings.
 - **Backup and sync when you choose.** Export or restore the whole vault as one ZIP, or start an encrypted sync with another device on your network or by temporary QR invite, including across different networks (Wi-Fi or mobile data).
+- **Notifications you can hear.** Watchlist reminders arrive as native Windows notifications on the desktop and local device notifications on Android, now with the app's own notification sound.
 - **Free software.** Licensed under GPL-3.0-only, with full third-party notices.
 
 ## Screenshots
 
 <p align="center"><sub>All screenshots show a fictional sample journal created for documentation. No personal or sample journal data is included in this repository, the installers or the source archive.</sub></p>
 
+<p align="center">
+  <img src="docs/photos/trading-journal.png" alt="Trading Journal: monthly calendar, weekly rollups, P&amp;L metrics and the trade log" width="100%">
+</p>
+<p align="center"><sub><strong>Trading Journal</strong> — monthly calendar, weekly rollups, performance strip and the trade log.</sub></p>
+
+<p align="center">
+  <img src="docs/photos/all-time-analysis.png" alt="All-Time Analysis: scorecard, equity curve, drawdown, outcome mix and symbol leaders" width="100%">
+</p>
+<p align="center"><sub><strong>All-Time Analysis</strong> — scorecard, equity and drawdown curves, streaks, R-multiples and symbol leaders for all time or a rolling window.</sub></p>
+
+<p align="center">
+  <img src="docs/photos/consistency.png" alt="Consistency map: full-year activity heat map with month summary" width="100%">
+</p>
+<p align="center"><sub><strong>Consistency map</strong> — a full-year heat map with month summaries and day sheets.</sub></p>
+
+<p align="center">
+  <img src="docs/photos/playbook.png" alt="Playbook: strategy selector, thesis, profile and pre-trade readiness" width="100%">
+</p>
+<p align="center"><sub><strong>Playbook &amp; Rules</strong> — each strategy with its thesis, profile, rulebook and pre-trade checklist.</sub></p>
+
+<p align="center">
+  <img src="docs/photos/watchlist.png" alt="Watchlist stock detail: setup ladder, thesis, triggers and notes" width="100%">
+</p>
+<p align="center"><sub><strong>Watchlist</strong> — entry, stop, target and exit levels, triggers, notes, reminders and reference charts for every stock.</sub></p>
+
+<p align="center">
+  <img src="docs/photos/sync.png" alt="Sync: nearby LAN sync and encrypted QR invite on the desktop app" width="100%">
+</p>
+<p align="center"><sub><strong>Encrypted sync</strong> — nearby LAN pairing or a short QR invite, with end-to-end encryption and no account.</sub></p>
+
+<p align="center">
+  <img src="docs/photos/settings.png" alt="Settings: appearance, display currency, backup, reminders, start fresh and about" width="100%">
+</p>
+<p align="center"><sub><strong>Settings</strong> — appearance, display currency, watchlist reminders, backup and restore, delete all data and the about card.</sub></p>
+
+### Light and dark
+
+| Trading Journal · light | Trading Journal · dark |
+| :---: | :---: |
+| ![Trading Journal in light mode](docs/photos/journal-light.png) | ![Trading Journal in dark mode](docs/photos/journal-dark.png) |
+
 | All-Time Analysis · light | All-Time Analysis · dark |
 | :---: | :---: |
-| ![All-Time Analysis in light mode](docs/screenshots/analysis-light.png) | ![All-Time Analysis in dark mode](docs/screenshots/analysis-dark.png) |
-
-| Playbook & Rules · light | Playbook & Rules · dark |
-| :---: | :---: |
-| ![Playbook & Rules in light mode](docs/screenshots/playbook-light.png) | ![Playbook & Rules in dark mode](docs/screenshots/playbook-dark.png) |
-
-| Watchlist · light | Watchlist · dark |
-| :---: | :---: |
-| ![Watchlist in light mode](docs/screenshots/watchlist-light.png) | ![Watchlist in dark mode](docs/screenshots/watchlist-dark.png) |
-
-| Sync with QR · light | Sync with QR · dark |
-| :---: | :---: |
-| ![QR invite sync dialog in light mode](docs/screenshots/sync-light.png) | ![QR invite sync dialog in dark mode](docs/screenshots/sync-dark.png) |
+| ![All-Time Analysis in light mode](docs/photos/analysis-light.png) | ![All-Time Analysis in dark mode](docs/photos/analysis-dark.png) |
 
 | Consistency · light | Consistency · dark |
 | :---: | :---: |
-| ![Consistency view in light mode](docs/screenshots/consistency-light.png) | ![Consistency view in dark mode](docs/screenshots/consistency-dark.png) |
+| ![Consistency view in light mode](docs/photos/consistency-light.png) | ![Consistency view in dark mode](docs/photos/consistency-dark.png) |
+
+| Playbook & Rules · light | Playbook & Rules · dark |
+| :---: | :---: |
+| ![Playbook & Rules in light mode](docs/photos/playbook-light.png) | ![Playbook & Rules in dark mode](docs/photos/playbook-dark.png) |
+
+| Watchlist · light | Watchlist · dark |
+| :---: | :---: |
+| ![Watchlist in light mode](docs/photos/watchlist-light.png) | ![Watchlist in dark mode](docs/photos/watchlist-dark.png) |
+
+| Sync with QR · light | Sync with QR · dark |
+| :---: | :---: |
+| ![QR invite sync dialog in light mode](docs/photos/sync-light.png) | ![QR invite sync dialog in dark mode](docs/photos/sync-dark.png) |
+
+| Settings · top (light) | Settings · top (dark) | Settings · backup (light) |
+| :---: | :---: | :---: |
+| ![Settings top cards in light mode](docs/photos/settings-light-top.png) | ![Settings top cards in dark mode](docs/photos/settings-dark-top.png) | ![Settings backup card in light mode](docs/photos/settings-light-backup.png) |
+
+<details>
+<summary><strong>More screenshots — original light/dark captures</strong></summary>
+
+| Journal · light | Journal · dark |
+| :---: | :---: |
+| ![Journal light](docs/screenshots/journal-light.png) | ![Journal dark](docs/screenshots/journal-dark.png) |
+
+| Analysis · light | Analysis · dark |
+| :---: | :---: |
+| ![Analysis light](docs/screenshots/analysis-light.png) | ![Analysis dark](docs/screenshots/analysis-dark.png) |
+
+| Consistency · light | Consistency · dark |
+| :---: | :---: |
+| ![Consistency light](docs/screenshots/consistency-light.png) | ![Consistency dark](docs/screenshots/consistency-dark.png) |
+
+| Playbook · light | Playbook · dark |
+| :---: | :---: |
+| ![Playbook light](docs/screenshots/playbook-light.png) | ![Playbook dark](docs/screenshots/playbook-dark.png) |
+
+| Watchlist · light | Watchlist · dark |
+| :---: | :---: |
+| ![Watchlist light](docs/screenshots/watchlist-light.png) | ![Watchlist dark](docs/screenshots/watchlist-dark.png) |
+
+| Sync · light | Sync · dark |
+| :---: | :---: |
+| ![Sync light](docs/screenshots/sync-light.png) | ![Sync dark](docs/screenshots/sync-dark.png) |
 
 | Settings · light | Settings · dark |
 | :---: | :---: |
-| ![Settings backup and about cards in light mode](docs/screenshots/settings-light.png) | ![Settings backup and about cards in dark mode](docs/screenshots/settings-dark.png) |
+| ![Settings light](docs/screenshots/settings-light.png) | ![Settings dark](docs/screenshots/settings-dark.png) |
+
+</details>
 
 ## Download
 
@@ -78,13 +151,13 @@ Get the latest release from [github.com/asworks-dev/Vault-Trade-Journal/releases
 
 | Release asset | What it is |
 | --- | --- |
-| `Vault-Trade-Journal-Setup-2.3.3.exe` | **Windows installer (EXE).** Per-user setup for Windows 10/11 x64. No administrator rights needed, and uninstalling keeps your journal data. |
-| `Vault-Trade-Journal-2.3.3-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
-| `Vault-Trade-Journal-2.3.3-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
-| `Vault-Trade-Journal-2.3.3-source.tar.gz` | **Desktop source snapshot.** Clean `git archive` of tag `v3.1.3` (desktop app 2.3.3); no `node_modules`, build output, local data or development files. |
-| `Vault-Trade-Journal-Mobile-3.1.3.apk` | **Android app (APK).** Flutter build 3.1.3 (version code 7) for Android phones. |
-| `Vault-Trade-Journal-Mobile-3.1.3-source.tar.gz` | **Mobile source snapshot (tar.gz).** Clean `git archive` of `vault-trade-flutter/` at tag `v3.1.3`; unpack with `tar -xzf`. |
-| `Vault-Trade-Journal-Mobile-3.1.3-source.zip` | **Mobile source snapshot (ZIP for Windows).** The same `vault-trade-flutter/` tree as the tarball, zipped for Windows Explorer. |
+| `Vault-Trade-Journal-Setup-2.3.5.exe` | **Windows installer (EXE).** Per-user setup for Windows 10/11 x64. No administrator rights needed, and uninstalling keeps your journal data. |
+| `Vault-Trade-Journal-2.3.5-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
+| `Vault-Trade-Journal-2.3.5-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
+| `Vault-Trade-Journal-2.3.5-source.tar.gz` | **Desktop source snapshot.** Clean `git archive` of tag `v3.1.5` (desktop app 2.3.5); no `node_modules`, build output, local data or development files. |
+| `Vault-Trade-Journal-Mobile-3.1.5.apk` | **Android app (APK).** Flutter build 3.1.5 (version code 9) for Android phones. |
+| `Vault-Trade-Journal-Mobile-3.1.5-source.tar.gz` | **Mobile source snapshot (tar.gz).** Clean `git archive` of `vault-trade-flutter/` at tag `v3.1.5`; unpack with `tar -xzf`. |
+| `Vault-Trade-Journal-Mobile-3.1.5-source.zip` | **Mobile source snapshot (ZIP for Windows).** The same `vault-trade-flutter/` tree as the tarball, zipped for Windows Explorer. |
 | `SHA256SUMS.txt` | **Checksums.** SHA-256 hashes for every file in the release, including the mobile app and both mobile source archives. |
 
 **First launch**
@@ -96,26 +169,30 @@ Get the latest release from [github.com/asworks-dev/Vault-Trade-Journal/releases
 The Windows builds are not code-signed, so SmartScreen may ask you to confirm the first launch. To check a download, compare its hash with `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\Vault-Trade-Journal-Setup-2.3.3.exe -Algorithm SHA256
-Get-FileHash .\Vault-Trade-Journal-2.3.3-win-x64.msi -Algorithm SHA256
+Get-FileHash .\Vault-Trade-Journal-Setup-2.3.5.exe -Algorithm SHA256
+Get-FileHash .\Vault-Trade-Journal-2.3.5-win-x64.msi -Algorithm SHA256
 ```
 
 ## Mobile app (Android)
 
-The Flutter phone app lives in [`vault-trade-flutter/`](vault-trade-flutter) and uses the same vault files and encrypted sync protocol as the desktop app. It has the desktop calendar with a week column and `1W/1L` day badges, week and month deep analysis, desktop-style PDF exports, the Playbook, all-time Analysis, Consistency map, Watchlist, phone reminders that arrive with the app closed or the phone locked, backup (the ZIP is saved to the folder you choose in the system file picker), LAN sync and QR sync that also works across different networks, and an obsidian dark theme.
+The Flutter phone app lives in [`vault-trade-flutter/`](vault-trade-flutter) and uses the same vault files and encrypted sync protocol as the desktop app. It has the desktop calendar with a week column and `1W/1L` day badges, week and month deep analysis, desktop-style PDF exports, the Playbook, all-time Analysis, Consistency map, Watchlist, phone reminders with the app's own notification sound, a tap-to-edit reminder time, backup, LAN and QR sync that also works across different networks, an obsidian dark theme and **Settings → Delete all data**.
 
 <p align="center">
-  <img src="vault-trade-flutter/docs/screenshots/journal-calendar.png" alt="Mobile journal calendar with week column and W/L badges" width="24%">
-  <img src="vault-trade-flutter/docs/screenshots/journal-obsidian.png" alt="Mobile journal in obsidian dark mode" width="24%">
-  <img src="vault-trade-flutter/docs/screenshots/week-analysis.png" alt="Mobile week deep analysis" width="24%">
-  <img src="vault-trade-flutter/docs/screenshots/watchlist.png" alt="Mobile watchlist" width="24%">
+  <img src="vault-trade-flutter/docs/photos/hero.png" alt="Vault Trade Journal for Android — five phone screens showing journal, analysis, playbook, watchlist and encrypted sync" width="100%">
 </p>
+<p align="center"><sub><strong>Vault Trade Journal for Android</strong> — the same journal, playbook, analysis, watchlist and encrypted sync, built for the phone.</sub></p>
 
-- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.3.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.3/Vault-Trade-Journal-Mobile-3.1.3.apk) (81.1 MB)
-- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.3-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.3/Vault-Trade-Journal-Mobile-3.1.3-source.tar.gz)
-- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.3-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.3/Vault-Trade-Journal-Mobile-3.1.3-source.zip)
-- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.3/SHA256SUMS.txt)
+- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.5.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.5/Vault-Trade-Journal-Mobile-3.1.5.apk) (85 MB)
+- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.5-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.5/Vault-Trade-Journal-Mobile-3.1.5-source.tar.gz)
+- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.5-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.5/Vault-Trade-Journal-Mobile-3.1.5-source.zip)
+- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.5/SHA256SUMS.txt)
 - **Source and build steps:** [`vault-trade-flutter/README.md`](vault-trade-flutter/README.md)
+
+<p align="center">
+  <img src="vault-trade-flutter/docs/photos/journal.png" alt="Mobile Journal screen: monthly calendar with week column and metrics" width="32%">
+  <img src="vault-trade-flutter/docs/photos/analysis.png" alt="Mobile All-Time Analysis: scorecard, equity curve and symbol leaders" width="32%">
+  <img src="vault-trade-flutter/docs/photos/sync.png" alt="Mobile Sync screen: encrypted QR invite and nearby LAN pairing" width="32%">
+</p>
 
 The APK is signed with the Flutter debug keystore. It installs on a phone but is not Play Store signed. Allow installs from this source on your phone when asked.
 
@@ -127,11 +204,14 @@ The APK is signed with the Flutter debug keystore. It installs on a phone but is
 - **All-Time Analysis.** Review your full history or a 12-month, 90-day or 30-day window with net P&L, expectancy, drawdown, recovery factor, best and worst day, equity curve, outcome mix, monthly and weekday rhythm, streaks, R-multiple buckets and a symbol leaderboard. Export any range as a PDF.
 - **Watchlist.** Track stocks through Planned, Watching, Entered, Exited and Passed states with bias, session, catalyst, review date, entry/stop/take-profit/exit levels, triggers, notes and screenshots. Search, filter, sort, pin and export the list or a stock sheet as a PDF.
 - **Watchlist reminders.** Set a reminder on any stock with a local date, time and optional note. The desktop app checks the clock in its main process, keeps running in the notification-area tray when you close the window, and shows a native Windows notification even when the window is hidden; the phone app sends a local device notification at the set time even when the app is closed or the phone is locked. Both use the same five reminder fields, so a reminder set on one device syncs and backs up to the other. **Settings → Reminders & alerts → Test alert** checks desktop notifications; **Settings → Phone reminders** on the phone sends a test notification and opens the system notification settings when alerts are blocked. See [docs/reminders.md](docs/reminders.md).
+- **Notification sound.** Every app notification on desktop and Android now plays the app's own sound (`notification.mp3`). The Windows toast stays silent and the desktop renderer plays the bundled clip for reminders, test alerts and sync requests, also while the window sits in the tray. Android uses a dedicated notification channel with the bundled raw sound. Notification sounds follow the phone's and Windows' media volume and mute settings.
+- **Quick reminder time edit (Android).** Tap the reminder time on a stock's detail screen, pick the date, pick the time and it is saved and rescheduled. The full **Edit reminder** screen is still there for the note and the other fields.
 - **Consistency map.** A full-year activity heat map with previous and next year browsing, so your history keeps working year after year.
-- **Trade composer.** Record the signed result, symbol, entry price, stop loss, shares, percentage of the move captured, up to ten take-profit targets, entry and exit times and notes. The highest target is the exit price; leave risk/reward empty and it is calculated from entry, stop loss and the highest target. The journal uses a long-only trade model.
+- **Trade composer.** Record the signed result, symbol, entry price, stop loss, shares, percentage of the move captured, up to ten take-profit targets, entry and exit times and notes. The first take-profit field is always shown (desktop and Android), **Add target** adds more, and the highest target is the exit price — there is no separate exit price field. Leave risk/reward empty and it is calculated from entry, stop loss and the highest target. Old trades saved with only an exit price keep that price as their first take-profit target when edited. The journal uses a long-only trade model.
 - **Screenshots.** Attach multiple screenshots to a trade or reference image by file picker, drag and drop or paste (PNG, JPEG or WebP, up to 8 MB each). Open the full-screen gallery and move through images with the arrow keys.
 - **Backup & restore.** Use **Settings → Export ZIP** to save trades, strategies, watchlist items (including their reminder fields), settings and screenshots in one archive, and **Import ZIP** to bring them to another machine. On the phone app, **Backup → Export full vault** opens the system save dialog so you choose the folder (for example Downloads or a Documents folder) and the ZIP is written there; **Restore a backup** opens the system file picker. Importing adds new items, keeps existing rows, and merges reminder fields on a stock that exists on both sides. **Settings → Backup & restore → Load sample data** fills a sample December 2026 (every weekday, 46 trades), three strategies and six watchlist stocks with notes and three upcoming reminders.
-- **Sync & QR invites.** Open **Sync** to find Vault Trade devices on the same network and pair only when both sides select each other. Open **QR invite** to show a short single-use, five-minute invite (only `sid`, `tok`, `exp` and `fp`, about 145 characters) immediately, or scan one with the in-app camera, a QR image, or paste its link. On the desktop host, **Copy invite link** copies the link and the guest has a paste field, so pairing does not depend on a camera. QR sync works on the same Wi-Fi **and across different networks** (a PC on one router and a phone on mobile data, or two phones on different providers): on the same network the guest finds the host with a UDP probe on port 47823, and across networks it falls back to built-in MQTT-over-TLS relays (EMQX and HiveMQ public test brokers) that connect in the background with a hard 6-second timeout. The relays only see a random session topic and end-to-end encrypted envelopes; the invite token and vault data never leave the two devices in readable form. A newer invite with extra fields still pairs with an older app because unknown fields are ignored. During a QR transfer both devices show the same 6-character safety code to compare; Same-Network sync does not show it because both sides already confirm the device. These public brokers are best-effort test services with no uptime guarantee, so for sensitive data use your own relay (see below). When a phone scans a phone invite with its system camera (`vaulttrade://pair`), the app opens its Sync approval screen, and when a phone approves a desktop invite the desktop app brings its sync window forward with a system notification. Vault data travels end to end encrypted (ECDH P-256, HKDF-SHA-256, AES-256-GCM); the QR code contains only the invite, never trades or screenshots. Secrets are wiped on completion, cancellation or expiry. See [docs/sync-protocol.md](docs/sync-protocol.md) for the protocol and security checklist, and [`scripts/sync-relay.mjs`](scripts/sync-relay.mjs) for the optional self-hosted relay.
+- **Delete all data.** In **Settings → Start fresh → Delete all data** (desktop and Android) you can wipe everything and begin again: after a confirmation that lists what will go, the app removes every trade, strategy, watchlist stock, reminder, attached screenshot, exported copy and backup scratch file, cancels scheduled reminders and resets the theme, display currency and watchlist preference to their defaults. The journal opens empty again. Any running sync is stopped first, and the action cannot be undone — export a ZIP backup first if you may want your history later.
+- **Sync & QR invites.** Open **Sync** to find Vault Trade devices on the same network and pair only when both sides select each other. Open **QR invite** to show a single-use, five-minute invite (only the session, token, expiry, key fingerprint and this computer's LAN addresses) immediately, or scan one with the in-app camera, a QR image, or paste its link. On the desktop host, **Copy invite link** copies the link and the guest has a paste field, so pairing does not depend on a camera. QR sync works on the same Wi-Fi **and across different networks** (a PC on one router and a phone on mobile data, or two phones on different providers): on the same network the guest connects straight to the LAN addresses in the QR (older invites fall back to a UDP probe on port 47823), and across networks — or when the local network is blocked — the guest tries built-in MQTT-over-TLS relays (EMQX and HiveMQ public test brokers) in parallel over IPv4, with a hard 6-second round timeout and up to 24 seconds of retries. The relays only see a random session topic and end-to-end encrypted envelopes; the invite token and vault data never leave the two devices in readable form. A newer invite with extra fields still pairs with an older app because unknown fields are ignored. During a QR transfer both devices show the same 6-character safety code to compare; Same-Network sync does not show it because both sides already confirm the device. These public brokers are best-effort test services with no uptime guarantee, so for sensitive data use your own relay (see below). When a phone scans a phone invite with its system camera (`vaulttrade://pair`), the app opens its Sync approval screen, and when a phone approves a desktop invite the desktop app brings its sync window forward with a system notification. Vault data travels end to end encrypted (ECDH P-256, HKDF-SHA-256, AES-256-GCM); the QR code contains only the invite, never trades or screenshots. Secrets are wiped on completion, cancellation or expiry. Details: [docs/sync-protocol.md](docs/sync-protocol.md); a small relay server is in [scripts/sync-relay.mjs](scripts/sync-relay.mjs).
 - **Light and dark themes.** A new journal opens in the light theme; the header switch remembers your choice. Display currency offers 155 ISO 4217 currencies, from US Dollar and Euro to Albanian Lek (ALL), Japanese Yen, Indian Rupee, Nigerian Naira, Kazakhstani Tenge and the Gulf dinars, and labels amounts with the currency symbol without converting them. Watchlist visibility is configurable in Settings.
 - **Keyboard and focus polish.** Visible focus rings, `Esc` to close drawers and dialogs, reduced-motion support and 44 px minimum hit targets on primary controls.
 
@@ -144,16 +224,17 @@ The desktop app keeps everything under `%APPDATA%\vault-trade-journal\vault\`:
 └── vault\
     ├── journal.json       trades, results, risk/reward, notes and dates
     ├── strategies.json    playbook strategies, rules and checklists
-    ├── watchlist.json     watched stocks, levels, triggers and notes
+    ├── watchlist.json     watched stocks, levels, triggers, reminders and notes
     ├── settings.json      theme, display currency and sidebar pages
     └── screenshots\       images attached to trades and references
 ```
 
 - **Nothing leaves your machine unless you start a sync or export.** There is no account, database, telemetry or activation record.
 - **No key to recover.** There is no license file or activation state; the app runs and reinstalls without a key.
-- **No background network activity.** A normal journal session makes no network requests. The packaged renderer runs under a strict `default-src 'none'` Content Security Policy. Sync is opt-in: Mode 1 talks directly to the device you select on your local network, and Mode 2 uses a UDP probe on the local network first and otherwise connects through an encrypted relay (the built-in MQTT-over-TLS relays, or your own relay when `VT_SYNC_RELAY` is set). Both transfers are end to end encrypted and stop when the sync window closes.
+- **No background network activity.** A normal journal session makes no network requests. The packaged renderer runs under a strict `default-src 'none'` Content Security Policy (it allows only the app's own bundled files, local screenshot images and the bundled notification sound). Sync is opt-in: Mode 1 talks directly to the device you select on your local network, and Mode 2 uses a UDP probe on the local network first and otherwise connects through an encrypted relay (the built-in MQTT-over-TLS relays, or your own relay when `VT_SYNC_RELAY` is set). Both transfers are end to end encrypted and stop when the sync window closes.
 - **Secrets stay in memory.** Sync session IDs, invite tokens, key pairs and pairing data are generated per session, never written to the vault and wiped when a session ends.
 - **Simple backups.** Use **Settings → Export ZIP** and **Import ZIP**, or copy the `vault` folder. Uninstalling the app leaves your journal folder in place.
+- **Starting over.** **Settings → Delete all data** empties the `vault` folder (documents, screenshots, `.bak` copies and any scratch exports), writes a fresh empty journal and resets settings. The device identity used for sync is kept.
 
 ## Build from source
 
@@ -174,7 +255,7 @@ npm run verify    # source, documentation and build checks (run after npm run bu
 
 ```bash
 npm run make
-npm run source:archive   # release/Vault-Trade-Journal-2.3.3-source.tar.gz from git HEAD
+npm run source:archive   # release/Vault-Trade-Journal-2.3.5-source.tar.gz from git HEAD
 npm run checksums        # release/SHA256SUMS.txt for the EXE, MSI, ZIP and desktop source archive (the published SHA256SUMS.txt also lists the mobile APK and mobile source archives)
 npm run verify
 node scripts/verify-release.mjs assets
@@ -185,7 +266,7 @@ node scripts/verify-release.mjs runtime
 
 **QR sync across networks**
 
-QR invites work directly when both devices share a Wi-Fi network. For different networks (PC on a home router, phone on mobile data, or two different routers), the QR invite also carries a small list of built-in MQTT-over-TLS relays (`broker.emqx.io` and `broker.hivemq.com`, port 8883). The guest tries the local addresses first and then the relays. Those two brokers are public test services without an uptime or privacy guarantee; they only ever receive a random session topic and encrypted envelopes, never the invite token or vault data. If you prefer your own relay, run the small store-and-forward relay on a server behind HTTPS and point both desktop apps at it:
+QR invites work directly when both devices share a Wi-Fi network. For different networks (PC on a home router, phone on mobile data, or two different routers), the guest tries built-in MQTT-over-TLS relays (`broker.emqx.io` and `broker.hivemq.com`, port 8883) in parallel over IPv4. The QR invite carries the host's LAN addresses so the guest can try a direct local connection first; on Windows, allow Vault Trade Journal in Windows Firewall (Private and Public networks) so the phone can reach the PC on the same Wi-Fi. These brokers are public test services without an uptime or privacy guarantee; they only ever receive a random session topic and encrypted envelopes, never the invite token or vault data. If you prefer your own relay, run the small store-and-forward relay on a server behind HTTPS and point both desktop apps at it:
 
 ```bash
 PORT=8787 HOST=0.0.0.0 node scripts/sync-relay.mjs
@@ -201,17 +282,17 @@ A self-hosted relay stores only opaque encrypted envelopes, session IDs and toke
 electron/             Electron main process, preload bridge, local store, vault ZIP and sync service
 shared/               Types, defaults, risk/reward, ZIP, playbook, watchlist and sync protocol helpers
 src/                  React renderer: views, components, services and styles
+public/               Favicon and the bundled notification sound (public/sounds/notification.mp3)
 build/                Application icon used by electron-builder
 vault-trade-flutter/  Flutter mobile app for Android (same vault files and sync protocol)
 licenses/             Third-party license texts
-public/               Favicon
 scripts/              Packaging, source archive, checksum, relay and verification scripts
-docs/                 README screenshots, the sync protocol document and the reminders spec
+docs/                 README screenshots and photos, the sync protocol document and the reminders spec
 ```
 
 ## Tech stack
 
-Electron 33, React 18, TypeScript 5, Vite 6, lucide-react, jsQR and qrcode-generator, with no UI framework and no cloud backend. Data is stored atomically as JSON files on disk. Exported PDFs embed Roboto and Roboto Mono so every viewer draws the same characters. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled components and licenses.
+Electron 33, React 18, TypeScript 5, Vite 6, lucide-react, jsQR and qrcode-generator, with no UI framework and no cloud backend. Data is stored atomically as JSON files on disk. Exported PDFs embed Roboto and Roboto Mono so every viewer draws the same characters. Notification sounds are a small bundled MP3 played by the renderer on desktop and by an Android raw resource on the phone. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled components and licenses.
 
 ## License
 
@@ -225,4 +306,4 @@ Third-party components keep their own licenses; see [THIRD-PARTY-NOTICES.md](THI
 
 ## Credits
 
-Designed and built by **AS Works** ([github.com/asworks-dev](https://github.com/asworks-dev)). Made with Electron, React, Vite, lucide-react, jsQR, qrcode-generator, Roboto and Roboto Mono. Vault Trade Journal is an independent project and is not affiliated with any broker, exchange or market-data provider.
+Designed and built by **AS Works** ([github.com/asworks-dev](https://github.com/asworks-dev)). Made with Electron, React, Vite, lucide-react, jsQR, qrcode-generator, Roboto, Roboto Mono and Flutter. Vault Trade Journal is an independent project and is not affiliated with any broker, exchange or market-data provider.

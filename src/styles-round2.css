@@ -504,7 +504,34 @@
 .import-modal-foot {
   display: flex;
   justify-content: flex-end;
+  gap: 8px;
   margin-top: 12px;
+}
+
+.delete-all-lead {
+  margin: 0 0 8px;
+  font-size: 13px;
+  line-height: 1.55;
+  color: var(--text);
+}
+
+.delete-all-list {
+  margin: 0 0 12px;
+  padding-left: 18px;
+  display: grid;
+  gap: 6px;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-dim);
+}
+
+.delete-all-list strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.delete-card {
+  border-color: color-mix(in srgb, var(--red) 24%, var(--border));
 }
 
 @media (max-width: 640px) {

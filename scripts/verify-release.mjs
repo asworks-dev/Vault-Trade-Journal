@@ -5,7 +5,7 @@
  * Licensed under the GNU General Public License v3.0 only. See LICENSE.
  * Made by AS Works.
  *
- * Release verification gates for Vault Trade Journal 2.3.3.
+ * Release verification gates for Vault Trade Journal 2.3.5.
  *
  * Usage:
  *   node scripts/verify-release.mjs source
@@ -24,7 +24,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = '2.3.3';
+const VERSION = '2.3.5';
+const MOBILE_VERSION = '3.1.5';
+const MOBILE_VERSION_CODE = 9;
 const INSTALLER = `Vault-Trade-Journal-Setup-${VERSION}.exe`;
 const MSI = `Vault-Trade-Journal-${VERSION}-win-x64.msi`;
 const PORTABLE = `Vault-Trade-Journal-${VERSION}-win-x64.zip`;
@@ -46,6 +48,64 @@ const SCREENSHOTS = [
   'sync-dark.png',
   'settings-light.png',
   'settings-dark.png',
+];
+// Uploaded documentation photos embedded in README.md (desktop).
+const PHOTOS = [
+  'hero.png',
+  'trading-journal.png',
+  'all-time-analysis.png',
+  'consistency.png',
+  'playbook.png',
+  'watchlist.png',
+  'sync.png',
+  'settings.png',
+  'journal-light.png',
+  'journal-dark.png',
+  'analysis-light.png',
+  'analysis-dark.png',
+  'consistency-light.png',
+  'consistency-dark.png',
+  'playbook-light.png',
+  'playbook-dark.png',
+  'watchlist-light.png',
+  'watchlist-dark.png',
+  'sync-light.png',
+  'sync-dark.png',
+  'settings-light-top.png',
+  'settings-dark-top.png',
+  'settings-light-backup.png',
+];
+// Uploaded documentation photos embedded in vault-trade-flutter/README.md.
+const MOBILE_PHOTOS = [
+  'hero.png',
+  'journal.png',
+  'analysis.png',
+  'consistency.png',
+  'playbook.png',
+  'watchlist.png',
+  'sync.png',
+  '01-journal-empty.png',
+  '03-trade-detail.png',
+  '04-journal-calendar.png',
+  '05-journal-day-log.png',
+  '06-week-analysis.png',
+  '07-month-analysis.png',
+  '08-playbook.png',
+  '09-playbook-ledger.png',
+  '10-playbook-editor.png',
+  '11-analysis.png',
+  '12-analysis-edge.png',
+  '13-consistency-year.png',
+  '14-consistency-month.png',
+  '15-watchlist.png',
+  '16-watch-detail.png',
+  '17-watch-reminder.png',
+  '18-settings.png',
+  '19-settings-vault.png',
+  '20-sync-lan.png',
+  '21-sync-qr.png',
+  '22-backup.png',
+  '23-journal-obsidian.png',
 ];
 const EXCLUDED_DIRS = new Set([
   'node_modules',
@@ -248,7 +308,7 @@ function verifySource() {
   const repoFiles = repositoryFiles();
   const dataFile = /^(journal|settings|licen[cs]e)\.json$|\.bak$|\.corrupt-/i;
   const allowedImage =
-    /^(build\/icon\.png|public\/favicon\.png|src\/assets\/monogram-(dark|light)\.png|docs\/screenshots\/[a-z0-9-]+\.png|vault-trade-flutter\/.+\.png)$/i;
+    /^(build\/icon\.png|public\/favicon\.png|src\/assets\/monogram-(dark|light)\.png|docs\/screenshots\/[a-z0-9-]+\.png|docs\/photos\/[a-z0-9-]+\.png|vault-trade-flutter\/.+\.png)$/i;
   for (const file of repoFiles) {
     const relative = rel(file);
     const base = path.basename(file);
@@ -360,6 +420,65 @@ function verifyDocs() {
       check(exists(link), `Missing README screenshot: ${link}`);
       if (exists(link)) check(fs.statSync(abs(link)).size > 10_000, `README screenshot is unexpectedly small: ${link}`);
     }
+    const photoLinks = [
+      ...new Set(
+        [...readme.matchAll(/(?:!\[[^\]]*\]\(|src=["']|srcset=["'])(docs\/photos\/[^)"'\s]+)/g)].map((m) => m[1]),
+      ),
+    ];
+    check(photoLinks.length >= PHOTOS.length, 'README.md must reference all uploaded documentation photos');
+    check(
+      photoLinks.every((link) => PHOTOS.some((name) => link === `docs/photos/${name}`)),
+      'README.md must reference only the approved documentation photos',
+    );
+    for (const name of PHOTOS) {
+      const link = `docs/photos/${name}`;
+      check(photoLinks.includes(link), `README.md does not reference ${link}`);
+      check(exists(link), `Missing README photo: ${link}`);
+      if (exists(link)) check(fs.statSync(abs(link)).size > 10_000, `README photo is unexpectedly small: ${link}`);
+    }
+    check(readme.includes(`Vault-Trade-Journal-Mobile-${MOBILE_VERSION}.apk`), 'README.md is missing the mobile APK asset');
+    check(readme.includes(`Vault-Trade-Journal-Mobile-${MOBILE_VERSION}-source.tar.gz`), 'README.md is missing the mobile source tar asset');
+    check(readme.includes(`Vault-Trade-Journal-Mobile-${MOBILE_VERSION}-source.zip`), 'README.md is missing the mobile source zip asset');
+    check(readme.includes(`vault-trade-flutter/docs/photos/hero.png`), 'README.md is missing the mobile hero photo');
+  }
+
+  if (exists('vault-trade-flutter/README.md')) {
+    const mobileReadme = read('vault-trade-flutter/README.md');
+    const mobileRequired = [
+      ['project name', 'Vault Trade Journal'],
+      ['desktop version', VERSION],
+      ['mobile version', `${MOBILE_VERSION}+${MOBILE_VERSION_CODE}`],
+      ['license', 'GPL-3.0-only'],
+      ['apk asset', `Vault-Trade-Journal-Mobile-${MOBILE_VERSION}.apk`],
+      ['source tar asset', `Vault-Trade-Journal-Mobile-${MOBILE_VERSION}-source.tar.gz`],
+      ['source zip asset', `Vault-Trade-Journal-Mobile-${MOBILE_VERSION}-source.zip`],
+      ['checksum asset', SUMS],
+      ['download section', '## Download'],
+      ['screenshots section', '## Screenshots'],
+      ['feature section', '## Pages and features'],
+      ['build command', 'flutter build apk --release'],
+    ];
+    for (const [label, needle] of mobileRequired) {
+      check(mobileReadme.includes(needle), `vault-trade-flutter/README.md is missing ${label}: ${needle}`);
+    }
+    const mobilePhotoLinks = [
+      ...new Set(
+        [...mobileReadme.matchAll(/(?:!\[[^\]]*\]\(|src=["']|srcset=["'])(docs\/photos\/[^)"'\s]+)/g)].map((m) => m[1]),
+      ),
+    ];
+    check(mobilePhotoLinks.length >= MOBILE_PHOTOS.length, 'Mobile README.md must reference all uploaded photos');
+    check(
+      mobilePhotoLinks.every((link) => MOBILE_PHOTOS.some((name) => link === `docs/photos/${name}`)),
+      'Mobile README.md must reference only the approved photos',
+    );
+    for (const name of MOBILE_PHOTOS) {
+      const link = `docs/photos/${name}`;
+      check(mobilePhotoLinks.includes(link), `Mobile README.md does not reference ${link}`);
+      check(exists(`vault-trade-flutter/${link}`), `Missing mobile README photo: vault-trade-flutter/${link}`);
+      if (exists(`vault-trade-flutter/${link}`)) {
+        check(fs.statSync(abs(`vault-trade-flutter/${link}`)).size > 10_000, `Mobile README photo is unexpectedly small: ${link}`);
+      }
+    }
   }
 
   if (exists('THIRD-PARTY-NOTICES.md')) {
@@ -439,6 +558,12 @@ function verifyBuild() {
     check(html.includes("default-src 'none'"), 'Production index.html must use the strict default-src none CSP');
     check(!/127\.0\.0\.1:5174|unsafe-eval|https?:\/\//i.test(html), 'Production index.html still references dev or network URLs');
     check(html.includes('Vault Trade Journal'), 'Production index.html is missing the app title');
+    check(html.includes("media-src 'self'"), 'Production index.html must allow the bundled notification sound (media-src self)');
+  }
+  check(exists('dist/sounds/notification.mp3'), 'Missing bundled notification sound: dist/sounds/notification.mp3');
+  if (exists('dist/sounds/notification.mp3')) {
+    const soundSize = fs.statSync(abs('dist/sounds/notification.mp3')).size;
+    check(soundSize > 5_000, `Bundled notification sound is unexpectedly small (${soundSize} bytes)`);
   }
 
   const distAssets = walk(abs('dist/assets'), { skipDirs: new Set() });
@@ -631,6 +756,7 @@ function verifyAssets() {
         if (/\.(png|jpe?g|webp|gif)$/i.test(relative)) {
           const allowed =
             /^docs\/screenshots\/[a-z0-9-]+\.png$/.test(relative) ||
+            /^docs\/photos\/[a-z0-9-]+\.png$/.test(relative) ||
             /^vault-trade-flutter\/.+\.png$/.test(relative) ||
             ['build/icon.png', 'public/favicon.png', 'src/assets/monogram-dark.png', 'src/assets/monogram-light.png'].includes(relative);
           if (!allowed) errors.push(`Source archive contains an unexpected image: ${relative}`);
@@ -681,6 +807,11 @@ function verifyAssets() {
         'licenses/jsqr-Apache-2.0.txt',
         'licenses/qrcode-generator-MIT.txt',
         ...SCREENSHOTS.map((name) => `docs/screenshots/${name}`),
+        ...PHOTOS.map((name) => `docs/photos/${name}`),
+        'vault-trade-flutter/docs/photos/hero.png',
+        'src/services/notificationSound.ts',
+        'public/sounds/notification.mp3',
+        'vault-trade-flutter/android/app/src/main/res/raw/notification.mp3',
       ];
       for (const file of required) check(files.has(file), `Source archive is missing ${file}`);
       for (const forbidden of [

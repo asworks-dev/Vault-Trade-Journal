@@ -43,6 +43,10 @@ abstract class VaultBackend {
     required List<WatchItem> watchlist,
   });
 
+  /// Deletes every vault document and screenshot, then writes fresh empty
+  /// documents with the default settings. Keeps the device identity.
+  Future<void> deleteAllData();
+
   Future<String?> saveScreenshot(ShotBytes shot);
   Future<String?> saveImportedScreenshot(String filename, Uint8List bytes);
   Future<Uint8List?> readScreenshot(String url);

@@ -1,6 +1,6 @@
 {
   "name": "vault-trade-journal",
-  "version": "2.3.3",
+  "version": "2.3.5",
   "private": true,
   "description": "Vault Trade Journal — a local-first, open-source trading journal with no license key, account or telemetry.",
   "author": "AS Works (https://github.com/asworks-dev)",

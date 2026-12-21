@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Keep the bundled reminder sound in release builds: the notifications plugin
+     resolves raw resources by name at runtime, so resource shrinking cannot see
+     the reference on its own. -->
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@raw/notification" />

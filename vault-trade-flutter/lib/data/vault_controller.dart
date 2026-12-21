@@ -67,6 +67,7 @@ class VaultController extends ChangeNotifier implements SyncContext {
   // Busy flags
   bool exporting = false;
   bool importing = false;
+  bool deletingAll = false;
   bool pdfBusy = false;
 
   // Toast
@@ -114,7 +115,8 @@ class VaultController extends ChangeNotifier implements SyncContext {
   Future<void> _afterBoot() async {
     _setupSyncEngine();
     await _bootNotifications();
-    _rescheduleAll(askPermission: false);
+    // Reschedule onto the custom-sound channel, then drop the old channel.
+    unawaited(_rescheduleAll(askPermission: false).then((_) => notifications.dropLegacyChannel()));
     _reminderTimer?.cancel();
     _reminderTimer = Timer.periodic(const Duration(seconds: 15), (_) => _reminderTick());
     if (mode != 'preview') unawaited(_reminderTick());
@@ -818,6 +820,44 @@ class VaultController extends ChangeNotifier implements SyncContext {
     ];
     showToast('Sample vault loaded: ${parts.join(', ')}.');
     await _rescheduleAll();
+  }
+
+  /// Deletes every trade, strategy, watchlist stock, screenshot and preference
+  /// on this device, cancels all reminders and returns to a fresh empty vault.
+  Future<bool> deleteAllData() async {
+    if (deletingAll || importing) return false;
+    deletingAll = true;
+    _notify();
+    try {
+      // End any running sync first so a transfer cannot write data back in.
+      final engine = _syncEngine;
+      if (engine != null) {
+        try {
+          await engine.cancel();
+        } catch (_) {}
+      }
+      await backend.deleteAllData();
+      await notifications.cancelAll();
+      _trades = const [];
+      _updatedAt = DateTime.now().toUtc().toIso8601String();
+      _strategies = const [];
+      _watchlist = const [];
+      _settings = defaultSettings();
+      tab = 0;
+      scope = 'month';
+      focusKey = null;
+      cursorMonth = DateTime(DateTime.now().year, DateTime.now().month);
+      analysisRangeIndex = 0;
+      reminderFocusItemId = null;
+      showToast('All data deleted. You are starting fresh.');
+      return true;
+    } catch (error) {
+      showToast('Could not delete all data: $error', tone: 'error');
+      return false;
+    } finally {
+      deletingAll = false;
+      _notify();
+    }
   }
 
   List<Trade> _sortWatchTrades(List<Trade> input) {

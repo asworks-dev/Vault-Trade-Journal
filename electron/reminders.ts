@@ -28,6 +28,8 @@ export interface ReminderServiceOptions {
   onFired?: (event: ReminderFiredEvent) => void;
   /** Called when the user clicks a reminder notification. */
   onOpen?: () => void;
+  /** Called when a notification is shown so the renderer can play the app sound. */
+  onSound?: () => void;
   /** Test seam: replaces the Electron notification call. */
   showSystem?: (title: string, body: string, onClick: () => void) => boolean;
 }
@@ -40,6 +42,12 @@ export interface ReminderServiceOptions {
  */
 export class ReminderService {
   private timer: NodeJS.Timeout | null = null;
+  /**
+   * Strong references to notifications that were shown and not closed yet.
+   * Without them a Notification can be garbage-collected before Windows
+   * displays it, and the toast silently never appears.
+   */
+  private readonly liveNotifications = new Set<Notification>();
 
   constructor(private readonly options: ReminderServiceOptions) {}
 
@@ -62,9 +70,35 @@ export class ReminderService {
     if (this.options.showSystem) return this.options.showSystem(title, body, onClick);
     try {
       if (!Notification.isSupported()) return false;
-      const notification = new Notification({ title, body });
-      notification.on('click', onClick);
+      // `silent` keeps Windows from adding its own chime: the renderer plays
+      // the app's notification sound for every alert.
+      const notification = new Notification({ title, body, silent: true });
+      this.liveNotifications.add(notification);
+      const release = () => {
+        this.liveNotifications.delete(notification);
+      };
+      // A toast that is never dismissed must not stay referenced forever.
+      const keepAlive = setTimeout(release, 60_000);
+      keepAlive.unref?.();
+      notification.on('show', () => {
+        console.log(`[vault-trade] notification shown: ${title}`);
+      });
+      notification.on('failed', (_event, error) => {
+        console.error('[vault-trade] notification failed:', error);
+        clearTimeout(keepAlive);
+        release();
+      });
+      notification.on('click', () => {
+        clearTimeout(keepAlive);
+        release();
+        onClick();
+      });
+      notification.on('close', () => {
+        clearTimeout(keepAlive);
+        release();
+      });
       notification.show();
+      this.options.onSound?.();
       return true;
     } catch (error) {
       console.error('[vault-trade] reminder notification failed:', error);

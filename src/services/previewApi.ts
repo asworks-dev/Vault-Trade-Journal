@@ -40,6 +40,7 @@ import type { WatchItem } from '../../shared/watchlist';
 import { normalizeWatchlist } from '../../shared/watchlist';
 import { PREVIEW_DEMO_STATE } from './previewDemo';
 import { PreviewSyncService } from './previewSync';
+import { playNotificationSound } from './notificationSound';
 
 const STORAGE_KEY = 'vt122.journal';
 const DEFAULT_SETTINGS: Settings = { theme: 'light', currency: 'USD', watchlist: true };
@@ -414,6 +415,41 @@ class PreviewApi implements VaultApi {
     return () => undefined;
   }
 
+  onNotificationSound(_listener: () => void): () => void {
+    // The preview plays the sound directly when its reminder or test alert fires.
+    return () => undefined;
+  }
+
+  async deleteAllData(): Promise<VaultTransferResult> {
+    await this.sync.cancel();
+    const prior = this.state;
+    this.state = {
+      journal: { trades: [], updatedAt: new Date().toISOString() },
+      settings: { ...DEFAULT_SETTINGS },
+      strategies: [],
+      watchlist: [],
+    };
+    if (!this.commit()) {
+      this.state = prior;
+      return emptyVaultResult('All data could not be deleted: browser storage is full.');
+    }
+    return {
+      ok: true,
+      message: 'All data was deleted. Vault Trade is starting fresh.',
+      trades: 0,
+      strategies: 0,
+      watchlist: 0,
+      screenshots: 0,
+      skippedTrades: 0,
+      skippedStrategies: 0,
+      skippedWatchlist: 0,
+      journal: this.state.journal,
+      settings: this.state.settings,
+      strategiesData: this.state.strategies,
+      watchlistData: this.state.watchlist,
+    };
+  }
+
   async showTestReminder(): Promise<{ ok: boolean; error?: string }> {
     if (typeof Notification === 'undefined') {
       return { ok: false, error: 'This browser cannot show notifications.' };
@@ -426,6 +462,7 @@ class PreviewApi implements VaultApi {
       new Notification('Vault Trade test reminder', {
         body: 'Watchlist alerts are working in the preview. A real reminder shows the stock, levels and your note.',
       });
+      playNotificationSound();
       return { ok: true };
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) };

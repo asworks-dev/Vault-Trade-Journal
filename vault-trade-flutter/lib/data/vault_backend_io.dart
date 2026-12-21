@@ -207,6 +207,28 @@ class IoVaultBackend implements VaultBackend {
   }
 
   @override
+  Future<void> deleteAllData() async {
+    await _ensure();
+    // Remove every file and folder in the vault except the device identity:
+    // `.device.json` is not journal data and keeps the sync device stable.
+    try {
+      await for (final entity in _vault.list(followLinks: false)) {
+        if (p.basename(entity.path) == '.device.json') continue;
+        try {
+          await entity.delete(recursive: true);
+        } catch (_) {}
+      }
+    } catch (_) {}
+    await _shots.create(recursive: true);
+    await saveVault(
+      journal: JournalData.empty(),
+      settings: defaultSettings(),
+      strategies: const [],
+      watchlist: const [],
+    );
+  }
+
+  @override
   Future<String?> saveScreenshot(ShotBytes shot) async {
     await _ensure();
     if (!const ['png', 'jpg', 'webp'].contains(shot.ext)) return null;
