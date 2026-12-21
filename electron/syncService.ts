@@ -29,6 +29,7 @@ import {
   validatePairInvite,
   SYNC_LIMITS,
   type PairInvite,
+  type SyncBrokerKey,
   type SyncChoices,
   type SyncDevice,
   type SyncDocName,
@@ -36,6 +37,12 @@ import {
   type SyncResultSummary,
   type SyncSnapshot,
 } from '../shared/sync';
+import {
+  findMqttBroker,
+  MQTT_BROKERS,
+  MqttGuestChannel,
+  MqttHostLink,
+} from './syncMqtt';
 import {
   deriveSessionKey,
   deriveSharedBits,
@@ -110,6 +117,21 @@ function safeError(error: unknown): string {
   return error instanceof SyncRpcError ? error.message : 'The sync could not continue.';
 }
 
+const NETWORK_ERROR_RE =
+  /ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENETUNREACH|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|socket hang up|timed out|timeout|did not answer|TLS|certificate|reachable|relay connection/i;
+
+/** Maps raw socket and relay failures to a message a trader can act on. */
+function describeSyncError(error: unknown): string {
+  if (error instanceof SyncRpcError) return error.message;
+  const message = messageOf(error);
+  if (NETWORK_ERROR_RE.test(message)) {
+    return 'Could not reach the other device. Keep Vault Trade open on both devices, check that both have internet, then start a new QR invite.';
+  }
+  return message;
+}
+
+const DIRECT_JOIN_TIMEOUT_MS = 4000;
+
 function normalizeRemoteAddress(raw: string): string {
   if (raw.startsWith('::ffff:')) return raw.slice(7);
   return raw;
@@ -138,7 +160,6 @@ function lanHosts(port: number): string[] {
       if (item.family === 'IPv4' && !item.internal) hosts.push(`${item.address}:${port}`);
     }
   }
-  hosts.push(`127.0.0.1:${port}`);
   return [...new Set(hosts)].slice(0, 8);
 }
 
@@ -389,6 +410,7 @@ export class SyncService {
   private lastVaultUpdate: SyncVaultUpdate | null = null;
 
   private guestChannel: SyncChannel | null = null;
+  private mqttLinks: MqttHostLink[] = [];
   private guestStatus: 'pending' | 'confirmed' | 'rejected' | 'cancelled' = 'pending';
   private guestJoined = false;
   private guestConfirm: Record<string, unknown> | null = null;
@@ -509,6 +531,21 @@ export class SyncService {
     this.peerSelectedUs = false;
     this.peers.clear();
     this.incomingWants.clear();
+    for (const link of this.mqttLinks) {
+      try {
+        link.close();
+      } catch {
+        /* Already closed. */
+      }
+    }
+    this.mqttLinks = [];
+    if (this.guestChannel instanceof MqttGuestChannel) {
+      try {
+        this.guestChannel.close();
+      } catch {
+        /* Already closed. */
+      }
+    }
     this.guestChannel = null;
     this.guestStatus = 'pending';
     this.guestJoined = false;
@@ -1253,6 +1290,35 @@ export class SyncService {
         }
       }
 
+      // Built-in encrypted relays so a phone on mobile data can still reach
+      // this PC. The public brokers only see a random topic and ciphertext.
+      const brokers: SyncBrokerKey[] = [];
+      const started = await Promise.all(
+        MQTT_BROKERS.map(async (broker) => ({
+          broker,
+          link: await MqttHostLink.start(broker, this.sid, async (envelope) => {
+            try {
+              const handled = await this.handleEnvelope(envelope);
+              return handled.envelope;
+            } catch {
+              return null;
+            }
+          }),
+        })),
+      );
+      for (const item of started) {
+        if (!item.link) continue;
+        if (this.mode !== 'qr' || !this.sid) {
+          item.link.close();
+          continue;
+        }
+        this.mqttLinks.push(item.link);
+        brokers.push(item.broker.key);
+      }
+      if (!hosts.length && !brokers.length && !relayForQr) {
+        throw new Error('No network connection was found. Connect to Wi-Fi or the internet, then try again.');
+      }
+
       const invite: PairInvite = {
         sid: this.sid,
         token: this.token,
@@ -1260,6 +1326,7 @@ export class SyncService {
         hosts,
         fp: fingerprint,
         ...(relayForQr ? { relay: relayForQr } : {}),
+        ...(brokers.length ? { brokers } : {}),
       };
       const qrPayload = buildPairUri(invite);
       this.dispatch({
@@ -1398,7 +1465,7 @@ export class SyncService {
     const invite = parsed.invite;
     const expired = validatePairInvite(invite, Date.now());
     if (expired) throw new Error(expired);
-    if (!invite.hosts.some((host) => host !== 'preview')) {
+    if (!invite.hosts.some((host) => host !== 'preview') && !invite.brokers?.length && !invite.relay) {
       throw new Error('This invite belongs to the browser preview. Open the preview in a second tab to scan it.');
     }
     this.teardown();
@@ -1430,6 +1497,7 @@ export class SyncService {
     try {
       if (!this.keyPair) throw new Error('The sync key is missing.');
       let channel: SyncChannel | null = null;
+      let joined = false;
 
       if (invite.relay) {
         try {
@@ -1455,41 +1523,44 @@ export class SyncService {
 
       if (!channel) {
         const directHosts = invite.hosts.filter((host) => host !== 'preview');
-        let lastError: unknown = null;
-        for (const host of directHosts) {
-          const candidate = new HttpSyncChannel(
-            this,
-            `http://${formatHost(host)}`,
-            invite.sid,
-            this.tokenCipher,
-            () => this.sessionCipher,
-          );
+        if (directHosts.length) {
+          channel = await this.joinDirect(invite, directHosts);
+          joined = channel !== null;
+        }
+      }
+
+      if (!channel && invite.brokers?.length) {
+        for (const key of invite.brokers) {
+          const broker = findMqttBroker(key);
+          if (!broker) continue;
           try {
-            await candidate.call('t', 'join', {
-              device: this.device,
-              pub: this.keyPair.publicKey,
-              exp: invite.exp,
-            });
-            channel = candidate;
+            channel = await MqttGuestChannel.connect(
+              broker,
+              invite.sid,
+              this.tokenCipher as EnvelopeCipher,
+              () => this.sessionCipher,
+            );
             break;
-          } catch (error) {
-            lastError = error;
+          } catch {
+            channel = null;
           }
         }
-        if (!channel) {
-          throw new Error(
-            lastError
-              ? messageOf(lastError)
-              : 'Could not reach the host device. Check that both devices are online.',
-          );
-        }
-      } else {
+      }
+
+      if (!channel) {
+        throw new SyncRpcError(
+          'Could not reach the other device. Keep Vault Trade open on both devices, check that both have internet, then start a new QR invite.',
+        );
+      }
+      this.guestChannel = channel;
+      if (!joined) {
         await channel.call('t', 'join', {
           device: this.device,
           pub: this.keyPair.publicKey,
           exp: invite.exp,
         });
       }
+      if (this.guestChannel !== channel) return;
 
       if (this.state.phase === 'connecting') {
         this.dispatch({
@@ -1497,7 +1568,6 @@ export class SyncService {
           peer: this.state.peer ?? { deviceId: 'host', deviceName: 'the host device', platform: '' },
         });
       }
-      this.guestChannel = channel;
       let failures = 0;
       for (;;) {
         if (this.state.role !== 'guest' || !['awaiting-host', 'connecting'].includes(this.state.phase)) {
@@ -1545,8 +1615,55 @@ export class SyncService {
         throw new Error('The host sent an unexpected reply.');
       }
     } catch (error) {
-      this.fail(new Error(messageOf(error)));
+      this.fail(new Error(describeSyncError(error)));
     }
+  }
+
+  /** Tries every direct LAN address in parallel with a short timeout. */
+  private joinDirect(invite: PairInvite, directHosts: string[]): Promise<SyncChannel | null> {
+    const keyPair = this.keyPair;
+    const tokenCipher = this.tokenCipher;
+    if (!keyPair || !tokenCipher) return Promise.resolve(null);
+    return new Promise<SyncChannel | null>((resolve) => {
+      let pending = directHosts.length;
+      let settled = false;
+      const finish = (channel: SyncChannel | null) => {
+        if (settled) return;
+        settled = true;
+        resolve(channel);
+      };
+      for (const host of directHosts) {
+        const candidate = new HttpSyncChannel(
+          this,
+          `http://${formatHost(host)}`,
+          invite.sid,
+          tokenCipher,
+          () => this.sessionCipher,
+        );
+        const attempt = candidate.call('t', 'join', {
+          device: this.device,
+          pub: keyPair.publicKey,
+          exp: invite.exp,
+        });
+        const timer = setTimeout(() => {
+          if (settled) return;
+          pending -= 1;
+          if (pending <= 0) finish(null);
+        }, DIRECT_JOIN_TIMEOUT_MS);
+        attempt.then(
+          () => {
+            clearTimeout(timer);
+            finish(candidate);
+          },
+          () => {
+            clearTimeout(timer);
+            if (settled) return;
+            pending -= 1;
+            if (pending <= 0) finish(null);
+          },
+        );
+      }
+    });
   }
 
   private async acceptConfirm(rawConfirm: unknown, invite: PairInvite, channel: SyncChannel): Promise<void> {

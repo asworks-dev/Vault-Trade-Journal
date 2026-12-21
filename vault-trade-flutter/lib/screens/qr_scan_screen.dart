@@ -63,13 +63,11 @@ class _QrScanScreenState extends State<QrScanScreen> {
                 children: [
                   Row(
                     children: [
-                      IconBtn(icon: Icons.close_rounded, semanticLabel: 'Close scanner', tone: Colors.white, filled: true, onTap: () => Navigator.of(context).maybePop()),
+                      _ScannerButton(icon: Icons.close_rounded, semanticLabel: 'Close scanner', onTap: () => Navigator.of(context).maybePop()),
                       const Spacer(),
-                      IconBtn(
+                      _ScannerButton(
                         icon: _torch ? Icons.flash_on_rounded : Icons.flash_off_rounded,
                         semanticLabel: _torch ? 'Turn torch off' : 'Turn torch on',
-                        tone: Colors.white,
-                        filled: true,
                         onTap: () async {
                           try {
                             await _scanner.toggleTorch();
@@ -106,6 +104,35 @@ class _QrScanScreenState extends State<QrScanScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Round dark button for the camera overlay: white icon on translucent black.
+class _ScannerButton extends StatelessWidget {
+  const _ScannerButton({required this.icon, required this.semanticLabel, required this.onTap});
+  final IconData icon;
+  final String semanticLabel;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: semanticLabel,
+      excludeSemantics: true,
+      haptic: true,
+      child: Container(
+        width: 46,
+        height: 46,
+        decoration: BoxDecoration(
+          color: Colors.black.withValues(alpha: 0.55),
+          shape: BoxShape.circle,
+          border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
+        ),
+        alignment: Alignment.center,
+        child: Icon(icon, size: 22, color: Colors.white),
       ),
     );
   }

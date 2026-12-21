@@ -364,27 +364,28 @@ class IoVaultBackend implements VaultBackend {
         readScreenshot: readScreenshot,
         appVersion: kAppVersion,
       );
-      final exportsDir = Directory(p.join(_vault.path, 'exports'));
-      await exportsDir.create(recursive: true);
       final baseName = backupFileName().replaceAll('.zip', '');
-      final zipPath = p.join(exportsDir.path, '$baseName.zip');
-      await File(zipPath).writeAsBytes(encodeZip(files), flush: true);
       final tradeCount = journal.trades.length;
       final strategyCount = strategies.length;
       final stockCount = watchlist.length;
       final shotCount = files.length - 5;
-      var message = 'Exported ${exportFileCountLabel(tradeCount, strategyCount, stockCount, shotCount)}.';
+      final summary = 'Exported ${exportFileCountLabel(tradeCount, strategyCount, stockCount, shotCount)}.';
+      // Opens the system save dialog so the ZIP lands in a folder the user picks.
+      Uri? saved;
       try {
-        await SharePlus.instance.share(ShareParams(
-          files: [XFile(zipPath, mimeType: 'application/zip', name: '$baseName.zip')],
-          subject: 'Vault Trade Journal backup',
-          sharePositionOrigin: const Rect.fromLTWH(1, 1, 1, 1),
-        ));
-        message = '$message Zip ready to share.';
-      } catch (_) {
-        message = '$message Zip saved as "$baseName.zip".';
+        saved = await FilePicker.saveFile(
+          dialogTitle: 'Save vault backup',
+          fileName: '$baseName.zip',
+          mimeType: 'application/zip',
+          bytes: encodeZip(files),
+        );
+      } catch (error) {
+        return TransferResult(ok: false, trades: 0, screenshots: 0, skipped: 0, message: 'Export failed: $error');
       }
-      return TransferResult(ok: true, trades: tradeCount, strategies: strategyCount, watchlist: stockCount, screenshots: shotCount, skipped: 0, message: message);
+      if (saved == null) {
+        return TransferResult(ok: true, canceled: true, trades: tradeCount, strategies: strategyCount, watchlist: stockCount, screenshots: shotCount, skipped: 0, message: 'Export canceled.');
+      }
+      return TransferResult(ok: true, trades: tradeCount, strategies: strategyCount, watchlist: stockCount, screenshots: shotCount, skipped: 0, message: '$summary Saved as "$baseName.zip".');
     } catch (error) {
       return TransferResult(ok: false, trades: 0, screenshots: 0, skipped: 0, message: 'Export failed: $error');
     }

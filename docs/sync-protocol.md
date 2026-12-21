@@ -2,13 +2,13 @@
 
 This document covers the dual-mode sync system: **Same-Network Mutual Sync** (Mode 1)
 and **Temporary QR Invite Sync** (Mode 2). The desktop app (Electron main process)
-implements both modes for real networks. The browser preview implements the same
-protocol between tabs of one browser over `BroadcastChannel`; it cannot open LAN
-sockets, so Wi-Fi discovery, the QR host HTTP server and the optional relay only run
-in the desktop app.
+and the Flutter mobile app both implement the modes for real networks with the same
+wire format. The browser preview implements the same protocol between tabs of one
+browser over `BroadcastChannel`; it cannot open LAN sockets, so Wi-Fi discovery, the
+QR host HTTP server and the relays only run in the desktop and mobile apps.
 
-The wire format below is documented so a future mobile app can implement the
-responder/initiator side without changing the desktop protocol.
+The wire format below is documented so both apps keep the responder/initiator sides
+compatible with each other.
 
 ## Data model
 
@@ -36,7 +36,8 @@ responder/initiator side without changing the desktop protocol.
 | Max envelope | 1 MiB |
 | Max screenshot | 8 MiB, 5 000 files, 512 MiB total |
 | Max peers on LAN | 32 |
-| QR URI | `vaulttrade://pair?sid=…&tok=…&exp=…&h=…&fp=…` (+ `r=` relay) |
+| QR URI | `vaulttrade://pair?sid=…&tok=…&exp=…&h=…&fp=…` (+ `r=` relay, `m=` built-in relays) |
+| Built-in relay keys | `emqx`, `hivemq` (MQTT over TLS, port 8883) |
 
 `vaulttrade://pair` is an app-only URI. The QR never contains trade data, JSON or
 image bytes. External browsers/cameras cannot open it as a web page. Only the
@@ -47,13 +48,18 @@ in-app scanner parses it.
 - `sid`: session id.
 - `tok`: single-use invite token (stored as a secret; hashed for the relay).
 - `exp`: absolute expiry in milliseconds (`Date.now() + 300 000` at Start).
-- `h`: comma-separated host candidates (`<ip>:<port>` or `preview`), max 8.
+- `h`: comma-separated host candidates (`<ip>:<port>` or `preview`), max 8. Empty
+  when the host has no LAN address, as long as `r` or `m` is present.
 - `fp`: 32 hex characters of SHA-256 over the host's ECDH P-256 public key.
-- `r` (optional): HTTP relay base URL for cross-network sync.
+- `r` (optional): self-hosted HTTP relay base URL for cross-network sync.
+- `m` (optional): comma-separated built-in relay keys (`emqx`, `hivemq`), each at
+  most once, no other values.
 
 `parsePairUri` rejects any other protocol, hostname, port, hash, unknown query
-fields, oversized input, malformed ids/expiry/hosts/fingerprint or non-http(s)
-relay URLs. `validatePairInvite` enforces `now < exp` and an upper bound on `exp`.
+fields, oversized input, malformed ids/expiry/hosts/fingerprint, non-http(s)
+relay URLs, unknown or repeated relay keys, and invites with no transport at all
+(no host, no relay, no built-in relay). `validatePairInvite` enforces `now < exp`
+and an upper bound on `exp`.
 
 ## Cryptography (`shared/syncCrypto.ts`)
 
@@ -101,12 +107,18 @@ relay URLs. `validatePairInvite` enforces `now < exp` and an upper bound on `exp
 1. Opening QR mode only prepares the UI. **Nothing starts until Start is pressed.**
 2. `startQrHost(syncSettings)` creates `sessionId`, single-use `inviteToken`,
    `expiresAt = now + 300 000`, a fresh key pair, and a 5-minute idle timer. It
-   opens the temporary HTTP listener (and optionally registers with a relay) and
-   returns the `vaulttrade://pair` URI that the UI renders as a QR code.
+   opens the temporary HTTP listener, subscribes to both built-in relays on the
+   host/guest topics for this `sessionId` (best effort; a broker that cannot be
+   reached is left out of the invite) and, when `VT_SYNC_RELAY` is configured,
+   registers with that relay. It returns the `vaulttrade://pair` URI that the UI
+   renders as a QR code. The URI carries the LAN addresses (`h`) and/or the relay
+   fields (`r`, `m`); at least one transport is required.
 3. The guest scans the QR with the in-app scanner. `scanQr` validates the URI,
-   expiry, host candidates and key fingerprint, then sends a token-encrypted
-   `join` with its device info, public key and expiry. **The token is single-use**:
-   a second join is rejected.
+   expiry, host candidates, relay keys and key fingerprint, then picks a transport:
+   the self-hosted relay when `r` is present; otherwise every LAN host in parallel
+   with a 4-second timeout; otherwise the built-in relays in `m` order. It sends a
+   token-encrypted `join` with its device info, public key and expiry over the
+   chosen transport. **The token is single-use**: a second join is rejected.
 4. The host shows the guest's device name and waits for explicit **Accept** or
    **Reject**. Reject/invalid token/expired invite never reveals vault data.
 5. On Accept, the host answers the next `join-status` poll with its device info,
@@ -174,11 +186,22 @@ Both modes use the same encrypted RPC layer:
   numbers. HTTP requests without `Content-Type: application/json`, with an
   `Origin` header (browser cross-site request) or over the size cap are rejected.
   Requests time out after 20 s and connections are capped.
-- QR Mode 2 works across networks through `scripts/sync-relay.mjs` (or any HTTPS
-  deployment of it): a store-and-forward queue keyed by `sid`. The relay only sees
-  `sid`, the SHA-256 of the invite token (not the token), and opaque ciphertext
-  envelopes addressed to host/guest. The host extends the relay TTL when a
-  transfer starts so the hold rule also applies remotely.
+- QR Mode 2 works across networks through two options. A self-hosted relay
+  (`scripts/sync-relay.mjs` or any HTTPS deployment of it) is a store-and-forward
+  queue keyed by `sid`; it only sees `sid`, the SHA-256 of the invite token (not
+  the token), and opaque ciphertext envelopes addressed to host/guest. The host
+  extends the relay TTL when a transfer starts so the hold rule also applies
+  remotely. When no self-hosted relay is configured, the built-in MQTT-over-TLS
+  relays (`broker.emqx.io` and `broker.hivemq.com`, port 8883) carry the same
+  token-encrypted and session-encrypted envelopes: the host subscribes to
+  `vaulttrade/sync/v1/<sid>/host`, the guest to `vaulttrade/sync/v1/<sid>/guest`,
+  with QoS 0, clean sessions and 60-second keepalive over a 25-second ping. The
+  broker sees the random session id, topic, envelope sizes and ciphertext, and can
+  drop or delay messages, but it never receives the invite token, the ECDH keys,
+  the vault data or any plaintext. Both brokers are public test services without
+  an uptime or privacy guarantee; for sensitive data use the self-hosted relay.
+  The host link reconnects with a short backoff while the invite is open and every
+  link is closed in `teardown()`.
 - The QR code/URI contains no vault JSON or screenshot bytes.
 - Electron camera access is granted only to the app's own window through
   `session.defaultSession` permission handlers.
@@ -201,7 +224,12 @@ Both modes use the same encrypted RPC layer:
 - [x] AES-256-GCM transport encryption with AAD and per-peer monotonic sequence
   numbers; replay and tampering rejected.
 - [x] QR is an app-only `vaulttrade://pair` URI; no trade data or image bytes in
-  the QR/URL; parser rejects unknown fields and non-http(s) relays.
+  the QR/URL; parser rejects unknown fields, non-http(s) relays and unknown or
+  repeated built-in relay keys; invites without any transport are rejected.
+- [x] Built-in MQTT-over-TLS relays receive only a random session topic and
+  end-to-end encrypted envelopes; the token proof and every vault byte stay inside
+  the encrypted envelopes. Public brokers are disclosed in the UI, README and
+  here as best-effort test services; a self-hosted relay takes priority when set.
 - [x] Screenshot names validated (basename, no `..`/separators, strict extension
   whitelist); resolved path verified inside `screenshots/`; 64 KiB chunk limit,
   8 MiB file limit, 5 000 file limit, 512 MiB total limit; SHA-256 checked before

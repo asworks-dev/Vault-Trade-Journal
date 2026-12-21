@@ -555,6 +555,10 @@ export function SyncModal({ initialTab, onClose }: SyncModalProps) {
               {busy ? <Loader2 className="spin" size={14} /> : <QrCode size={14} />} Start
             </button>
           </section>
+          <p className="sync-hint">
+            Works on the same Wi-Fi or across networks (Wi-Fi or mobile data). Payloads stay
+            end-to-end encrypted through the relay; the relay only sees a random session topic.
+          </p>
         </div>
       );
     }

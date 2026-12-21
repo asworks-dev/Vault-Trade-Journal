@@ -87,7 +87,7 @@ String _safeText(String input) => input
 pw.Widget _eyebrow(String text, {PdfColor color = _muted, double size = 7}) =>
     pw.Text(_safeText(text).toUpperCase(), style: _ts(font: _bold, size: size, color: color, letterSpacing: 1.1));
 
-final RegExp _winAnsi = RegExp(r'^[\x20-\x7e\u00a3\u00a5]+$');
+final RegExp _winAnsi = RegExp(r'^[\x20-\x7e\u00a3\u00a5\u20ac]+$');
 
 String _money(Fmt fmt, num value, {bool signed = true, int decimals = 2}) {
   final symbol = currencyFor(fmt.currency).symbol;

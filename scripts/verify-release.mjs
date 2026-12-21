@@ -5,7 +5,7 @@
  * Licensed under the GNU General Public License v3.0 only. See LICENSE.
  * Made by AS Works.
  *
- * Release verification gates for Vault Trade Journal 2.3.1.
+ * Release verification gates for Vault Trade Journal 2.3.2.
  *
  * Usage:
  *   node scripts/verify-release.mjs source
@@ -24,7 +24,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = '2.3.1';
+const VERSION = '2.3.2';
 const INSTALLER = `Vault-Trade-Journal-Setup-${VERSION}.exe`;
 const MSI = `Vault-Trade-Journal-${VERSION}-win-x64.msi`;
 const PORTABLE = `Vault-Trade-Journal-${VERSION}-win-x64.zip`;
@@ -631,6 +631,7 @@ function verifyAssets() {
         if (/\.(png|jpe?g|webp|gif)$/i.test(relative)) {
           const allowed =
             /^docs\/screenshots\/[a-z0-9-]+\.png$/.test(relative) ||
+            /^vault-trade-flutter\/.+\.png$/.test(relative) ||
             ['build/icon.png', 'public/favicon.png', 'src/assets/monogram-dark.png', 'src/assets/monogram-light.png'].includes(relative);
           if (!allowed) errors.push(`Source archive contains an unexpected image: ${relative}`);
         }

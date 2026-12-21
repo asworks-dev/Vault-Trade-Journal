@@ -1,23 +1,23 @@
 # Vault Trade Journal — mobile (Flutter)
 
 A local-first trading journal for phones, rebuilt from the Vault Trade Journal
-desktop app 2.3.1. It uses the same vault files and the same encrypted sync
+desktop app 2.3.2. It uses the same vault files and the same encrypted sync
 protocol as desktop. The phone UI uses the desktop palette and sharp clean
 style: white and cobalt blue in light mode, obsidian black and electric
 turquoise in dark mode (Ink · Obsidian), the real VT logo, Manrope UI text and
 JetBrains Mono numbers, a glass top bar with a settings gear and a floating
 glass island bottom nav with icon-only tabs that reveal the active tab name in
 the accent colour. The launcher icon and splash use the VT monogram on
-obsidian. Version 3.1.1+5.
+obsidian. Version 3.1.2+6.
 
 No account, no cloud, no tracking. AS Works, GPL-3.0-only.
 
 ## Download
 
-- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.1.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.1/Vault-Trade-Journal-Mobile-3.1.1.apk) (81.1 MB)
-- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.1-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.1/Vault-Trade-Journal-Mobile-3.1.1-source.tar.gz)
-- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.1-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.1/Vault-Trade-Journal-Mobile-3.1.1-source.zip)
-- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.1/SHA256SUMS.txt)
+- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.2.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.2/Vault-Trade-Journal-Mobile-3.1.2.apk) (81.1 MB)
+- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.2-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.2/Vault-Trade-Journal-Mobile-3.1.2-source.tar.gz)
+- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.2-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.2/Vault-Trade-Journal-Mobile-3.1.2-source.zip)
+- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.2/SHA256SUMS.txt)
 - **All releases:** [Releases](https://github.com/asworks-dev/Vault-Trade-Journal/releases)
 
 The APK is signed with the Flutter debug keystore. It installs on a phone but is
@@ -78,17 +78,27 @@ not Play Store signed. Allow installs from this source on your phone when asked.
 - **Sync with another device** — same wire protocol and `vaulttrade://pair`
   QR invite as desktop: P-256 ECDH, HKDF, AES-256-GCM, token proof, sequence
   checks, manifest diff and merge. Nearby LAN mode (UDP discovery on 47823 and
-  HTTP on the LAN) and QR host/guest mode. Scanning a phone’s invite with
-  the system camera opens `vaulttrade://pair` straight in the app’s Sync
-  approval screen, and a desktop invite approved on the phone brings the
-  desktop sync window forward with a notification. An optional relay can be set at
-  build time with `--dart-define=VT_SYNC_RELAY=...`; no relay server is
-  included or tested here.
+  HTTP on the LAN) and QR host/guest mode. QR sync works on the same Wi-Fi and
+  across different networks (for example home Wi-Fi to mobile data): the guest
+  tries the host's LAN addresses for four seconds, then connects through the
+  built-in MQTT-over-TLS relays (EMQX and HiveMQ public test brokers, port
+  8883). The relays only see a random session topic and end-to-end encrypted
+  envelopes; public test brokers have no uptime guarantee, and a self-hosted
+  relay can be set at build time with `--dart-define=VT_SYNC_RELAY=...` (it is
+  tried before the built-in relays). The QR camera screen has close and torch
+  buttons on dark circles. Scanning a phone’s invite with the system camera
+  opens `vaulttrade://pair` straight in the app’s Sync approval screen, and a
+  desktop invite approved on the phone brings the desktop sync window forward
+  with a notification.
 - **Backup and restore** — full vault ZIP with `manifest.json`, the four JSON
-  documents and every screenshot; import merges missing rows while existing
-  local rows win, and a watchlist stock that exists on both sides merges its
-  reminder fields with the same rule as sync. Legacy journal ZIP and plain
-  `journal.json` import are also accepted.
+  documents and every screenshot. **Export full vault** opens the system save
+  dialog (`ACTION_CREATE_DOCUMENT` on Android) so you choose the folder and
+  the ZIP is saved there as a normal file in Files; cancelling the dialog
+  leaves everything unchanged. **Restore a backup** opens the file picker;
+  import merges missing rows while existing local rows win, and a watchlist
+  stock that exists on both sides merges its reminder fields with the same
+  rule as sync. Legacy journal ZIP and plain `journal.json` import are also
+  accepted.
 - **Settings** — Paper/Ink theme, display currency (155 ISO 4217
   currencies, from US Dollar and Euro to Albanian Lek ALL, with search and
   labels only, no conversion), Watchlist tab switch, sync entry, reminder test, full vault
@@ -182,8 +192,9 @@ writes screenshots to `build/preview-shots/`.
   sockets or QR hosting. Those controls explain the limit. Backup export
   downloads a ZIP; import and photo picking show a message in preview.
 - **Not verified on hardware here** — real notification delivery, camera QR
-  scan and the `vaulttrade://pair` link, LAN sync between two devices, share
-  sheet, iOS build. See [`docs/reminders-mobile.md`](docs/reminders-mobile.md).
+  scan and scanner overlay, the system save dialog for ZIP export, cross-network
+  QR sync between two devices, the `vaulttrade://pair` link, LAN sync between
+  two devices, iOS build. See [`docs/reminders-mobile.md`](docs/reminders-mobile.md).
 
 ## Licence
 
