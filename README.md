@@ -174,7 +174,7 @@ npm run verify    # source, documentation and build checks (run after npm run bu
 
 ```bash
 npm run make
-npm run source:archive   # release/Vault-Trade-Journal-2.3.2-source.tar.gz from git HEAD
+npm run source:archive   # release/Vault-Trade-Journal-2.3.3-source.tar.gz from git HEAD
 npm run checksums        # release/SHA256SUMS.txt for the EXE, MSI, ZIP and desktop source archive (the published SHA256SUMS.txt also lists the mobile APK and mobile source archives)
 npm run verify
 node scripts/verify-release.mjs assets
