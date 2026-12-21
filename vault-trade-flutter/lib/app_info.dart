@@ -5,6 +5,6 @@
 library;
 
 const String kAppName = 'Vault Trade Journal';
-const String kAppVersion = '3.1.7';
+const String kAppVersion = '3.1.8';
 const String kMakerMark = 'Made by AS Works';
 const String kStorageNote = 'journal.json + strategies.json + watchlist.json + screenshots · local-first, end-to-end encrypted sync';

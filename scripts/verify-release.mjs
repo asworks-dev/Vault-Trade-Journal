@@ -27,8 +27,8 @@ import { inflateRawSync } from 'node:zlib';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VERSION = '2.3.7';
-const MOBILE_VERSION = '3.1.7';
-const MOBILE_VERSION_CODE = 11;
+const MOBILE_VERSION = '3.1.8';
+const MOBILE_VERSION_CODE = 12;
 const INSTALLER = `Vault-Trade-Journal-Setup-${VERSION}.exe`;
 const MSI = `Vault-Trade-Journal-${VERSION}-win-x64.msi`;
 const PORTABLE = `Vault-Trade-Journal-${VERSION}-win-x64.zip`;

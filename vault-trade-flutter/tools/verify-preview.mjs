@@ -471,25 +471,27 @@ async function main() {
     // ---- Settings, theme switch, licence sheet ----
     await clickButton('Settings');
     await waitForText('Appearance', 10000);
-    assert((await pageHas('Daylight')) && (await pageHas('Obsidian')) && (await pageHas('Display currency')) && (await pageHas('Backup & Reports')), 'settings shows appearance, preferences and backup rows');
+    assert((await pageHas('Daylight')) && (await pageHas('Obsidian')) && (await pageHas('Display currency')) && (await pageHas('BACKUP & REPORTS')) && (await pageHas('APPEARANCE')) && (await pageHas('PREFERENCES')), 'settings shows card-style appearance, preferences and backup sections');
     assert(!(await pageHas('Sync with another device')), 'settings no longer holds the Sync row (Sync lives in the top bar)');
     report.push(await shot('24-settings-top.png'));
     await clickButton('Obsidian theme', { prefix: true });
     await waitFor('dark settings saved', () => evalBool("JSON.parse(localStorage.getItem('vault.settings') || '{}').theme === 'dark'"));
     assert(await pageHas('Obsidian theme, Deep OLED ink, selected'), 'Obsidian theme is selected and saved');
-    await wheel(700);
-    await waitForText('Your Vault', 10000);
-    assert((await pageHas('Browser preview storage')) && (await pageHas('Licence & notices')), 'settings shows the unboxed vault strip, fact ledger and about rows');
+    await scrollUntilText('YOUR VAULT');
+    await wheel(360);
+    await waitForText('Browser preview storage', 10000);
+    assert((await pageHas('Browser preview storage')) && (await pageHas('STORAGE')), 'settings shows the vault strip card and fact card');
     report.push(await shot('25-settings-vault.png'));
+    await scrollUntilText('Licence & notices');
     await clickButton('Licence & notices', { prefix: true });
     await waitForText('GNU General Public License v3.0 only', 10000);
     assert((await pageHas('TYPOGRAPHY')) && (await pageHas('SIL Open Font License 1.1')), 'licence sheet shows the GPL licence and bundled typeface notices');
     report.push(await shot('26-licence-sheet.png'));
     await clickButton('Close');
     await sleep(600);
-    await wheel(900);
-    await waitForText('Local-first · No account · No cloud', 10000);
-    assert((await pageHas('v3.1.7')) && (await pageHas('App version')), 'settings ends with the colophon and app version');
+    await scrollUntilText('App version');
+    await scrollUntilText('Local-first · No account · No cloud');
+    assert((await pageHas('v3.1.8')) && (await pageHas('App version')) && (await pageHas('Licence & notices')), 'settings shows the about cards and ends with the colophon and app version');
     report.push(await shot('27-settings-about.png'));
     await clickButton('Back');
     await waitForText('Marked', 10000);
@@ -521,13 +523,16 @@ async function main() {
     assert(await pageHas('Daylight theme, Clean slate, selected'), 'theme returns to Daylight and persists');
 
     // ---- Settings PDF rows, Backup page, drop import and sample loader ----
-    await scrollUntilText('Share watchlist as PDF');
-    assert((await pageHas('Backup')) && (await pageHas('Share all-time analysis as PDF')) && (await pageHas('Share analysis by range')) && (await pageHas('Share a strategy as PDF')) && !(await pageHas('Export full vault')), 'settings shows one Backup row plus PDF share rows for analysis ranges, strategies and watchlist');
+    await scrollUntilText('BACKUP & REPORTS');
+    await wheel(140);
+    await waitForText('Share all-time analysis as PDF', 10000);
+    assert((await pageHas('Backup')) && (await pageHas('Share all-time analysis as PDF')) && !(await pageHas('Export full vault')), 'settings shows the Backup card and PDF share cards');
     report.push(await shot('32-settings-reports.png'));
 
     await clickButton('Share all-time analysis as PDF', { prefix: true });
     await waitForText('PDF downloaded.', 15000);
 
+    await scrollUntilText('Share analysis by range');
     await clickButton('Share analysis by range', { prefix: true });
     await waitForText('Pick the lookback window', 10000);
     assert((await pageHas('All time')) && (await pageHas('12 months')) && (await pageHas('90 days')) && (await pageHas('30 days')), 'analysis range sheet lists all time, 12 months, 90 days and 30 days');
@@ -536,6 +541,7 @@ async function main() {
     await waitFor('range sheet closed', async () => !(await pageHas('Pick the lookback window')), 10000);
     await waitForText('PDF downloaded.', 15000);
 
+    await scrollUntilText('Share a strategy as PDF');
     await clickButton('Share a strategy as PDF', { prefix: true });
     await waitForText('Pick a strategy from the playbook', 10000);
     assert((await pageHas('Opening Range Breakout')) && (await pageHas('VWAP Reclaim')), 'strategy PDF sheet lists the playbook strategies');
@@ -544,9 +550,12 @@ async function main() {
     await waitFor('strategy sheet closed', async () => !(await pageHas('Pick a strategy from the playbook')), 10000);
     await waitForText('PDF downloaded.', 15000);
 
+    await scrollUntilText('Share watchlist as PDF');
     await clickButton('Share watchlist as PDF', { prefix: true });
     await waitForText('PDF downloaded.', 15000);
 
+    await wheel(-5200);
+    await waitForText('Display currency', 10000);
     await clickButton('Backup.', { prefix: true });
     await waitForText('Import backup.', 10000);
     assert((await pageHas('Export full vault')) && (await pageHas('Load sample vault')) && (await pageHas('Import backup. Drop a ZIP or JSON file here')) && (await pageHas('Vault Trade Journal')), 'Backup page shows export, the click-or-drop import box, the sample loader and the app name');
@@ -583,7 +592,7 @@ async function main() {
     assert(afterSample.t > 40 && afterSample.s === 5 && afterSample.w >= 6, `Load sample vault fills Journal, Playbook and Watchlist (${JSON.stringify(afterSample)})`);
     report.push(await shot('36-backup-sample-loaded.png'));
     await clickButton('Back');
-    await waitForText('Backup & Reports', 10000);
+    await waitForText('BACKUP & REPORTS', 10000);
     await clickButton('Back');
     await waitForText('Log new trade', 10000);
 
