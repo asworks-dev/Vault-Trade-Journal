@@ -14,8 +14,8 @@
 
   <p>
     <a href="../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-2f855a?style=flat-square" alt="License: GPL-3.0-only"></a>
-    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.8"><img src="https://img.shields.io/badge/release-3.1.8-0f766e?style=flat-square" alt="Release 3.1.8"></a>
-    <img src="https://img.shields.io/badge/version-3.1.8%2B12-334155?style=flat-square" alt="Version 3.1.8+12">
+    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.9"><img src="https://img.shields.io/badge/release-3.1.9-0f766e?style=flat-square" alt="Release 3.1.9"></a>
+    <img src="https://img.shields.io/badge/version-3.1.9%2B13-334155?style=flat-square" alt="Version 3.1.9+13">
     <img src="https://img.shields.io/badge/platform-Android-334155?style=flat-square" alt="Platform: Android">
   </p>
 
@@ -37,17 +37,17 @@ turquoise in dark mode (Ink · Obsidian), the real VT logo, Manrope UI text and
 JetBrains Mono numbers, a glass top bar with a settings gear and a floating
 glass island bottom nav with icon-only tabs that reveal the active tab name in
 the accent colour. The launcher icon and splash use the VT monogram on
-obsidian. **Version 3.1.8+12** (version code 12).
+obsidian. **Version 3.1.9+13** (version code 13).
 
 No account, no cloud, no tracking. AS Works, GPL-3.0-only.
 
 ## Download
 
-- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.8.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.8/Vault-Trade-Journal-Mobile-3.1.8.apk)
-- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.8-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.8/Vault-Trade-Journal-Mobile-3.1.8-source.tar.gz)
-- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.8-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.8/Vault-Trade-Journal-Mobile-3.1.8-source.zip)
-- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.8/SHA256SUMS.txt)
-- **Desktop app (Windows):** [Vault Trade Journal 3.1.8 release](https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.8) · [root README](../README.md)
+- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.9.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.9/Vault-Trade-Journal-Mobile-3.1.9.apk)
+- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.9-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.9/Vault-Trade-Journal-Mobile-3.1.9-source.tar.gz)
+- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.9-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.9/Vault-Trade-Journal-Mobile-3.1.9-source.zip)
+- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.9/SHA256SUMS.txt)
+- **Desktop app (Windows):** [Vault Trade Journal 3.1.9 release](https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.9) · [root README](../README.md)
 - **All releases:** [Releases](https://github.com/asworks-dev/Vault-Trade-Journal/releases)
 
 The APK is signed with the Flutter debug keystore. It installs on a phone but is

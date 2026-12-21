@@ -390,11 +390,12 @@ class SettingsScreen extends StatelessWidget {
                       title: 'Appearance',
                       sub: 'Desktop palette tuned for mobile legibility',
                       children: [
-                        _SetCard(
-                          icon: isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
-                          title: 'Appearance',
-                          subtitle: isDark ? 'Dark mode · Obsidian' : 'Light mode · Daylight',
-                          trailing: _ModeToggle(isDark: isDark, onChanged: controller.setTheme),
+                        Row(
+                          children: [
+                            Expanded(child: _ThemeOption(label: 'Daylight', sub: 'Clean slate', dark: false, selected: !isDark, onTap: () => controller.setTheme('light'))),
+                            const SizedBox(width: 10),
+                            Expanded(child: _ThemeOption(label: 'Obsidian', sub: 'Deep OLED ink', dark: true, selected: isDark, onTap: () => controller.setTheme('dark'))),
+                          ],
                         ),
                       ],
                     ),
@@ -701,60 +702,11 @@ class _PillValue extends StatelessWidget {
   }
 }
 
-/// Two-segment pill control for the light/dark theme, in the style of the
-/// reference settings: the active segment is an accent pill with white/ink text.
-class _ModeToggle extends StatelessWidget {
-  const _ModeToggle({required this.isDark, required this.onChanged});
-  final bool isDark;
-  final ValueChanged<String> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    final p = context.vp;
-    return Container(
-      height: 38,
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: p.surfaceAlt,
-        borderRadius: BorderRadius.circular(99),
-        border: Border.all(color: p.border),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          _ModeSegment(
-            label: 'Daylight',
-            icon: Icons.light_mode_rounded,
-            selected: !isDark,
-            semanticLabel: 'Daylight theme, Clean slate',
-            onTap: () => onChanged('light'),
-          ),
-          _ModeSegment(
-            label: 'Obsidian',
-            icon: Icons.dark_mode_rounded,
-            selected: isDark,
-            semanticLabel: 'Obsidian theme, Deep OLED ink',
-            onTap: () => onChanged('dark'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ModeSegment extends StatelessWidget {
-  const _ModeSegment({
-    required this.label,
-    required this.icon,
-    required this.selected,
-    required this.semanticLabel,
-    required this.onTap,
-  });
-
-  final String label;
-  final IconData icon;
-  final bool selected;
-  final String semanticLabel;
+/// Theme picker card with a miniature preview: bar on top, green/red bars bottom.
+class _ThemeOption extends StatelessWidget {
+  const _ThemeOption({required this.label, required this.sub, required this.dark, required this.selected, required this.onTap});
+  final String label, sub;
+  final bool dark, selected;
   final VoidCallback onTap;
 
   @override
@@ -762,28 +714,62 @@ class _ModeSegment extends StatelessWidget {
     final p = context.vp;
     return Pressable(
       onTap: onTap,
-      semanticLabel: '$semanticLabel${selected ? ', selected' : ''}',
+      semanticLabel: '$label theme, $sub${selected ? ', selected' : ''}',
       selected: selected,
       excludeSemantics: true,
-      pressedScale: 0.96,
+      pressedScale: 0.97,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        curve: Curves.easeOutCubic,
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 8),
+        duration: const Duration(milliseconds: 150),
+        curve: Curves.easeOut,
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: selected ? p.accent : Colors.transparent,
-          borderRadius: BorderRadius.circular(99),
+          color: selected ? p.accentSoft : p.surface,
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: selected ? p.accent : p.border),
         ),
         child: Row(
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 12, color: selected ? p.onAccent : p.muted),
-            const SizedBox(width: 3),
-            Text(
-              label,
-              style: context.sans(size: 9.6, weight: FontWeight.w800, color: selected ? p.onAccent : p.muted, letterSpacing: 0.2, height: 1.1),
+            // Miniature theme preview: bar on top, green/red bars bottom.
+            Container(
+              width: 36,
+              height: 36,
+              padding: const EdgeInsets.all(6),
+              decoration: BoxDecoration(
+                color: dark ? const Color(0xFF09090B) : const Color(0xFFF8FAFC),
+                borderRadius: BorderRadius.circular(9),
+                border: Border.all(color: dark ? const Color(0x24FFFFFF) : const Color(0x1F0F172A)),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Container(width: 18, height: 4, decoration: BoxDecoration(color: dark ? const Color(0xFF00F0FF) : const Color(0xFF1D4ED8), borderRadius: BorderRadius.circular(99))),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Container(width: 7, height: 11, decoration: BoxDecoration(color: const Color(0xFF10B981), borderRadius: BorderRadius.circular(2))),
+                      const SizedBox(width: 3),
+                      Container(width: 7, height: 7, decoration: BoxDecoration(color: const Color(0xFFF05252), borderRadius: BorderRadius.circular(2))),
+                    ],
+                  ),
+                ],
+              ),
             ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 13, weight: FontWeight.w700, color: p.ink, height: 1.2)),
+                  const SizedBox(height: 2),
+                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 11, weight: FontWeight.w500, color: p.muted, height: 1.2)),
+                ],
+              ),
+            ),
+            if (selected) ...[
+              const SizedBox(width: 4),
+              Icon(Icons.check_rounded, size: 15, color: p.accent),
+            ],
           ],
         ),
       ),

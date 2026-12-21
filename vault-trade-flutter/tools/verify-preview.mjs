@@ -470,7 +470,7 @@ async function main() {
 
     // ---- Settings, theme switch, licence sheet ----
     await clickButton('Settings');
-    await waitForText('Appearance', 10000);
+    await waitForText('APPEARANCE', 10000);
     assert((await pageHas('Daylight')) && (await pageHas('Obsidian')) && (await pageHas('Display currency')) && (await pageHas('BACKUP & REPORTS')) && (await pageHas('APPEARANCE')) && (await pageHas('PREFERENCES')), 'settings shows card-style appearance, preferences and backup sections');
     assert(!(await pageHas('Sync with another device')), 'settings no longer holds the Sync row (Sync lives in the top bar)');
     report.push(await shot('24-settings-top.png'));
@@ -491,7 +491,7 @@ async function main() {
     await sleep(600);
     await scrollUntilText('App version');
     await scrollUntilText('Local-first · No account · No cloud');
-    assert((await pageHas('v3.1.8')) && (await pageHas('App version')) && (await pageHas('Licence & notices')), 'settings shows the about cards and ends with the colophon and app version');
+    assert((await pageHas('v3.1.9')) && (await pageHas('App version')) && (await pageHas('Licence & notices')), 'settings shows the about cards and ends with the colophon and app version');
     report.push(await shot('27-settings-about.png'));
     await clickButton('Back');
     await waitForText('Marked', 10000);
@@ -517,7 +517,7 @@ async function main() {
     assert((await pageHas('December 2026 · 8 tr · 5W/3L')) && (await pageHas('Win rate')), 'dark journal keeps the hero, sparkline and metrics');
     report.push(await shot('31-journal-dark.png'));
     await clickButton('Settings');
-    await waitForText('Appearance', 10000);
+    await waitForText('APPEARANCE', 10000);
     await clickButton('Daylight theme', { prefix: true });
     await waitFor('light settings saved', () => evalBool("JSON.parse(localStorage.getItem('vault.settings') || '{}').theme === 'light'"));
     assert(await pageHas('Daylight theme, Clean slate, selected'), 'theme returns to Daylight and persists');
