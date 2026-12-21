@@ -60,6 +60,8 @@ export interface VaultActions {
   applyWatchlist: (items: WatchItem[]) => void;
   /** Loads the built-in December 2026 sample vault. */
   loadDemoData: () => Promise<void>;
+  /** Deletes every trade, strategy, watchlist stock, screenshot and preference. */
+  deleteAllData: () => Promise<boolean>;
   notify: (message: string, tone?: ToastTone) => void;
 }
 
@@ -363,6 +365,17 @@ export function VaultProvider({ children }: { children: ReactNode }) {
     }
   }, [applyTransfer, notify]);
 
+  const deleteAllData = useCallback(async (): Promise<boolean> => {
+    try {
+      const result = await getApi().deleteAllData();
+      applyTransfer(result);
+      return result.ok;
+    } catch (deleteError) {
+      notify(messageOf(deleteError), 'error');
+      return false;
+    }
+  }, [applyTransfer, notify]);
+
   const actions = useMemo<VaultActions>(
     () => ({
       saveTrades,
@@ -380,6 +393,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       applySyncVault,
       applyWatchlist,
       loadDemoData,
+      deleteAllData,
       notify,
     }),
     [
@@ -398,6 +412,7 @@ export function VaultProvider({ children }: { children: ReactNode }) {
       applySyncVault,
       applyWatchlist,
       loadDemoData,
+      deleteAllData,
       notify,
     ],
   );

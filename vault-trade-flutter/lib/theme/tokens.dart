@@ -222,6 +222,7 @@ extension VaultThemeX on BuildContext {
         height: height,
         letterSpacing: letterSpacing ?? -(size * 0.02),
         fontWeight: FontWeight.w700,
+        decoration: TextDecoration.none,
       );
 
   TextStyle sans({
@@ -238,6 +239,9 @@ extension VaultThemeX on BuildContext {
         color: color ?? vp.ink,
         letterSpacing: letterSpacing,
         height: height,
+        // Never inherit Flutter's fallback decoration (yellow double underline)
+        // when a text sits above the Navigator without a Material ancestor.
+        decoration: TextDecoration.none,
       );
 
   TextStyle mono({
@@ -255,6 +259,7 @@ extension VaultThemeX on BuildContext {
         letterSpacing: letterSpacing,
         height: height,
         fontFeatures: const [FontFeature.tabularFigures()],
+        decoration: TextDecoration.none,
       );
 
   /// Uppercase tracked micro-label.

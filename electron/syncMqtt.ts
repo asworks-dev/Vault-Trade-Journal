@@ -8,6 +8,7 @@
    The broker only sees a random session topic and end-to-end encrypted
    sync envelopes; every payload still goes through EnvelopeCipher. */
 import tls from 'node:tls';
+import { lookup } from 'node:dns/promises';
 import { SYNC_LIMITS, type SyncBrokerKey } from '../shared/sync';
 import { EnvelopeCipher, SyncRpcError, type SyncChannel } from '../shared/syncProtocol';
 
@@ -125,21 +126,60 @@ class MqttConnection {
     onClose: (() => void) | null = null,
   ): Promise<MqttConnection> {
     const deadline = Date.now() + CONNECT_TIMEOUT_MS;
-    const socket = tls.connect({ host, port, servername: host });
-    await new Promise<void>((resolve, reject) => {
-      const timer = setTimeout(() => {
-        socket.destroy();
-        reject(new Error('The relay did not answer in time.'));
-      }, Math.max(1, deadline - Date.now()));
-      socket.once('secureConnect', () => {
-        clearTimeout(timer);
-        resolve();
-      });
-      socket.once('error', () => {
-        clearTimeout(timer);
-        reject(new Error('The relay is not reachable.'));
-      });
-    });
+    // The public relays are IPv4-only in practice (HiveMQ publishes AAAA
+    // records that do not accept MQTT), so resolve the A records first and
+    // connect to each IPv4 address directly, keeping the host name for TLS
+    // SNI and certificate checks.
+    let addresses: string[] = [];
+    let lookupTimer: NodeJS.Timeout | null = null;
+    try {
+      const found = await Promise.race([
+        lookup(host, { family: 4, all: true }),
+        new Promise<never>((_, reject) => {
+          lookupTimer = setTimeout(() => reject(new Error('The relay did not answer in time.')), Math.max(1, deadline - Date.now()));
+        }),
+      ]);
+      addresses = found.map((entry) => entry.address);
+    } catch (error) {
+      throw error instanceof Error && /did not answer/.test(error.message)
+        ? error
+        : new Error('The relay is not reachable.');
+    } finally {
+      if (lookupTimer) clearTimeout(lookupTimer);
+    }
+    if (!addresses.length) throw new Error('The relay is not reachable.');
+    let socket: tls.TLSSocket | null = null;
+    let lastError: Error = new Error('The relay is not reachable.');
+    for (const address of addresses) {
+      const left = deadline - Date.now();
+      if (left <= 0) {
+        lastError = new Error('The relay did not answer in time.');
+        break;
+      }
+      const candidate = tls.connect({ host: address, port, servername: host });
+      try {
+        await new Promise<void>((resolve, reject) => {
+          const timer = setTimeout(() => {
+            candidate.destroy();
+            reject(new Error('The relay did not answer in time.'));
+          }, left);
+          candidate.once('secureConnect', () => {
+            clearTimeout(timer);
+            resolve();
+          });
+          candidate.once('error', () => {
+            clearTimeout(timer);
+            reject(new Error('The relay is not reachable.'));
+          });
+        });
+        socket = candidate;
+        break;
+      } catch (error) {
+        lastError = error instanceof Error ? error : new Error('The relay is not reachable.');
+        candidate.destroy();
+      }
+    }
+    if (!socket) throw lastError;
     const conn = new MqttConnection(socket, onMessage, onClose, deadline);
     try {
       await conn.handshake();
@@ -187,10 +227,12 @@ class MqttConnection {
     const packetId = this.nextPacketId;
     this.nextPacketId = this.nextPacketId >= 65535 ? 1 : this.nextPacketId + 1;
     await new Promise<void>((resolve, reject) => {
+      // SUBACK has its own window; the connect deadline may already be spent on
+      // a slow TLS handshake and must not starve the subscription.
       const timer = setTimeout(() => {
         this.subWaiters.delete(packetId);
         reject(new Error('The relay did not confirm the subscription.'));
-      }, this.remainingMs());
+      }, CONNECT_TIMEOUT_MS);
       this.subWaiters.set(packetId, { resolve, reject, timer });
       try {
         this.write(buildSubscribePacket(packetId, topic));
@@ -369,16 +411,18 @@ export class MqttHostLink {
     broker: MqttBroker,
     sid: string,
     handle: (envelope: unknown) => Promise<unknown>,
-  ): Promise<MqttHostLink | null> {
+  ): Promise<MqttHostLink> {
     const link = new MqttHostLink(broker, sid, handle);
     try {
       await link.open();
       return link;
     } catch {
-      link.stopped = true;
+      // A slow or busy broker must not leave this invite without a relay:
+      // keep retrying in the background until the invite is torn down.
       link.conn?.close();
       link.conn = null;
-      return null;
+      setTimeout(() => void link.reconnect(), 1200);
+      return link;
     }
   }
 
@@ -515,14 +559,32 @@ export class MqttGuestChannel implements SyncChannel {
     kind: 't' | 's',
     type: string,
     payload: Record<string, unknown> = {},
+    options: { resendMs?: number } = {},
   ): Promise<Record<string, unknown>> {
     const cipher = kind === 't' ? this.tokenCipher : this.sessionCipher();
     if (!cipher) throw new SyncRpcError('The sync channel is not ready.');
-    const envelope = await cipher.seal(kind, { type, ...payload });
-    this.conn.publish(`${TOPIC_PREFIX}/${this.sid}/host`, Buffer.from(JSON.stringify(envelope), 'utf8'));
+    const topic = `${TOPIC_PREFIX}/${this.sid}/host`;
+    const resendMs = options.resendMs ?? 0;
+    const publish = async () => {
+      const envelope = await cipher.seal(kind, { type, ...payload });
+      this.conn.publish(topic, Buffer.from(JSON.stringify(envelope), 'utf8'));
+    };
+    await publish();
     const deadline = Date.now() + REQUEST_TIMEOUT_MS;
     while (Date.now() < deadline) {
-      const raw = await this.nextMessage(deadline - Date.now());
+      const remaining = deadline - Date.now();
+      let raw: Buffer;
+      try {
+        raw = await this.nextMessage(resendMs > 0 ? Math.min(resendMs, remaining) : remaining);
+      } catch (error) {
+        // QoS 0 on a public broker can drop the request, or the host can still
+        // be subscribing. Re-seal (new sequence number) and send it again.
+        if (resendMs > 0 && !this.closedError && Date.now() < deadline) {
+          await publish();
+          continue;
+        }
+        throw error;
+      }
       const inbox = parsePayload(raw);
       let opened: Record<string, unknown>;
       try {

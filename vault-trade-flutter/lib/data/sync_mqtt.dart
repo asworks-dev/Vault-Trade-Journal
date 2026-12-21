@@ -113,19 +113,37 @@ class MqttConnection {
     Duration timeout = _connectTimeout,
   }) async {
     final deadline = DateTime.now().add(timeout);
-    ConnectionTask<SecureSocket>? task;
+    Socket? plain;
     SecureSocket socket;
     try {
-      // startConnect + cancel covers the TLS handshake too. SecureSocket.connect
-      // only times the TCP connect, so a stalled TLS handshake could hang forever.
-      task = await SecureSocket.startConnect(host, port).timeout(_remaining(deadline));
-      final pending = task;
-      socket = await pending.socket.timeout(_remaining(deadline), onTimeout: () {
-        pending.cancel();
+      // The public relays are IPv4-only in practice (HiveMQ publishes AAAA
+      // records that do not accept MQTT), so connect to each IPv4 address
+      // directly and keep the host name for TLS SNI and certificate checks.
+      final addresses = await InternetAddress.lookup(host, type: InternetAddressType.IPv4).timeout(_remaining(deadline));
+      Object? lastError;
+      for (final address in addresses) {
+        final left = _remaining(deadline);
+        if (left <= Duration.zero) break;
+        try {
+          plain = await Socket.connect(address, port, timeout: left);
+          break;
+        } catch (error) {
+          lastError = error;
+        }
+      }
+      if (plain == null) throw lastError ?? StateError('No IPv4 address for $host.');
+      final pending = plain;
+      // The timeout covers the TLS handshake too; a stalled handshake must not
+      // hang QR pairing.
+      socket = await SecureSocket.secure(pending, host: host).timeout(_remaining(deadline), onTimeout: () {
+        pending.destroy();
         throw SyncRpcError('The relay did not answer in time.');
       });
+    } on SyncRpcError {
+      plain?.destroy();
+      rethrow;
     } catch (_) {
-      task?.cancel();
+      plain?.destroy();
       throw SyncRpcError('The relay is not reachable.');
     }
     final conn = MqttConnection._(socket, onMessage, onClose, deadline);
@@ -167,7 +185,9 @@ class MqttConnection {
     _subWaiters[packetId] = completer;
     try {
       _write(_subscribePacket(packetId, topic));
-      await completer.future.timeout(_remaining(_deadline), onTimeout: () {
+      // SUBACK has its own window; the connect deadline may already be spent on
+      // a slow TLS handshake and must not starve the subscription.
+      await completer.future.timeout(_connectTimeout, onTimeout: () {
         throw SyncRpcError('The relay did not confirm the subscription.');
       });
     } finally {
@@ -330,7 +350,7 @@ class MqttHostLink {
   bool _stopped = false;
   Future<void> _chain = Future<void>.value();
 
-  static Future<MqttHostLink?> start(
+  static Future<MqttHostLink> start(
     MqttBroker broker,
     String sid,
     Future<SyncEnvelope?> Function(Object? envelope) handle,
@@ -340,10 +360,12 @@ class MqttHostLink {
       await link._open();
       return link;
     } catch (_) {
-      link._stopped = true;
+      // A slow or busy broker must not leave this invite without a relay:
+      // keep retrying in the background until the invite is torn down.
       link._conn?.close();
       link._conn = null;
-      return null;
+      Timer(const Duration(milliseconds: 1200), () => unawaited(link._reconnect()));
+      return link;
     }
   }
 
@@ -475,16 +497,37 @@ class MqttGuestChannel implements SyncChannel {
   }
 
   @override
-  Future<Map<String, dynamic>> call(String kind, String type, [Map<String, dynamic> payload = const {}]) async {
+  Future<Map<String, dynamic>> call(String kind, String type, [Map<String, dynamic> payload = const {}, Map<String, Object> options = const {}]) async {
     final cipher = kind == 't' ? _tokenCipher : _sessionCipher();
     if (cipher == null) throw SyncRpcError('No sync session is active.');
-    final env = await cipher.seal(kind, {'type': type, ...payload});
-    _conn.publish('$_topicPrefix/$sid/host', utf8.encode(jsonEncode(env.toJson())));
+    final topic = '$_topicPrefix/$sid/host';
+    final resendRaw = options['resendMs'];
+    final resendMs = resendRaw is int && resendRaw > 0 ? resendRaw : 0;
+    Future<void> publish() async {
+      final env = await cipher.seal(kind, {'type': type, ...payload});
+      _conn.publish(topic, utf8.encode(jsonEncode(env.toJson())));
+    }
+
+    await publish();
     final deadline = DateTime.now().add(_requestTimeout);
     while (DateTime.now().isBefore(deadline)) {
       final remaining = deadline.difference(DateTime.now());
       if (remaining <= Duration.zero) break;
-      final raw = await _nextMessage(remaining);
+      Uint8List raw;
+      try {
+        final wait = resendMs > 0 && remaining > Duration(milliseconds: resendMs)
+            ? Duration(milliseconds: resendMs)
+            : remaining;
+        raw = await _nextMessage(wait);
+      } catch (error) {
+        // QoS 0 on a public broker can drop the request, or the host can still
+        // be subscribing. Re-seal (new sequence number) and send it again.
+        if (resendMs > 0 && _closedError == null && DateTime.now().isBefore(deadline)) {
+          await publish();
+          continue;
+        }
+        rethrow;
+      }
       final inbox = _parsePayload(raw);
       Map<String, dynamic> opened;
       try {

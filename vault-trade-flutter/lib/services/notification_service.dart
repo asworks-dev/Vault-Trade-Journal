@@ -21,7 +21,13 @@ class NotificationService {
   /// needs a drawable resource name here: a `@mipmap/...` value fails the
   /// plugin's icon check during initialize and no notification is ever posted.
   static const String androidIcon = 'ic_stat_vt';
-  static const String channelId = 'watchlist_reminders';
+
+  /// Android channels are immutable once created, so the custom notification
+  /// sound ships on a new channel id; the old channel is deleted after the
+  /// reminders are rescheduled onto this one.
+  static const String channelId = 'watchlist_reminders_v2';
+  static const String legacyChannelId = 'watchlist_reminders';
+  static const String soundResource = 'notification';
 
   final FlutterLocalNotificationsPlugin _plugin = FlutterLocalNotificationsPlugin();
   bool _ready = false;
@@ -73,9 +79,20 @@ class NotificationService {
         priority: Priority.high,
         category: AndroidNotificationCategory.reminder,
         visibility: NotificationVisibility.public,
+        playSound: true,
+        sound: RawResourceAndroidNotificationSound(soundResource),
         ticker: 'Watchlist reminder',
         styleInformation: BigTextStyleInformation(''),
       );
+
+  /// Removes the old channel that used the system default sound.
+  Future<void> dropLegacyChannel() async {
+    if (kIsWeb || !_ready || defaultTargetPlatform != TargetPlatform.android) return;
+    try {
+      final android = _plugin.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
+      await android?.deleteNotificationChannel(channelId: legacyChannelId);
+    } catch (_) {}
+  }
 
   NotificationDetails get _details => NotificationDetails(
         android: _androidDetails(),
@@ -193,6 +210,17 @@ class NotificationService {
     if (kIsWeb || !_ready) return;
     try {
       await _plugin.cancel(id: id);
+    } catch (_) {}
+  }
+
+  /// Removes every posted or scheduled notification from this app.
+  Future<void> cancelAll() async {
+    if (kIsWeb || !_ready) return;
+    try {
+      await _plugin.cancelAll();
+    } catch (_) {}
+    try {
+      await _plugin.cancelAllPendingNotifications();
     } catch (_) {}
   }
 

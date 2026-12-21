@@ -17,8 +17,9 @@ class PairInvite {
   final String token;
   final int exp;
 
-  /// Legacy or browser-preview LAN hosts. New QR invites leave this empty and
-  /// use the UDP probe on port 47823 to find the host on the same network.
+  /// LAN hosts (`ip:port`) or `preview` for the browser preview. New QR
+  /// invites carry the host's LAN addresses; older invites without them use
+  /// the UDP probe on port 47823.
   final List<String> hosts;
   final String fp;
   final String? relay;

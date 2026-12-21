@@ -39,6 +39,7 @@ class FakeBackend implements VaultBackend {
   }
 
   int saveCount = 0;
+  int deleteAllCount = 0;
   int saveVaultCount = 0;
   int settingsSaveCount = 0;
   int exportCallCount = 0;
@@ -114,6 +115,17 @@ class FakeBackend implements VaultBackend {
     this.settings = settings;
     _strategies = List<Strategy>.of(strategies);
     _watchlist = List<WatchItem>.of(watchlist);
+  }
+
+  @override
+  Future<void> deleteAllData() async {
+    _maybeFail();
+    deleteAllCount += 1;
+    _journal = JournalData.empty();
+    settings = defaultSettings();
+    _strategies = <Strategy>[];
+    _watchlist = <WatchItem>[];
+    files.clear();
   }
 
   @override

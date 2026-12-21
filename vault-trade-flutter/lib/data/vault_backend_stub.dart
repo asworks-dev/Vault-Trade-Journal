@@ -40,6 +40,9 @@ class _StubBackend implements VaultBackend {
       _fail();
 
   @override
+  Future<void> deleteAllData() async => _fail();
+
+  @override
   Future<String?> saveScreenshot(ShotBytes shot) async => null;
 
   @override

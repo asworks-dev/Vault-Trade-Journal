@@ -12,7 +12,7 @@ mobile app store the same five reminder fields on every watchlist stock:
 | `reminderNote` | Optional message text. |
 | `reminderFiredFor` | Slot key (`YYYY-MM-DDTHH:MM`) already delivered. |
 
-`watchlist.json` stays compatible with the desktop app (2.3.3).
+`watchlist.json` stays compatible with the desktop app (2.3.5).
 
 ## How a reminder is scheduled
 

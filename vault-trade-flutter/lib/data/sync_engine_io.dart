@@ -32,6 +32,10 @@ const int _requestTimeoutMs = 15000;
 const int _qrProbeTimeoutMs = 2500;
 /// How long one relay may take to answer the token-encrypted join.
 const int _brokerJoinTimeoutMs = 6000;
+/// How often the guest re-sends the join while a relay has not answered yet.
+const int _brokerResendMs = 1800;
+/// Total time the guest keeps trying relays before it gives up.
+const int _brokerTotalMs = 24000;
 
 class _PeerCreds {
   _PeerCreds({
@@ -699,14 +703,16 @@ class IoSyncEngine extends SyncEngine {
         }
       }
       final hostSid = _sid!;
-      // The QR carries only the short invite. LAN guests find this host with
-      // the UDP probe; the built-in relays are known to both apps and connect
-      // in the background, so a slow or blocked broker never delays the QR.
+      // The QR carries this phone's LAN addresses so a desktop on the same
+      // Wi-Fi joins directly, and the built-in relays cover other networks.
+      // Broker links connect in the background, so a slow or blocked broker
+      // never delays the QR.
+      final lanHosts = await _localLanHosts(_serverPort);
       final qrPayload = buildPairUri(PairInvite(
         sid: _sid!,
         token: _token!,
         exp: _expiresAtMs!,
-        hosts: const [],
+        hosts: lanHosts,
         fp: fp,
         relay: relayForQr,
       ));
@@ -782,7 +788,6 @@ class IoSyncEngine extends SyncEngine {
           return null;
         }
       });
-      if (link == null) return;
       if (_mode != 'qr' || _sid != hostSid) {
         link.close();
         return;
@@ -898,14 +903,21 @@ class IoSyncEngine extends SyncEngine {
 
   Future<Map<String, dynamic>> _handleJoin(Map<String, dynamic> payload) async {
     if (_mode != 'qr' || _role != 'host' || _expiresAtMs == null) throw SyncRpcError('No invite is waiting.');
-    if (_state.phase != 'waiting') {
-      throw SyncRpcError(_guestJoined ? 'This invite was already used.' : 'This invite is no longer waiting.');
-    }
     if (_now() >= _expiresAtMs!) throw SyncRpcError('This invite has expired.');
     if (payload['exp'] != _expiresAtMs) throw SyncRpcError('This invite does not belong to this session.');
     final peerDevice = sanitizeDevice(payload['device']);
     if (peerDevice == null || peerDevice.id == device.id) throw SyncRpcError('Invalid device details.');
-    if (!isPublicKey(payload['pub'])) throw SyncRpcError('Invalid pairing key.');
+    final pub = payload['pub'];
+    if (!isPublicKey(pub)) throw SyncRpcError('Invalid pairing key.');
+    // A repeated join from the same guest (for example, the first join reached
+    // us but its reply was lost on a public relay) is answered as pending again.
+    final existing = _guestJoined ? _peerCreds : null;
+    if (existing != null && existing.device.id == peerDevice.id && existing.pub == pub) {
+      return _handleJoinStatus();
+    }
+    if (_state.phase != 'waiting') {
+      throw SyncRpcError(_guestJoined ? 'This invite was already used.' : 'This invite is no longer waiting.');
+    }
     _guestJoined = true;
     _guestStatus = 'pending';
     _peerCreds = _PeerCreds(
@@ -914,7 +926,7 @@ class IoSyncEngine extends SyncEngine {
       port: 0,
       sessionId: _sid!,
       token: '',
-      pub: payload['pub'] as String,
+      pub: pub as String,
     );
     _emit(_state.copyWith(
       phase: 'confirming',
@@ -1059,38 +1071,43 @@ class IoSyncEngine extends SyncEngine {
         }
       }
       if (channel == null) {
-        final legacyHosts = invite.hosts.where((h) => h != 'preview').toList();
-        final probed = await _probeQrHost(invite.sid);
-        final directHosts = <String>[
-          ?probed,
-          ...legacyHosts.where((h) => h != probed),
-        ];
+        // A new QR carries the host's LAN addresses. Older invites relied on
+        // the UDP probe, so probe only when the invite has no addresses.
+        var directHosts = invite.hosts.where((h) => h != 'preview').toList();
+        if (directHosts.isEmpty) {
+          final probed = await _probeQrHost(invite.sid);
+          if (probed != null) directHosts = [probed];
+        }
         if (directHosts.isNotEmpty) {
           channel = await _joinDirect(invite, directHosts);
           joined = channel != null;
         }
       }
       if (channel == null) {
-        for (final broker in kMqttBrokers) {
-          MqttGuestChannel? candidate;
-          try {
-            candidate = await MqttGuestChannel.connect(broker, invite.sid, _tokenCipher, () => _sessionCipher);
-            await candidate
-                .call('t', 'join', {'device': device.toJson(), 'pub': _keyPair!.publicKey, 'exp': invite.exp})
-                .timeout(const Duration(milliseconds: _brokerJoinTimeoutMs));
-            channel = candidate;
+        final deadline = DateTime.now().add(const Duration(milliseconds: _brokerTotalMs));
+        var relayError = '';
+        bool stillConnecting() => _role == 'guest' && ['connecting', 'awaiting-host'].contains(_state.phase);
+        while (channel == null && DateTime.now().isBefore(deadline) && _now() < invite.exp && stillConnecting()) {
+          final left = deadline.difference(DateTime.now()).inMilliseconds;
+          final budget = left < _brokerJoinTimeoutMs ? left : _brokerJoinTimeoutMs;
+          if (budget < 1000) break;
+          final result = await _raceBrokerJoins(invite, budget, stillConnecting);
+          if (result.channel != null) {
+            channel = result.channel;
             joined = true;
             break;
-          } catch (_) {
-            candidate?.close();
-            channel = null;
+          }
+          if (result.error.isNotEmpty) relayError = result.error;
+          if (DateTime.now().isBefore(deadline) && _now() < invite.exp && stillConnecting()) {
+            await Future<void>.delayed(const Duration(milliseconds: 500));
           }
         }
-      }
-      if (channel == null) {
-        throw SyncRpcError(
-          'Could not reach the other device. Keep Vault Trade open on both devices, check that both have internet, then start a new QR invite.',
-        );
+        if (channel == null) {
+          final detail = relayError.isEmpty ? '' : ' Relay error: $relayError';
+          throw SyncRpcError(
+            'Could not reach the other device. Keep Vault Trade open on both devices, check that both have internet, then start a new QR invite.$detail',
+          );
+        }
       }
       if (_role != 'guest' || !['connecting', 'awaiting-host'].contains(_state.phase)) {
         if (channel is MqttGuestChannel) channel.close();
@@ -1151,6 +1168,93 @@ class IoSyncEngine extends SyncEngine {
     } catch (error) {
       _fail(_describeSyncError(error));
     }
+  }
+
+  /// Tries every built-in relay at once and resolves with the first channel
+  /// that receives a reply to the join. Losing channels are closed at once.
+  Future<({MqttGuestChannel? channel, String error})> _raceBrokerJoins(
+    PairInvite invite,
+    int budgetMs,
+    bool Function() stillConnecting,
+  ) async {
+    final keyPair = _keyPair;
+    final tokenCipher = _tokenCipher;
+    if (keyPair == null || tokenCipher == null) {
+      return (channel: null, error: 'The sync key is missing.');
+    }
+    final completer = Completer<({MqttGuestChannel? channel, String error})>();
+    final active = <MqttGuestChannel>[];
+    final failures = <String>[];
+    var pending = kMqttBrokers.length;
+    var settled = false;
+    Timer? timer;
+
+    void finish(MqttGuestChannel? winner, String error) {
+      if (settled) return;
+      settled = true;
+      timer?.cancel();
+      for (final candidate in active) {
+        if (identical(candidate, winner)) continue;
+        try {
+          candidate.close();
+        } catch (_) {
+          // Already closed.
+        }
+      }
+      active.clear();
+      completer.complete((channel: winner, error: error));
+    }
+
+    timer = Timer(Duration(milliseconds: budgetMs + 250), () => finish(null, _summarizeRelayFailures(failures)));
+    for (final broker in kMqttBrokers) {
+      unawaited(() async {
+        final started = DateTime.now();
+        MqttGuestChannel? candidate;
+        try {
+          candidate = await MqttGuestChannel.connect(broker, invite.sid, tokenCipher, () => _sessionCipher);
+          if (settled) {
+            candidate.close();
+            return;
+          }
+          active.add(candidate);
+          final elapsed = DateTime.now().difference(started).inMilliseconds;
+          final left = budgetMs - elapsed;
+          await candidate
+              .call(
+                't',
+                'join',
+                {'device': device.toJson(), 'pub': keyPair.publicKey, 'exp': invite.exp},
+                const {'resendMs': _brokerResendMs},
+              )
+              .timeout(Duration(milliseconds: left < 500 ? 500 : left));
+          if (settled) {
+            candidate.close();
+            return;
+          }
+          if (!stillConnecting()) {
+            candidate.close();
+            finish(null, 'The sync was cancelled.');
+            return;
+          }
+          active.remove(candidate);
+          finish(candidate, '');
+        } catch (error) {
+          if (candidate != null) {
+            try {
+              candidate.close();
+            } catch (_) {
+              // Already closed.
+            }
+            active.remove(candidate);
+          }
+          if (settled) return;
+          failures.add(_relayFailure(error));
+          pending--;
+          if (pending <= 0) finish(null, _summarizeRelayFailures(failures));
+        }
+      }());
+    }
+    return completer.future;
   }
 
   /// Tries every direct LAN address in parallel with a short timeout.
@@ -1295,7 +1399,15 @@ class IoSyncEngine extends SyncEngine {
       expiresAtMs: null,
       conflicts: const [],
     ));
-    unawaited(_teardown());
+    // Keep the transport open briefly so the finalize reply can reach the
+    // guest over the relay; without this the MQTT link closes before the reply
+    // is published and the guest waits for its 18 s request timeout.
+    _tickTimer?.cancel();
+    _tickTimer = null;
+    final doneSid = _sid;
+    Timer(const Duration(milliseconds: 800), () {
+      if (_sid == doneSid && _state.phase == 'done') unawaited(_teardown());
+    });
   }
 
   /// Shows the per-section conflict prompt and waits for [resolveConflicts].
@@ -1584,6 +1696,55 @@ class _RelayGuestChannel implements SyncChannel {
 int _now() => DateTime.now().millisecondsSinceEpoch;
 
 String _formatHost(String host) => host.contains(':') && !host.startsWith('[') ? '[$host]' : host;
+
+/// LAN IPv4 addresses this phone offers in a QR invite so a desktop on the same Wi-Fi joins directly.
+Future<List<String>> _localLanHosts(int port) async {
+  final hosts = <String>[];
+  try {
+    final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4, includeLoopback: false);
+    for (final iface in interfaces) {
+      for (final address in iface.addresses) {
+        // 169.254.x.x is a link-local address with no route from another device.
+        if (address.address.startsWith('169.254.')) continue;
+        final host = '${address.address}:$port';
+        if (!hosts.contains(host)) hosts.add(host);
+      }
+    }
+  } catch (_) {
+    // No LAN interface: the relays still work.
+  }
+  return hosts.take(4).toList();
+}
+
+String _relayFailure(Object error) {
+  if (error is TimeoutException) return 'The relay did not answer in time.';
+  final text = _messageOf(error);
+  if (text.contains('Future not completed') || text.contains('TimeoutException')) {
+    return 'The relay did not answer in time.';
+  }
+  return text;
+}
+
+/// Picks the clearest relay failure from the parallel broker attempts.
+String _summarizeRelayFailures(List<String> failures) {
+  if (failures.isEmpty) return 'The relay did not answer in time.';
+  if (failures.any((failure) => failure.toLowerCase().contains('did not answer in time'))) {
+    return 'The relay did not answer in time.';
+  }
+  final counts = <String, int>{};
+  for (final failure in failures) {
+    counts[failure] = (counts[failure] ?? 0) + 1;
+  }
+  var best = failures.first;
+  var bestCount = 0;
+  counts.forEach((message, count) {
+    if (count > bestCount) {
+      best = message;
+      bestCount = count;
+    }
+  });
+  return best;
+}
 
 String _messageOf(Object error) {
   final text = error is SyncRpcError ? error.message : error.toString();

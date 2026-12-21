@@ -113,6 +113,20 @@ class WebVaultBackend implements VaultBackend {
     await saveWatchlist(watchlist);
   }
 
+  @override
+  Future<void> deleteAllData() async {
+    web.window.localStorage.removeItem(_journalKey);
+    web.window.localStorage.removeItem(_settingsKey);
+    web.window.localStorage.removeItem(_strategiesKey);
+    web.window.localStorage.removeItem(_watchlistKey);
+    await saveVault(
+      journal: JournalData.empty(),
+      settings: defaultSettings(),
+      strategies: const [],
+      watchlist: const [],
+    );
+  }
+
   String _mime(String ext) => ext == 'jpg' ? 'jpeg' : ext;
 
   @override

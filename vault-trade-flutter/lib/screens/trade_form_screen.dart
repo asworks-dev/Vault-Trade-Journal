@@ -37,7 +37,6 @@ class TradeFormScreen extends StatefulWidget {
 class _TradeFormScreenState extends State<TradeFormScreen> {
   late final TextEditingController _symbol;
   late final TextEditingController _entry;
-  late final TextEditingController _exitPrice;
   late final TextEditingController _stop;
   late final TextEditingController _shares;
   late final TextEditingController _percent;
@@ -67,7 +66,6 @@ class _TradeFormScreenState extends State<TradeFormScreen> {
     final t = widget.trade;
     _symbol = TextEditingController(text: t?.symbol ?? '');
     _entry = TextEditingController(text: t == null ? '' : _numText(t.entryPrice));
-    _exitPrice = TextEditingController(text: t != null && (t.takeProfits ?? const []).isEmpty ? _numText(t.exitPrice) : '');
     _stop = TextEditingController(text: t?.stopLoss == null ? '' : _numText(t!.stopLoss!));
     _shares = TextEditingController(text: t?.shares?.toString() ?? '');
     _percent = TextEditingController(text: t?.percentage == null ? '' : _numText(t!.percentage!));
@@ -83,22 +81,32 @@ class _TradeFormScreenState extends State<TradeFormScreen> {
     if (t != null && t.result.abs() > 0.004) {
       _result.text = _numText(t.result.abs());
     }
-    for (final p in t?.takeProfits ?? const <double>[]) {
-      _targets.add(_TargetCtl(_numText(p)));
+    final existingTargets = t?.takeProfits ?? const <double>[];
+    if (existingTargets.isNotEmpty) {
+      for (final p in existingTargets) {
+        _targets.add(_TargetCtl(_numText(p)));
+      }
+    } else if (t != null && t.exitPrice > 0) {
+      // Older trades only stored an exit price. Keep it as the first target so
+      // editing an old ticket never loses its take profit.
+      _targets.add(_TargetCtl(_numText(t.exitPrice)));
+    } else {
+      // A new ticket always shows a take-profit field without an extra tap.
+      _targets.add(_TargetCtl(''));
     }
     for (final f in t?.filledTargets ?? const <int>[]) {
       _filled.add(f);
     }
-    if (t != null && _targets.isNotEmpty) {
+    if (t != null) {
       _rrTouched = (t.rr ?? '').isNotEmpty;
     }
-    for (final c in [_symbol, _entry, _exitPrice, _stop, _shares, _percent, _result, _notes]) {
+    for (final c in [_symbol, _entry, _stop, _shares, _percent, _result, _notes]) {
       c.addListener(_onFieldChanged);
     }
     _entry.addListener(_syncDerived);
     _shares.addListener(_syncDerived);
-    _exitPrice.addListener(_syncDerived);
     for (final t in _targets) {
+      t.ctl.addListener(_onFieldChanged);
       t.ctl.addListener(_syncDerived);
     }
     _initialized = true;
@@ -106,7 +114,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> {
 
   @override
   void dispose() {
-    for (final c in [_symbol, _entry, _exitPrice, _stop, _shares, _percent, _rr, _result, _notes]) {
+    for (final c in [_symbol, _entry, _stop, _shares, _percent, _rr, _result, _notes]) {
       c.dispose();
     }
     for (final t in _targets) {
@@ -144,10 +152,10 @@ class _TradeFormScreenState extends State<TradeFormScreen> {
     return out;
   }
 
+  /// The highest valid take profit is the exit the ticket reports.
   double? get _exitValue {
     final targets = _validTargets();
-    if (targets.isNotEmpty) return targets.reduce((a, b) => a > b ? a : b);
-    return _parse(_exitPrice.text);
+    return targets.isEmpty ? null : targets.reduce((a, b) => a > b ? a : b);
   }
 
   double? get _computedPnl {
@@ -184,23 +192,23 @@ class _TradeFormScreenState extends State<TradeFormScreen> {
   Trade? _buildTrade() {
     final symbol = _symbol.text.trim().toUpperCase();
     final entry = _parse(_entry.text);
-    final exit = _exitValue;
     final stop = _parse(_stop.text);
     final shares = _parse(_shares.text)?.round();
     final pct = _parse(_percent.text);
     final amount = _resultType == 'breakeven' ? 0.0 : (_parse(_result.text) ?? 0);
     final result = round2(_resultType == 'win' ? amount : (_resultType == 'loss' ? -amount : 0));
-    if (symbol.isEmpty || entry == null || entry <= 0 || exit == null || exit <= 0) return null;
     final targets = _validTargets();
+    if (symbol.isEmpty || entry == null || entry <= 0 || targets.isEmpty) return null;
+    final exit = targets.reduce((a, b) => a > b ? a : b);
     final rrParsed = parseRr(_rr.text);
     return Trade(
       id: widget.trade?.id ?? uid('trade'),
       date: _date,
       symbol: symbol.length > 12 ? symbol.substring(0, 12) : symbol,
       entryPrice: round2(entry),
-      exitPrice: round2(targets.isNotEmpty ? targets.last : exit),
+      exitPrice: round2(exit),
       stopLoss: stop != null && stop > 0 && stop < entry ? round2(stop) : null,
-      takeProfits: targets.isEmpty ? null : targets,
+      takeProfits: targets,
       filledTargets: _filled.isEmpty ? null : (_filled.toList()..sort()),
       shares: shares != null && shares > 0 ? shares : null,
       entryTime: _entryTime,
@@ -228,6 +236,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> {
   }
 
   void _removeTarget(int index) {
+    if (_targets.length <= 1) return;
     setState(() {
       _targets.removeAt(index).dispose();
       _filled.removeWhere((f) => f > _targets.length);
@@ -313,7 +322,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> {
     if (_saving) return;
     final trade = _buildTrade();
     if (trade == null) {
-      widget.controller.showToast('Add a symbol, entry price and exit or target.', tone: 'error');
+      widget.controller.showToast('Add a symbol, entry price and take profit.', tone: 'error');
       return;
     }
     if (_stop.text.trim().isNotEmpty && (trade.stopLoss == null)) {
@@ -362,7 +371,7 @@ class _TradeFormScreenState extends State<TradeFormScreen> {
     final discard = await showConfirmDialog(
       context: context,
       title: 'Discard this ticket?',
-      message: 'It is missing a symbol, entry price or exit, so it cannot be kept as a draft yet.',
+      message: 'It is missing a symbol, entry price or take profit, so it cannot be kept as a draft yet.',
       confirmLabel: 'Discard',
       cancelLabel: 'Keep editing',
       destructive: true,
@@ -554,64 +563,59 @@ class _TradeFormScreenState extends State<TradeFormScreen> {
                         ),
                       ],
                     ),
-                    const SizedBox(height: 8),
-                    if (_targets.isEmpty)
-                      VaultField(
-                        label: 'Exit price',
-                        controller: _exitPrice,
-                        hint: '0.00',
-                        keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                        textInputAction: TextInputAction.next,
-                        helper: 'Add a target above, or set a single exit price.',
-                        onChanged: (_) => setState(() {}),
-                      )
-                    else
-                      for (var i = 0; i < _targets.length; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 8),
-                          child: Row(
-                            children: [
-                              Pressable(
-                                onTap: () => _toggleFilled(i),
-                                semanticLabel: 'Target ${i + 1} ${_filled.contains(i + 1) ? 'filled' : 'not filled'}',
-                                excludeSemantics: true,
-                                child: Container(
-                                  width: 42,
-                                  height: 50,
-                                  decoration: BoxDecoration(
-                                    color: _filled.contains(i + 1) ? p.greenSoft : p.surface,
-                                    borderRadius: BorderRadius.circular(14),
-                                    border: Border.all(color: _filled.contains(i + 1) ? p.green : p.border),
-                                  ),
-                                  alignment: Alignment.center,
-                                  child: Text('T${i + 1}', style: context.mono(size: 11, weight: FontWeight.w800, color: _filled.contains(i + 1) ? p.green : p.inkDim)),
+                                        const SizedBox(height: 8),
+                    for (var i = 0; i < _targets.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Row(
+                          children: [
+                            Pressable(
+                              onTap: () => _toggleFilled(i + 1),
+                              semanticLabel: 'Target ${i + 1} ${_filled.contains(i + 1) ? 'filled' : 'not filled'}',
+                              excludeSemantics: true,
+                              child: Container(
+                                width: 42,
+                                height: 50,
+                                decoration: BoxDecoration(
+                                  color: _filled.contains(i + 1) ? p.greenSoft : p.surface,
+                                  borderRadius: BorderRadius.circular(14),
+                                  border: Border.all(color: _filled.contains(i + 1) ? p.green : p.border),
                                 ),
+                                alignment: Alignment.center,
+                                child: Text('T${i + 1}', style: context.mono(size: 11, weight: FontWeight.w800, color: _filled.contains(i + 1) ? p.green : p.inkDim)),
                               ),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: TextField(
-                                  controller: _targets[i].ctl,
-                                  keyboardType: const TextInputType.numberWithOptions(decimal: true),
-                                  textInputAction: TextInputAction.next,
-                                  style: context.mono(size: 15, weight: FontWeight.w700),
-                                  cursorColor: p.accent,
-                                  decoration: InputDecoration(
-                                    hintText: 'Target price',
-                                    prefixText: '${fmt.symbol} ',
-                                    contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
-                                    filled: true,
-                                    fillColor: p.isDark ? p.surfaceAlt.withValues(alpha: 0.65) : p.surface,
-                                    enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide(color: p.border)),
-                                    focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide(color: p.accent, width: 1.6)),
-                                  ),
-                                  onChanged: (_) => setState(() {}),
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: TextField(
+                                controller: _targets[i].ctl,
+                                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                                textInputAction: TextInputAction.next,
+                                style: context.mono(size: 15, weight: FontWeight.w700),
+                                cursorColor: p.accent,
+                                decoration: InputDecoration(
+                                  hintText: 'Take profit price',
+                                  prefixText: '${fmt.symbol} ',
+                                  contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 14),
+                                  filled: true,
+                                  fillColor: p.isDark ? p.surfaceAlt.withValues(alpha: 0.65) : p.surface,
+                                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide(color: p.border)),
+                                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(15), borderSide: BorderSide(color: p.accent, width: 1.6)),
                                 ),
+                                onChanged: (_) => setState(() {}),
                               ),
+                            ),
+                            if (_targets.length > 1) ...[
                               const SizedBox(width: 6),
                               IconBtn(icon: Icons.close_rounded, semanticLabel: 'Remove target ${i + 1}', size: 40, iconSize: 18, onTap: () => _removeTarget(i)),
                             ],
-                          ),
+                          ],
                         ),
+                      ),
+                    Text(
+                      'The highest take profit is the exit and drives planned R:R.',
+                      style: context.sans(size: 11, weight: FontWeight.w500, color: p.muted, height: 1.4),
+                    ),
                     if (entry != null && exit != null && exit > 0) ...[
                       const SizedBox(height: 4),
                       Row(

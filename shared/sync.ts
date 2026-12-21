@@ -483,7 +483,7 @@ export interface PairInvite {
   sid: string;
   token: string;
   exp: number;
-  /** Legacy or browser-preview LAN hosts. New QR invites leave this empty and use the UDP probe. */
+  /** LAN hosts (`ip:port`) or `preview` for the browser preview. New QR invites carry the host's LAN addresses. */
   hosts: string[];
   fp: string;
   relay?: string;

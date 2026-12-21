@@ -118,8 +118,12 @@ export interface VaultApi {
   onSyncState(listener: (state: SyncState) => void): () => void;
   /** Subscribes to reminders fired by the main process; returns the unsubscribe function. */
   onReminderFired(listener: (event: ReminderFiredEvent) => void): () => void;
+  /** Fires whenever the app shows a system notification, so the UI can play its sound. */
+  onNotificationSound(listener: () => void): () => void;
   /** Shows a test reminder notification through the real alert path. */
   showTestReminder(): Promise<{ ok: boolean; error?: string }>;
   /** Loads the built-in sample vault (December 2026, 3 strategies, 6 stocks). */
   loadDemoData(): Promise<VaultTransferResult>;
+  /** Deletes every vault document, screenshot and preference on this device. */
+  deleteAllData(): Promise<VaultTransferResult>;
 }

@@ -122,7 +122,13 @@ function draftFrom(trade: Trade | null): Draft {
     stopLoss: trade.stopLoss != null ? String(trade.stopLoss) : '',
     rrRisk,
     rrReward,
-    takeProfits: trade.takeProfits?.length ? trade.takeProfits.map((value) => String(value)) : [''],
+    // Older tickets only stored an exit price. Keep it as the first target so
+    // editing an old trade never loses its take profit.
+    takeProfits: trade.takeProfits?.length
+      ? trade.takeProfits.map((value) => String(value))
+      : trade.exitPrice > 0
+        ? [String(trade.exitPrice)]
+        : [''],
     shares: trade.shares != null ? String(trade.shares) : '',
     entryTime: trade.entryTime ?? '',
     exitTime: trade.exitTime ?? '',

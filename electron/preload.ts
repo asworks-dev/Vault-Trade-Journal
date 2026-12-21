@@ -43,8 +43,14 @@ const api: VaultApi = {
     ipcRenderer.on('vt:reminder:fired', handler);
     return () => ipcRenderer.removeListener('vt:reminder:fired', handler);
   },
+  onNotificationSound: (listener: () => void) => {
+    const handler = () => listener();
+    ipcRenderer.on('vt:notification:sound', handler);
+    return () => ipcRenderer.removeListener('vt:notification:sound', handler);
+  },
   showTestReminder: () => ipcRenderer.invoke('vt:reminder:test'),
   loadDemoData: () => ipcRenderer.invoke('vt:demo:load'),
+  deleteAllData: () => ipcRenderer.invoke('vt:vault:delete-all'),
 };
 
 contextBridge.exposeInMainWorld('vaultTrade', api);
