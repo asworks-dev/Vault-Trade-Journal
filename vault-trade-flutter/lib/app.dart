@@ -20,7 +20,11 @@ import 'widgets/toast.dart';
 const double kAppFrameMaxWidth = 600;
 
 class VaultTradeApp extends StatefulWidget {
-  const VaultTradeApp({super.key, this.backend, this.notifications});
+  const VaultTradeApp({super.key, this.backend, this.notifications, this.controller});
+
+  /// Injectable controller that is already initialized (used by `main` so the
+  /// first frame has the saved theme). Tests leave this null.
+  final VaultController? controller;
 
   /// Injectable backend for tests. Production uses the platform default.
   final VaultBackend? backend;
@@ -44,12 +48,13 @@ class _VaultTradeAppState extends State<VaultTradeApp> {
     super.initState();
     _routeDepth = ValueNotifier<int>(0);
     _routeObserver = _RouteDepthObserver(_routeDepth);
-    _controller = VaultController(
-      widget.backend ?? createVaultBackend(),
-      notifications: widget.notifications,
-    );
+    _controller = widget.controller ??
+        VaultController(
+          widget.backend ?? createVaultBackend(),
+          notifications: widget.notifications,
+        );
     _controller.addListener(_onControllerChanged);
-    _controller.init();
+    if (widget.controller == null) _controller.init();
     // A sync invite opened from the phone camera (vaulttrade://pair?…) lands here.
     DeepLinkService.instance.listen(_openInvite);
     WidgetsBinding.instance.addPostFrameCallback((_) async {
@@ -97,16 +102,17 @@ class _VaultTradeAppState extends State<VaultTradeApp> {
     return ListenableBuilder(
       listenable: _controller,
       builder: (context, _) {
-        final palette = _controller.loading || _controller.bootError != null
-            ? VaultPalette.light
-            : VaultPalette.of(_controller.settings.isDark);
+        // Until the saved settings are known, paint the same dark Obsidian
+        // color as the native launch splash. Never show a light frame first.
+        final preboot = _controller.loading || _controller.bootError != null;
+        final palette = preboot ? VaultPalette.dark : VaultPalette.of(_controller.settings.isDark);
         return MaterialApp(
           title: kAppName,
           navigatorKey: _navigatorKey,
           debugShowCheckedModeBanner: false,
           theme: buildVaultTheme(VaultPalette.light),
           darkTheme: buildVaultTheme(VaultPalette.dark),
-          themeMode: _controller.settings.isDark ? ThemeMode.dark : ThemeMode.light,
+          themeMode: preboot || _controller.settings.isDark ? ThemeMode.dark : ThemeMode.light,
           themeAnimationDuration: const Duration(milliseconds: 200),
           navigatorObservers: [_routeObserver],
           builder: (context, child) {

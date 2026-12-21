@@ -12,7 +12,9 @@
          running.
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
-    <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+    <style name="NormalTheme" parent="@android:style/Theme.Black.NoTitleBar">
+        <!-- Same Obsidian color as the launch splash, so the window behind the
+             Flutter UI never flashes white while the engine initializes. -->
+        <item name="android:windowBackground">@color/launch_background</item>
     </style>
 </resources>
