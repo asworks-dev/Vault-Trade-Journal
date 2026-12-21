@@ -214,6 +214,21 @@ const TradeForm = forwardRef<TradeFormHandle, {
     if (saved) actions.notify(`${cleanSymbol} saved to your symbols.`, 'success');
   };
 
+  const removeSymbols = async (symbols: string[]) => {
+    const drop = new Set(symbols);
+    const next = settings.savedSymbols.filter((symbol) => !drop.has(symbol));
+    if (next.length === settings.savedSymbols.length) return;
+    const saved = await actions.updateSettings({ savedSymbols: next });
+    if (saved) {
+      actions.notify(
+        symbols.length === 1
+          ? `${symbols[0]} removed from saved symbols.`
+          : `${symbols.length} symbols removed from saved symbols.`,
+        'success',
+      );
+    }
+  };
+
   const autoRr = useMemo(
     () =>
       calculateRr({
@@ -569,14 +584,20 @@ const TradeForm = forwardRef<TradeFormHandle, {
               <Select<string>
                 className="symbol-select"
                 size="md"
+                iconOnly
                 value={draft.symbol}
                 options={pickableSymbols.map((symbol) => ({ value: symbol, label: symbol }))}
                 onChange={(symbol) => set({ symbol })}
-                placeholder={draft.symbol || 'Saved'}
-                ariaLabel="Saved symbols"
+                onRemove={(symbols) => removeSymbols(symbols)}
+                removeHint="Click and hold a symbol to remove it."
+                ariaLabel={
+                  pickableSymbols.length
+                    ? `Saved symbols, ${pickableSymbols.length} saved`
+                    : 'Saved symbols, none saved yet'
+                }
                 title={
                   pickableSymbols.length
-                    ? 'Pick a saved symbol'
+                    ? `Pick a saved symbol (${pickableSymbols.length} saved)`
                     : 'Save a symbol first, then pick it here'
                 }
                 disabled={!pickableSymbols.length}

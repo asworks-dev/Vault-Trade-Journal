@@ -2,6 +2,7 @@
 // Copyright (c) 2026 AS Works.
 // Licensed under the GNU General Public License v3.0 only. See LICENSE.
 // Made by AS Works.
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
@@ -338,7 +339,7 @@ void main() {
       final watch = makeWatch().copyWith(screenshots: const ['vt-media://screenshots/w-setup.png']);
       final files = await buildVaultBackup(
         journal: JournalData(trades: [trade], updatedAt: '2026-12-19T10:00:00.000Z'),
-        settings: const Settings(theme: 'dark', currency: 'EUR', watchlist: true),
+        settings: const Settings(theme: 'dark', currency: 'EUR', watchlist: true, savedSymbols: ['AAPL', 'NVDA']),
         strategies: [strategy],
         watchlist: [watch],
         readScreenshot: (url) async => shotBytes,
@@ -353,6 +354,7 @@ void main() {
       expect(parsed.vault!.strategies!.single.name, 'Breakout');
       expect(parsed.vault!.watchlist!.single.symbol, 'NVDA');
       expect(parsed.vault!.settings!.currency, 'EUR');
+      expect(parsed.vault!.settings!.savedSymbols, ['AAPL', 'NVDA']);
       expect(parsed.vault!.media.length, 3);
 
       final stored = <String, Uint8List>{};
@@ -371,6 +373,7 @@ void main() {
       expect(merged.addedStrategies, 1);
       expect(merged.addedWatchlist, 1);
       expect(merged.settingsRestored, isTrue);
+      expect(merged.settings.savedSymbols, ['AAPL', 'NVDA']);
       expect(merged.journal.trades.single.screenshots!.single, startsWith('vt-media://screenshots/'));
       expect(stored.length, 3);
     });
@@ -584,6 +587,7 @@ void main() {
         trades: [makeTrade(id: 'alice_trade', symbol: 'AAPL', screenshots: const ['vt-media://screenshots/alice-setup.png'])],
         strategies: [makeStrategy(id: 'alice_strat', name: 'Gap and go')],
         watchlist: [makeWatch(id: 'alice_watch', symbol: 'TSLA', reminderOn: false)],
+        settings: const Settings(savedSymbols: ['AAPL', 'NVDA']),
         screenshots: {'vt-media://screenshots/alice-setup.png': aliceShot},
       );
       Map<String, Uint8List> bobStagedDocs = {};
@@ -642,6 +646,8 @@ void main() {
       expect(aliceIncomingDocs.keys, contains('journal'));
       expect(aliceIncomingMedia['bob-setup.png'], bobShot);
       expect(bobStagedDocs.keys, containsAll(['journal', 'strategies', 'watchlist', 'settings']));
+      final pushedSettings = safeSettings(jsonDecode(utf8.decode(bobStagedDocs['settings']!)));
+      expect(pushedSettings!.savedSymbols, ['AAPL', 'NVDA']);
       expect(bobRemoteManifest!.device.id, aliceDevice.id);
       expect(bobStagedMedia['alice-setup.png'], aliceShot);
       expect(bobRemoteManifest!.media.single.name, 'alice-setup.png');
@@ -662,6 +668,20 @@ void main() {
       expect(merged.addedWatchlist, 1);
       expect(merged.journal.trades.map((t) => t.id), containsAll(['bob_trade', 'alice_trade']));
       expect(merged.settings.currency, 'USD'); // settings come from the merged remote doc
+      expect(merged.settings.savedSymbols, ['AAPL', 'NVDA']); // saved symbols travel with sync settings
+    });
+
+    test('sync leaves settings out of the manifest when Include settings is off', () async {
+      const device = DeviceInfo(id: 'dev_tablet', name: 'Tablet', platform: 'android');
+      final local = await snapshotFor(
+        device: device,
+        updatedAt: '2026-12-19T10:00:00.000Z',
+        trades: [makeTrade(id: 't1')],
+        settings: const Settings(savedSymbols: ['AAPL']),
+        syncSettings: false,
+      );
+      expect(local.snapshot.docs.keys, contains('settings'));
+      expect(local.manifest.docs.keys, isNot(contains('settings')));
     });
 
     test('asks per section on real conflicts and mirrors the choice to the responder', () async {
