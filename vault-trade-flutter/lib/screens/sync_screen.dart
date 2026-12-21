@@ -138,7 +138,7 @@ class _SyncScreenState extends State<SyncScreen> {
                                   const SizedBox(width: 5),
                                   Flexible(
                                     child: Text(
-                                      'End-to-end encrypted · no cloud or account in the middle',
+                                      'End-to-end encrypted · no account, nothing stored',
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
                                       style: context.sans(size: 11, weight: FontWeight.w600, color: p.muted),
@@ -170,7 +170,7 @@ class _SyncScreenState extends State<SyncScreen> {
           icon: Icons.wifi_tethering_rounded,
           eyebrow: 'SAME WI-FI, DIRECT',
           title: 'Sync nearby',
-          body: 'Both phones find each other on the local network. Select the same device on both screens and the vaults merge with end-to-end encryption.',
+          body: 'Both devices find each other on the local network. Select the same device on both screens and the vaults merge with end-to-end encryption.',
           bullets: const [
             'Nothing leaves your Wi-Fi network.',
             'Data on only one device transfers automatically. If both devices changed a section, you choose which side to keep.',
@@ -264,13 +264,13 @@ class _SyncScreenState extends State<SyncScreen> {
         ),
       _ModeIntro(
         icon: Icons.qr_code_2_rounded,
-        eyebrow: 'PAIR TWO PHONES',
+        eyebrow: 'PAIR TWO DEVICES',
         title: 'Show a QR',
-        body: 'Turn this phone into the host. The other phone scans the code, you confirm it, and both vaults sync. The host is the source of truth for settings.',
+        body: 'Turn this device into the host. The other device scans the code, you confirm it, and both vaults sync. The host is the source of truth for settings.',
         bullets: const [
           'The invite is valid for 5 minutes and can be used once.',
-          'Both phones show the same 6-character safety code before data moves.',
-          'Works over the local network, or a relay if your build has one configured.',
+          'Both devices show the same 6-character safety code before data moves.',
+          'Works on the local network and across networks (Wi-Fi or mobile data) through an encrypted relay.',
         ],
         buttonLabel: 'Create QR invite',
         onStart: () => engine.startQrHost(syncSettings: true),
@@ -298,7 +298,7 @@ class _SyncScreenState extends State<SyncScreen> {
                     children: [
                       Text('Scan a QR', style: context.sans(size: 15.5, weight: FontWeight.w800, letterSpacing: -0.2)),
                       const SizedBox(height: 3),
-                      Text('Join another phone that is showing its invite.', style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted, height: 1.35)),
+                      Text('Join another device that is showing its invite.', style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted, height: 1.35)),
                     ],
                   ),
                 ),
@@ -533,7 +533,7 @@ class _DiscoveryCard extends StatelessWidget {
                 Text('No other Vault Trade device yet', style: context.sans(size: 14.5, weight: FontWeight.w800)),
                 const SizedBox(height: 5),
                 Text(
-                  'Keep Vault Trade open on the other phone, join the same Wi-Fi, and make sure the network allows local device discovery.',
+                  'Keep Vault Trade open on the other device, join the same Wi-Fi, or use the QR code tab from different networks.',
                   textAlign: TextAlign.center,
                   style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted, height: 1.48),
                 ),
@@ -646,7 +646,7 @@ class _TransferCard extends StatelessWidget {
                   children: [
                     Text('Syncing with ${state.peerName ?? 'device'}', style: context.sans(size: 15, weight: FontWeight.w800)),
                     const SizedBox(height: 2),
-                    Text(state.isTransferring ? 'Keep both phones open and on the same screen.' : (state.message ?? 'Preparing…'), style: context.sans(size: 11.5, weight: FontWeight.w500, color: p.muted, height: 1.35)),
+                    Text(state.isTransferring ? 'Keep both devices open and on the same screen.' : (state.message ?? 'Preparing…'), style: context.sans(size: 11.5, weight: FontWeight.w500, color: p.muted, height: 1.35)),
                   ],
                 ),
               ),
@@ -884,7 +884,7 @@ class _ConfirmGuestCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'Accepting shares this vault with ${state.peerName}. Your settings win, and this phone applies the merge rules to trades, playbook, watchlist and screenshots.',
+            'Accepting shares this vault with ${state.peerName}. Your settings win, and this device applies the merge rules to trades, playbook, watchlist and screenshots.',
             style: context.sans(size: 12.5, weight: FontWeight.w500, color: p.inkDim, height: 1.5),
           ),
           if (remaining != null) ...[
@@ -965,7 +965,7 @@ class _QrHostCard extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 12),
-              Text('Open Vault Trade on the other phone, go to Settings → Sync → QR code, and scan this code.', textAlign: TextAlign.center, style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted, height: 1.42)),
+              Text('On the other device, open Vault Trade, open Sync, choose the QR code tab and scan this code.', textAlign: TextAlign.center, style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted, height: 1.42)),
               const SizedBox(height: 10),
               ClipRRect(
                 borderRadius: BorderRadius.circular(99),
@@ -1032,7 +1032,7 @@ class _GuestWaitCard extends StatelessWidget {
                   children: [
                     Text(state.phase == 'awaiting-host' ? 'Waiting for ${state.peerName ?? 'the host'} to confirm…' : 'Connecting to the host…', style: context.sans(size: 15, weight: FontWeight.w800, height: 1.3)),
                     const SizedBox(height: 2),
-                    Text('Ask the other phone to accept the request.', style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted)),
+                    Text('Ask the other device to accept the request.', style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted)),
                   ],
                 ),
               ),

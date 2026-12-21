@@ -14,6 +14,7 @@ import '../logic/sync_protocol.dart';
 import '../logic/sync_uri.dart';
 import '../models/models.dart';
 import 'sync_engine.dart';
+import 'sync_mqtt.dart';
 import 'sync_types.dart';
 
 SyncEngine createSyncEngine({
@@ -76,6 +77,7 @@ class IoSyncEngine extends SyncEngine {
   SyncResponder? _responder;
   SyncApplied? _responderApplied;
   SyncChannel? _guestChannel;
+  final List<MqttHostLink> _mqttLinks = [];
   String? _selectedId;
   final Set<String> _incomingWants = {};
   final Map<String, SyncPeerInfo> _peers = {};
@@ -139,6 +141,18 @@ class IoSyncEngine extends SyncEngine {
     _sessionCipher = null;
     _responder = null;
     _responderApplied = null;
+    for (final link in _mqttLinks) {
+      try {
+        link.close();
+      } catch (_) {}
+    }
+    _mqttLinks.clear();
+    final guestChannel = _guestChannel;
+    if (guestChannel is MqttGuestChannel) {
+      try {
+        guestChannel.close();
+      } catch (_) {}
+    }
     _guestChannel = null;
     _selectedId = null;
     _incomingWants.clear();
@@ -665,6 +679,31 @@ class IoSyncEngine extends SyncEngine {
           relayForQr = null;
         }
       }
+      final hostSid = _sid!;
+      final brokers = <String>[];
+      final started = await Future.wait(kMqttBrokers.map((broker) async {
+        final link = await MqttHostLink.start(broker, hostSid, (envelope) async {
+          try {
+            return await _handleEnvelope(envelope);
+          } catch (_) {
+            return null;
+          }
+        });
+        return (broker: broker, link: link);
+      }));
+      for (final item in started) {
+        final link = item.link;
+        if (link == null) continue;
+        if (_mode != 'qr' || _sid != hostSid) {
+          link.close();
+          continue;
+        }
+        _mqttLinks.add(link);
+        brokers.add(item.broker.key);
+      }
+      if (hosts.isEmpty && brokers.isEmpty && relayForQr == null) {
+        throw SyncRpcError('No network connection was found. Connect to Wi-Fi or the internet, then try again.');
+      }
       final qrPayload = buildPairUri(PairInvite(
         sid: _sid!,
         token: _token!,
@@ -672,6 +711,7 @@ class IoSyncEngine extends SyncEngine {
         hosts: hosts,
         fp: fp,
         relay: relayForQr,
+        brokers: brokers,
       ));
       _emit(_state.copyWith(
         phase: 'waiting',
@@ -698,7 +738,7 @@ class IoSyncEngine extends SyncEngine {
         }
       }
     } catch (_) {}
-    if (hosts.isEmpty) hosts.add('127.0.0.1:$port');
+
     return hosts.take(8).toList();
   }
 
@@ -845,7 +885,7 @@ class IoSyncEngine extends SyncEngine {
       _fail(expired);
       return;
     }
-    if (!invite.hosts.any((h) => h != 'preview')) {
+    if (!invite.hosts.any((h) => h != 'preview') && invite.brokers.isEmpty && invite.relay == null) {
       _fail('This invite belongs to the browser preview. Use the installed app to sync.');
       return;
     }
@@ -876,6 +916,7 @@ class IoSyncEngine extends SyncEngine {
   Future<void> _continueGuest(PairInvite invite) async {
     try {
       SyncChannel? channel;
+      var joined = false;
       if (invite.relay != null && invite.relay!.isNotEmpty) {
         try {
           final auth = sha256HexText(invite.token);
@@ -892,34 +933,35 @@ class IoSyncEngine extends SyncEngine {
           channel = null;
         }
       }
-      if (channel != null) {
-        await channel.call('t', 'join', {'device': device.toJson(), 'pub': _keyPair!.publicKey, 'exp': invite.exp});
-      } else {
-        Object? lastError;
-        for (final host in invite.hosts.where((h) => h != 'preview')) {
-          final candidate = _HttpSyncChannel(
-            engine: this,
-            baseUrl: 'http://$host',
-            sid: invite.sid,
-            tokenCipher: _tokenCipher,
-            sessionCipher: () => _sessionCipher,
-            retryManifest: false,
-          );
-          try {
-            await candidate.call('t', 'join', {'device': device.toJson(), 'pub': _keyPair!.publicKey, 'exp': invite.exp});
-            channel = candidate;
-            break;
-          } catch (error) {
-            lastError = error;
-          }
-        }
-        if (channel == null) {
-          throw SyncRpcError(lastError != null
-              ? _messageOf(lastError)
-              : 'Could not reach the host device. Check that both devices are online.');
+      if (channel == null) {
+        final directHosts = invite.hosts.where((h) => h != 'preview').toList();
+        if (directHosts.isNotEmpty) {
+          channel = await _joinDirect(invite, directHosts);
+          joined = channel != null;
         }
       }
+      if (channel == null && invite.brokers.isNotEmpty) {
+        for (final key in invite.brokers) {
+          final broker = findMqttBroker(key);
+          if (broker == null) continue;
+          try {
+            channel = await MqttGuestChannel.connect(broker, invite.sid, _tokenCipher, () => _sessionCipher);
+            break;
+          } catch (_) {
+            channel = null;
+          }
+        }
+      }
+      if (channel == null) {
+        throw SyncRpcError(
+          'Could not reach the other device. Keep Vault Trade open on both devices, check that both have internet, then start a new QR invite.',
+        );
+      }
       _guestChannel = channel;
+      if (!joined) {
+        await channel.call('t', 'join', {'device': device.toJson(), 'pub': _keyPair!.publicKey, 'exp': invite.exp});
+      }
+      if (!identical(_guestChannel, channel)) return;
       if (_state.phase == 'connecting') {
         _emit(_state.copyWith(phase: 'awaiting-host', message: 'Waiting for the host device to confirm…'));
       }
@@ -968,8 +1010,49 @@ class IoSyncEngine extends SyncEngine {
         throw SyncRpcError('The host sent an unexpected reply.');
       }
     } catch (error) {
-      _fail(_messageOf(error));
+      _fail(_describeSyncError(error));
     }
+  }
+
+  /// Tries every direct LAN address in parallel with a short timeout.
+  Future<SyncChannel?> _joinDirect(PairInvite invite, List<String> directHosts) {
+    final keyPair = _keyPair;
+    if (keyPair == null) return Future.value(null);
+    final completer = Completer<SyncChannel?>();
+    var pending = directHosts.length;
+    var settled = false;
+    void finish(SyncChannel? channel) {
+      if (settled) return;
+      settled = true;
+      completer.complete(channel);
+    }
+
+    for (final host in directHosts) {
+      final candidate = _HttpSyncChannel(
+        engine: this,
+        baseUrl: 'http://$host',
+        sid: invite.sid,
+        tokenCipher: _tokenCipher,
+        sessionCipher: () => _sessionCipher,
+        retryManifest: false,
+      );
+      final attempt = candidate.call('t', 'join', {'device': device.toJson(), 'pub': keyPair.publicKey, 'exp': invite.exp});
+      final timer = Timer(const Duration(milliseconds: 4000), () {
+        if (settled) return;
+        pending--;
+        if (pending <= 0) finish(null);
+      });
+      attempt.then((_) {
+        timer.cancel();
+        finish(candidate);
+      }, onError: (_) {
+        timer.cancel();
+        if (settled) return;
+        pending--;
+        if (pending <= 0) finish(null);
+      });
+    }
+    return completer.future;
   }
 
   Future<void> _acceptConfirm(Object? rawConfirm, PairInvite invite, SyncChannel channel) async {
@@ -1366,4 +1449,19 @@ String _formatHost(String host) => host.contains(':') && !host.startsWith('[') ?
 String _messageOf(Object error) {
   final text = error is SyncRpcError ? error.message : error.toString();
   return text.replaceFirst(RegExp(r'^Exception: '), '').replaceFirst(RegExp(r'^Bad state: '), '');
+}
+
+final RegExp _networkErrorRe = RegExp(
+  r'ECONNREFUSED|ECONNRESET|EHOSTUNREACH|ENETUNREACH|ETIMEDOUT|ENOTFOUND|EAI_AGAIN|SocketException|ClientException|HandshakeException|timed out|timeout|did not answer|TLS|certificate|reachable|relay connection',
+  caseSensitive: false,
+);
+
+/// Maps raw socket and relay failures to a message a trader can act on.
+String _describeSyncError(Object error) {
+  if (error is SyncRpcError) return error.message;
+  final message = _messageOf(error);
+  if (_networkErrorRe.hasMatch(message)) {
+    return 'Could not reach the other device. Keep Vault Trade open on both devices, check that both have internet, then start a new QR invite.';
+  }
+  return message;
 }

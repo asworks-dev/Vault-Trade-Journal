@@ -484,6 +484,7 @@ void main() {
         hosts: const ['192.168.1.20:47823', '[fe80::1]:47823'],
         fp: 'abcdef0123456789',
         relay: 'https://relay.example/',
+        brokers: const ['emqx', 'hivemq'],
       );
       final uri = buildPairUri(invite);
       expect(uri, startsWith('vaulttrade://pair?'));
@@ -493,10 +494,34 @@ void main() {
       expect(parsed.invite!.token, invite.token);
       expect(parsed.invite!.hosts, invite.hosts);
       expect(parsed.invite!.relay, 'https://relay.example');
+      expect(parsed.invite!.brokers, ['emqx', 'hivemq']);
       expect(validatePairInvite(parsed.invite!, future - 60000), isNull);
       expect(validatePairInvite(parsed.invite!, future + 1), isNotNull);
       expect(parsePairUri('https://example.com').error, isNotNull);
       expect(parsePairUri('vaulttrade://pair?sid=abc').error, isNotNull);
+    });
+
+    test('accepts a cross-network invite without LAN hosts and rejects unknown brokers', () {
+      final future = DateTime.now().millisecondsSinceEpoch + 60000;
+      const base = 'vaulttrade://pair?sid=session_compat_0001'
+          '&tok=compat_token_0123456789abcdefghijklmnop'
+          '&exp=1900000000000';
+      final brokerOnly = buildPairUri(PairInvite(
+        sid: 'session_compat_0001',
+        token: 'compat_token_0123456789abcdefghijklmnop',
+        exp: future,
+        hosts: const [],
+        fp: 'abcdef0123456789',
+        brokers: const ['emqx'],
+      ));
+      final parsed = parsePairUri(brokerOnly);
+      expect(parsed.error, isNull);
+      expect(parsed.invite!.hosts, isEmpty);
+      expect(parsed.invite!.brokers, ['emqx']);
+      expect(parsePairUri('$base&h=&fp=abcdef0123456789&m=emqx%2Cemqx').error, isNotNull);
+      expect(parsePairUri('$base&h=&fp=abcdef0123456789&m=evil').error, isNotNull);
+      expect(parsePairUri('$base&h=&fp=abcdef0123456789&m=').error, isNotNull);
+      expect(parsePairUri('$base&h=&fp=abcdef0123456789').error, isNotNull);
     });
   });
 

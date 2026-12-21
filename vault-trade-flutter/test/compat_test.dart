@@ -101,6 +101,20 @@ void main() {
       expect(invite.hosts, ['192.168.1.20:47824', '192.168.1.20:47825']);
       expect(invite.fp, 'c3639cdf3f065703a82ce48afff702a5');
       expect(invite.relay, isNull);
+      expect(invite.brokers, isEmpty);
+    });
+
+    test('parses a URLSearchParams invite with built-in brokers and no LAN host', () {
+      const raw = 'vaulttrade://pair?sid=session_compat_0001'
+          '&tok=compat_token_0123456789abcdefghijklmnop'
+          '&exp=1900000000000'
+          '&h='
+          '&fp=c3639cdf3f065703a82ce48afff702a5'
+          '&m=emqx%2Chivemq';
+      final parsed = parsePairUri(raw);
+      expect(parsed.error, isNull);
+      expect(parsed.invite!.hosts, isEmpty);
+      expect(parsed.invite!.brokers, ['emqx', 'hivemq']);
     });
 
     test('builds a URI that round-trips and matches desktop field order', () {

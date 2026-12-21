@@ -26,6 +26,9 @@ import { isBase64Url, sha256Hex } from './syncCrypto';
 export const SYNC_FORMAT = 'vault-trade.sync';
 export const SYNC_VERSION = 1;
 export const SYNC_URI_PREFIX = 'vaulttrade://pair';
+/** Public MQTT relays built into the apps for QR sync across networks. */
+export const SYNC_BROKER_KEYS = ['emqx', 'hivemq'] as const;
+export type SyncBrokerKey = (typeof SYNC_BROKER_KEYS)[number];
 
 export const SYNC_LIMITS = {
   journalJson: 32 * 1024 * 1024,
@@ -483,6 +486,7 @@ export interface PairInvite {
   hosts: string[];
   fp: string;
   relay?: string;
+  brokers?: SyncBrokerKey[];
 }
 
 export function buildPairUri(invite: PairInvite): string {
@@ -493,6 +497,7 @@ export function buildPairUri(invite: PairInvite): string {
   params.set('h', invite.hosts.join(','));
   params.set('fp', invite.fp);
   if (invite.relay) params.set('r', invite.relay);
+  if (invite.brokers?.length) params.set('m', invite.brokers.join(','));
   return `${SYNC_URI_PREFIX}?${params.toString()}`;
 }
 
@@ -526,7 +531,7 @@ export function parsePairUri(raw: string): { invite: PairInvite } | { error: str
   ) {
     return { error: 'That is not a Vault Trade invite.' };
   }
-  const allowed = new Set(['sid', 'tok', 'exp', 'h', 'fp', 'r']);
+  const allowed = new Set(['sid', 'tok', 'exp', 'h', 'fp', 'r', 'm']);
   for (const key of url.searchParams.keys()) {
     if (!allowed.has(key)) return { error: 'That invite has unknown fields.' };
   }
@@ -536,6 +541,7 @@ export function parsePairUri(raw: string): { invite: PairInvite } | { error: str
   const hostText = url.searchParams.get('h') ?? '';
   const fp = (url.searchParams.get('fp') ?? '').toLowerCase();
   const relay = url.searchParams.get('r') ?? undefined;
+  const brokerText = url.searchParams.get('m');
   if (!isBase64Url(sid, 16, 64) || !isBase64Url(token, 32, 128)) {
     return { error: 'That invite is missing its session or token.' };
   }
@@ -543,8 +549,18 @@ export function parsePairUri(raw: string): { invite: PairInvite } | { error: str
   const exp = Number(expText);
   if (!Number.isSafeInteger(exp)) return { error: 'That invite has an invalid expiry.' };
   const hosts = hostText.split(',').filter(Boolean);
-  if (!hosts.length || hosts.length > 8 || !hosts.every(validHostEntry)) {
+  if (hosts.length > 8 || !hosts.every(validHostEntry)) {
     return { error: 'That invite has an invalid address.' };
+  }
+  const brokers: SyncBrokerKey[] = [];
+  if (brokerText !== null) {
+    for (const key of brokerText.split(',').filter(Boolean)) {
+      if (!(SYNC_BROKER_KEYS as readonly string[]).includes(key) || brokers.includes(key as SyncBrokerKey)) {
+        return { error: 'That invite has an invalid relay.' };
+      }
+      brokers.push(key as SyncBrokerKey);
+    }
+    if (!brokers.length) return { error: 'That invite has an invalid relay.' };
   }
   if (!/^[a-f0-9]{16,64}$/.test(fp)) return { error: 'That invite has an invalid key fingerprint.' };
   if (relay !== undefined) {
@@ -563,7 +579,20 @@ export function parsePairUri(raw: string): { invite: PairInvite } | { error: str
       return { error: 'That invite has an invalid relay address.' };
     }
   }
-  return { invite: { sid, token, exp, hosts, fp, ...(relay ? { relay: relay.replace(/\/+$/, '') } : {}) } };
+  if (!hosts.length && !brokers.length && !relay) {
+    return { error: 'That invite has an invalid address.' };
+  }
+  return {
+    invite: {
+      sid,
+      token,
+      exp,
+      hosts,
+      fp,
+      ...(relay ? { relay: relay.replace(/\/+$/, '') } : {}),
+      ...(brokers.length ? { brokers } : {}),
+    },
+  };
 }
 
 export function validatePairInvite(invite: PairInvite, now = Date.now()): string | null {

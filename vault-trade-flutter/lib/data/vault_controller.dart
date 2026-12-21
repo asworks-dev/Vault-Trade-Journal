@@ -658,6 +658,7 @@ class VaultController extends ChangeNotifier implements SyncContext {
         strategies: _strategies,
         watchlist: _watchlist,
       );
+      if (result.canceled) return;
       showToast(result.message, tone: result.ok ? 'success' : 'error');
     } catch (error) {
       showToast('Export failed: $error', tone: 'error');
