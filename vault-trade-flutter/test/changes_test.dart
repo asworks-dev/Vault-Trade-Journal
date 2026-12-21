@@ -271,9 +271,9 @@ void main() {
     await tester.tap(find.byIcon(Icons.settings_rounded));
     await tester.pumpAndSettle();
     final scrollable = find.byType(Scrollable).first;
-    await tester.scrollUntilVisible(find.text('Start fresh'), 250, scrollable: scrollable);
+    await tester.scrollUntilVisible(find.text('START FRESH'), 250, scrollable: scrollable);
     await tester.pumpAndSettle();
-    expect(find.text('Start fresh'), findsOneWidget);
+    expect(find.text('START FRESH'), findsOneWidget);
     await tester.scrollUntilVisible(find.text('Delete all data'), 100, scrollable: scrollable);
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete all data'));

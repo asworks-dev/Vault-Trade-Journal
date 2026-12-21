@@ -383,214 +383,155 @@ class SettingsScreen extends StatelessWidget {
               ),
               Expanded(
                 child: ListView(
-                  padding: const EdgeInsets.only(top: 20, bottom: 36),
+                  padding: const EdgeInsets.only(top: 6, bottom: 40),
                   children: [
                     // 1. Appearance.
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const _SecHead('Appearance', sub: 'Desktop palette tuned for mobile legibility'),
-                          Row(
-                            children: [
-                              Expanded(child: _ThemeOption(label: 'Daylight', sub: 'Clean slate', dark: false, selected: !isDark, onTap: () => controller.setTheme('light'))),
-                              const SizedBox(width: 10),
-                              Expanded(child: _ThemeOption(label: 'Obsidian', sub: 'Deep OLED ink', dark: true, selected: isDark, onTap: () => controller.setTheme('dark'))),
-                            ],
-                          ),
-                        ],
-                      ),
+                    _Group(
+                      title: 'Appearance',
+                      sub: 'Desktop palette tuned for mobile legibility',
+                      children: [
+                        _SetCard(
+                          icon: isDark ? Icons.dark_mode_outlined : Icons.light_mode_outlined,
+                          title: 'Appearance',
+                          subtitle: isDark ? 'Dark mode · Obsidian' : 'Light mode · Daylight',
+                          trailing: _ModeToggle(isDark: isDark, onChanged: controller.setTheme),
+                        ),
+                      ],
                     ),
 
                     // 2. Preferences.
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 20),
-                          const _SecHead('Preferences'),
-                          _Ledger(children: [
-                            _SetRow(
-                              icon: Icons.payments_outlined,
-                              title: 'Display currency',
-                              subtitle: '${c.name} · label only, no FX math',
-                              trailing: Text(ccyLabel, style: context.mono(size: 12, weight: FontWeight.w700, color: p.accent)),
-                              onTap: () => _pickCurrency(context),
-                            ),
-                            _SetRow(
-                              icon: Icons.star_outline_rounded,
-                              title: 'Watchlist tab',
-                              subtitle: controller.settings.watchlist ? 'Visible in bottom navigation bar' : 'Hidden · toggle on anytime',
-                              trailing: VaultSwitch(value: controller.settings.watchlist, label: 'Watchlist tab', onChanged: controller.setWatchlistEnabled),
-                            ),
-                            _SetRow(
-                              icon: Icons.notifications_active_outlined,
-                              title: 'Phone reminders',
-                              subtitle: controller.mode == 'preview' ? 'Preview shows in-app alerts only' : 'Send a test notification, or fix permissions',
-                              trailing: controller.mode == 'preview' ? null : Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
-                              onTap: controller.mode == 'preview' ? null : controller.testReminder,
-                            ),
-                          ]),
-                        ],
-                      ),
+                    _Group(
+                      title: 'Preferences',
+                      children: [
+                        _SetCard(
+                          icon: Icons.payments_outlined,
+                          title: 'Display currency',
+                          subtitle: '${c.name} · label only, no FX math',
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(ccyLabel, style: context.mono(size: 12, weight: FontWeight.w700, color: p.accent)),
+                              const SizedBox(width: 2),
+                              const _Chevron(),
+                            ],
+                          ),
+                          onTap: () => _pickCurrency(context),
+                        ),
+                        _SetCard(
+                          icon: Icons.star_outline_rounded,
+                          title: 'Watchlist tab',
+                          subtitle: controller.settings.watchlist ? 'Visible in bottom navigation bar' : 'Hidden · toggle on anytime',
+                          trailing: VaultSwitch(value: controller.settings.watchlist, label: 'Watchlist tab', onChanged: controller.setWatchlistEnabled),
+                        ),
+                        _SetCard(
+                          icon: Icons.notifications_active_outlined,
+                          title: 'Phone reminders',
+                          subtitle: controller.mode == 'preview' ? 'Preview shows in-app alerts only' : 'Send a test notification, or fix permissions',
+                          trailing: controller.mode == 'preview' ? null : const _Chevron(),
+                          onTap: controller.mode == 'preview' ? null : controller.testReminder,
+                        ),
+                      ],
                     ),
 
                     // 3. Backup & Reports.
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 20),
-                          const _SecHead('Backup & Reports', sub: 'One vault backup, plus PDF reports for analysis, strategies & watchlist'),
-                          _Ledger(children: [
-                            _SetRow(
-                              icon: Icons.backup_outlined,
-                              title: 'Backup',
-                              subtitle: '${controller.trades.length} trades · ${controller.strategies.length} strategies · ${controller.watchlist.length} stocks · export, import & sample data',
-                              trailing: controller.exporting || controller.importing
-                                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                                  : Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
-                              onTap: controller.exporting || controller.importing ? null : () => _openBackup(context),
-                            ),
-                            _SetRow(
-                              icon: Icons.file_download_outlined,
-                              title: 'Share all-time analysis as PDF',
-                              subtitle: 'Full-history analysis report',
-                              trailing: controller.pdfBusy
-                                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                                  : Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
-                              onTap: controller.pdfBusy ? null : () => controller.shareAnalysisPdf(AnalysisRange.all),
-                            ),
-                            _SetRow(
-                              icon: Icons.file_download_outlined,
-                              title: 'Share analysis by range',
-                              subtitle: 'Choose all time, 12 months, 90 days or 30 days',
-                              trailing: Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
-                              onTap: controller.pdfBusy ? null : () => _pickAnalysisRange(context),
-                            ),
-                            _SetRow(
-                              icon: Icons.file_download_outlined,
-                              title: 'Share a strategy as PDF',
-                              subtitle: controller.strategies.isEmpty ? 'No strategies in the playbook yet' : 'Pick one of ${controller.strategies.length} strateg${controller.strategies.length == 1 ? 'y' : 'ies'} to export',
-                              trailing: Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
-                              onTap: controller.pdfBusy || controller.strategies.isEmpty ? null : () => _pickStrategyPdf(context),
-                            ),
-                            _SetRow(
-                              icon: Icons.file_download_outlined,
-                              title: 'Share watchlist as PDF',
-                              subtitle: 'Printable prep list without live price tracking',
-                              trailing: Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
-                              onTap: controller.pdfBusy ? null : () => controller.shareWatchlistPdf(),
-                            ),
-                          ]),
-                        ],
-                      ),
+                    _Group(
+                      title: 'Backup & Reports',
+                      sub: 'One vault backup, plus PDF reports for analysis, strategies & watchlist',
+                      children: [
+                        _SetCard(
+                          icon: Icons.backup_outlined,
+                          title: 'Backup',
+                          subtitle: '${controller.trades.length} trades · ${controller.strategies.length} strategies · ${controller.watchlist.length} stocks · export, import & sample data',
+                          trailing: controller.exporting || controller.importing ? const _Busy() : const _Chevron(),
+                          onTap: controller.exporting || controller.importing ? null : () => _openBackup(context),
+                        ),
+                        _SetCard(
+                          icon: Icons.file_download_outlined,
+                          title: 'Share all-time analysis as PDF',
+                          subtitle: 'Full-history analysis report',
+                          trailing: controller.pdfBusy ? const _Busy() : const _Chevron(),
+                          onTap: controller.pdfBusy ? null : () => controller.shareAnalysisPdf(AnalysisRange.all),
+                        ),
+                        _SetCard(
+                          icon: Icons.date_range_rounded,
+                          title: 'Share analysis by range',
+                          subtitle: 'Choose all time, 12 months, 90 days or 30 days',
+                          trailing: const _Chevron(),
+                          onTap: controller.pdfBusy ? null : () => _pickAnalysisRange(context),
+                        ),
+                        _SetCard(
+                          icon: Icons.auto_stories_outlined,
+                          title: 'Share a strategy as PDF',
+                          subtitle: controller.strategies.isEmpty ? 'No strategies in the playbook yet' : 'Pick one of ${controller.strategies.length} strateg${controller.strategies.length == 1 ? 'y' : 'ies'} to export',
+                          trailing: const _Chevron(),
+                          onTap: controller.pdfBusy || controller.strategies.isEmpty ? null : () => _pickStrategyPdf(context),
+                        ),
+                        _SetCard(
+                          icon: Icons.visibility_outlined,
+                          title: 'Share watchlist as PDF',
+                          subtitle: 'Printable prep list without live price tracking',
+                          trailing: const _Chevron(),
+                          onTap: controller.pdfBusy ? null : () => controller.shareWatchlistPdf(),
+                        ),
+                      ],
                     ),
 
-                    // 4. Your Vault (unboxed strip + quiet fact ledger).
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 20),
-                          const _SecHead('Your Vault'),
-                          Container(
-                            decoration: BoxDecoration(border: Border.symmetric(horizontal: BorderSide(color: p.border))),
-                            padding: const EdgeInsets.symmetric(vertical: 12),
-                            child: Row(
-                              children: [
-                                _VaultCell(value: '${controller.trades.length}', label: 'Trades'),
-                                _VaultCell(value: '${controller.strategies.length}', label: 'Strategies'),
-                                _VaultCell(value: '${controller.watchlist.length}', label: 'Watchlist'),
-                                _VaultCell(value: controller.currency, label: 'Currency', last: true),
-                              ],
-                            ),
-                          ),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(0, 12, 0, 2),
-                            child: Column(
-                              children: [
-                                _Fact(label: 'Storage', value: controller.mode == 'preview' ? 'Browser preview storage' : 'On-device local vault'),
-                                _Fact(label: 'Files', value: 'journal · strategies · watchlist · settings', mono: true),
-                                _Fact(label: 'Last saved', value: relativeTime(controller.updatedAt)),
-                                _Fact(label: 'Device', value: '${controller.device.name} · ${controller.device.platform}'),
-                                if (controller.dataDir.isNotEmpty) _Fact(label: 'Folder', value: controller.dataDir, mono: true),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
+                    // 4. Your Vault (stat strip card + fact card).
+                    _Group(
+                      title: 'Your Vault',
+                      children: [
+                        _VaultStrip(controller: controller),
+                        const SizedBox(height: 10),
+                        _FactCard(controller: controller),
+                      ],
                     ),
 
                     // 5. Start fresh.
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 20),
-                          const _SecHead('Start fresh', sub: 'Erase everything on this phone'),
-                          _Ledger(children: [
-                            _SetRow(
-                              icon: Icons.delete_forever_outlined,
-                              title: 'Delete all data',
-                              subtitle: controller.deletingAll
-                                  ? 'Deleting…'
-                                  : 'Remove all trades, strategies, watchlist stocks, screenshots and settings',
-                              danger: true,
-                              trailing: controller.deletingAll
-                                  ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
-                                  : Icon(Icons.chevron_right_rounded, color: p.red, size: 16),
-                              onTap: controller.deletingAll || controller.importing || controller.exporting
-                                  ? null
-                                  : () => _confirmDeleteAll(context),
-                            ),
-                          ]),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(0, 8, 0, 0),
-                            child: Text(
-                              'The journal opens again empty with the default settings. This cannot be undone; export a backup first if you may want your history.',
-                              style: context.sans(size: 11, weight: FontWeight.w500, color: p.muted, height: 1.45),
-                            ),
+                    _Group(
+                      title: 'Start fresh',
+                      sub: 'Erase everything on this phone',
+                      children: [
+                        _SetCard(
+                          icon: Icons.delete_forever_outlined,
+                          title: 'Delete all data',
+                          subtitle: controller.deletingAll ? 'Deleting…' : 'Remove all trades, strategies, watchlist stocks, screenshots and settings',
+                          danger: true,
+                          trailing: controller.deletingAll ? const _Busy() : Icon(Icons.chevron_right_rounded, color: p.red, size: 20),
+                          onTap: controller.deletingAll || controller.importing || controller.exporting ? null : () => _confirmDeleteAll(context),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(4, 10, 4, 0),
+                          child: Text(
+                            'The journal opens again empty with the default settings. This cannot be undone; export a backup first if you may want your history.',
+                            style: context.sans(size: 11, weight: FontWeight.w500, color: p.muted, height: 1.45),
                           ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
 
                     // 6. About.
-                    Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(height: 20),
-                          const _SecHead('About'),
-                          _Ledger(children: [
-                            _SetRow(
-                              icon: Icons.balance_rounded,
-                              title: 'Licence & notices',
-                              subtitle: 'GPL-3.0-only · AS Works · Open-source font notices',
-                              trailing: Icon(Icons.chevron_right_rounded, color: p.faint, size: 16),
-                              onTap: () => _openLicence(context),
-                            ),
-                            _SetRow(
-                              icon: Icons.info_outline_rounded,
-                              title: 'App version',
-                              subtitle: 'Vault Trade Journal · Mobile',
-                              trailing: Text('v${controller.appVersion}', style: context.mono(size: 12, weight: FontWeight.w700, color: p.accent)),
-                            ),
-                          ]),
-                        ],
-                      ),
+                    _Group(
+                      title: 'About',
+                      children: [
+                        _SetCard(
+                          icon: Icons.balance_rounded,
+                          title: 'Licence & notices',
+                          subtitle: 'GPL-3.0-only · AS Works · Open-source font notices',
+                          trailing: const _Chevron(),
+                          onTap: () => _openLicence(context),
+                        ),
+                        _SetCard(
+                          icon: Icons.info_outline_rounded,
+                          title: 'App version',
+                          subtitle: 'Vault Trade Journal · Mobile',
+                          trailing: _PillValue(text: 'v${controller.appVersion}'),
+                        ),
+                      ],
                     ),
 
                     // Colophon.
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(20, 28, 20, 10),
+                      padding: const EdgeInsets.fromLTRB(20, 30, 20, 10),
                       child: Column(
                         children: [
                           const AppLogo(size: 22),
@@ -612,23 +553,40 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
-class _SecHead extends StatelessWidget {
-  const _SecHead(this.title, {this.sub});
+/// Uppercase section label (with an optional quiet sub-line) and a stack of cards.
+class _Group extends StatelessWidget {
+  const _Group({required this.title, this.sub, required this.children});
   final String title;
   final String? sub;
+  final List<Widget> children;
 
   @override
   Widget build(BuildContext context) {
     final p = context.vp;
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.fromLTRB(18, 20, 18, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: context.sans(size: 13, weight: FontWeight.w700, letterSpacing: -0.1, color: p.ink, height: 1.2)),
-          if (sub != null) ...[
-            const SizedBox(height: 3),
-            Text(sub!, style: context.sans(size: 11.5, weight: FontWeight.w500, color: p.muted, height: 1.4)),
+          Padding(
+            padding: const EdgeInsets.only(left: 4, bottom: 10),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title.toUpperCase(),
+                  style: context.sans(size: 10, weight: FontWeight.w800, color: p.muted, letterSpacing: 1.35, height: 1.2),
+                ),
+                if (sub != null) ...[
+                  const SizedBox(height: 3),
+                  Text(sub!, style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.faint, height: 1.4)),
+                ],
+              ],
+            ),
+          ),
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const SizedBox(height: 10),
+            children[i],
           ],
         ],
       ),
@@ -636,31 +594,18 @@ class _SecHead extends StatelessWidget {
   }
 }
 
-/// Calm hairline ledger with top and bottom rules; rows draw their own bottom hairline.
-class _Ledger extends StatelessWidget {
-  const _Ledger({required this.children});
-  final List<Widget> children;
+/// One settings row as a rounded surface card: tinted icon tile, bold title,
+/// uppercase tracked subtitle and a trailing control.
+class _SetCard extends StatelessWidget {
+  const _SetCard({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.trailing,
+    this.onTap,
+    this.danger = false,
+  });
 
-  @override
-  Widget build(BuildContext context) {
-    final p = context.vp;
-    return Container(
-      decoration: BoxDecoration(border: Border(top: BorderSide(color: p.border), bottom: BorderSide(color: p.border))),
-      child: Column(
-        children: [
-          for (var i = 0; i < children.length; i++)
-            Container(
-              decoration: BoxDecoration(border: i == children.length - 1 ? null : Border(bottom: BorderSide(color: p.border))),
-              child: children[i],
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _SetRow extends StatelessWidget {
-  const _SetRow({required this.icon, required this.title, required this.subtitle, this.trailing, this.onTap, this.danger = false});
   final IconData icon;
   final String title;
   final String subtitle;
@@ -671,42 +616,145 @@ class _SetRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final p = context.vp;
-    final content = Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2, vertical: 12),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 34),
-        child: Row(
-          children: [
-            Icon(icon, size: 18, color: danger ? p.red : p.muted),
-            const SizedBox(width: 13),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(title, style: context.sans(size: 13.5, weight: FontWeight.w600, color: danger ? p.red : p.ink, height: 1.3)),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: context.sans(size: 11.5, weight: FontWeight.w500, color: p.muted, height: 1.35)),
-                ],
-              ),
+    final tone = danger ? p.red : p.accent;
+    final row = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(
+              color: danger ? p.redSoft : p.accentSoft,
+              borderRadius: BorderRadius.circular(13),
             ),
-            if (trailing != null) ...[
-              const SizedBox(width: 10),
-              trailing!,
-            ],
-          ],
-        ),
+            alignment: Alignment.center,
+            child: Icon(icon, size: 20, color: tone),
+          ),
+          const SizedBox(width: 11),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.sans(size: 14.5, weight: FontWeight.w800, color: danger ? p.red : p.ink, height: 1.2, letterSpacing: -0.15),
+                ),
+                const SizedBox(height: 3),
+                Text(
+                  subtitle.toUpperCase(),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: context.sans(size: 9.2, weight: FontWeight.w600, color: p.muted, letterSpacing: 0.55, height: 1.4),
+                ),
+              ],
+            ),
+          ),
+          if (trailing != null) ...[const SizedBox(width: 8), trailing!],
+        ],
       ),
     );
-    if (onTap == null) return content;
-    return Pressable(onTap: onTap, semanticLabel: '$title. $subtitle', excludeSemantics: true, pressedScale: 0.99, child: content);
+    final card = Container(
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: p.border),
+        boxShadow: p.isDark ? null : [BoxShadow(color: p.shadow.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 3))],
+      ),
+      child: row,
+    );
+    if (onTap == null) return card;
+    return Pressable(onTap: onTap, semanticLabel: '$title. $subtitle', excludeSemantics: true, pressedScale: 0.985, child: card);
   }
 }
 
-class _ThemeOption extends StatelessWidget {
-  const _ThemeOption({required this.label, required this.sub, required this.dark, required this.selected, required this.onTap});
-  final String label, sub;
-  final bool dark, selected;
+class _Chevron extends StatelessWidget {
+  const _Chevron();
+
+  @override
+  Widget build(BuildContext context) => Icon(Icons.chevron_right_rounded, color: context.vp.faint, size: 20);
+}
+
+class _Busy extends StatelessWidget {
+  const _Busy();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: context.vp.accent));
+}
+
+class _PillValue extends StatelessWidget {
+  const _PillValue({required this.text});
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(color: p.accentSoft, borderRadius: BorderRadius.circular(99)),
+      child: Text(text, style: context.mono(size: 11.5, weight: FontWeight.w700, color: p.accent)),
+    );
+  }
+}
+
+/// Two-segment pill control for the light/dark theme, in the style of the
+/// reference settings: the active segment is an accent pill with white/ink text.
+class _ModeToggle extends StatelessWidget {
+  const _ModeToggle({required this.isDark, required this.onChanged});
+  final bool isDark;
+  final ValueChanged<String> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return Container(
+      height: 38,
+      padding: const EdgeInsets.all(3),
+      decoration: BoxDecoration(
+        color: p.surfaceAlt,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: p.border),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          _ModeSegment(
+            label: 'Daylight',
+            icon: Icons.light_mode_rounded,
+            selected: !isDark,
+            semanticLabel: 'Daylight theme, Clean slate',
+            onTap: () => onChanged('light'),
+          ),
+          _ModeSegment(
+            label: 'Obsidian',
+            icon: Icons.dark_mode_rounded,
+            selected: isDark,
+            semanticLabel: 'Obsidian theme, Deep OLED ink',
+            onTap: () => onChanged('dark'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ModeSegment extends StatelessWidget {
+  const _ModeSegment({
+    required this.label,
+    required this.icon,
+    required this.selected,
+    required this.semanticLabel,
+    required this.onTap,
+  });
+
+  final String label;
+  final IconData icon;
+  final bool selected;
+  final String semanticLabel;
   final VoidCallback onTap;
 
   @override
@@ -714,64 +762,57 @@ class _ThemeOption extends StatelessWidget {
     final p = context.vp;
     return Pressable(
       onTap: onTap,
-      semanticLabel: '$label theme, $sub${selected ? ', selected' : ''}',
+      semanticLabel: '$semanticLabel${selected ? ', selected' : ''}',
       selected: selected,
       excludeSemantics: true,
-      pressedScale: 0.97,
+      pressedScale: 0.96,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 150),
-        curve: Curves.easeOut,
-        padding: const EdgeInsets.all(12),
+        duration: const Duration(milliseconds: 180),
+        curve: Curves.easeOutCubic,
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          color: selected ? p.accentSoft : p.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: selected ? p.accent : p.border),
+          color: selected ? p.accent : Colors.transparent,
+          borderRadius: BorderRadius.circular(99),
         ),
         child: Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            // Miniature theme preview: bar on top, green/red bars bottom.
-            Container(
-              width: 36,
-              height: 36,
-              padding: const EdgeInsets.all(6),
-              decoration: BoxDecoration(
-                color: dark ? const Color(0xFF09090B) : const Color(0xFFF8FAFC),
-                borderRadius: BorderRadius.circular(9),
-                border: Border.all(color: dark ? const Color(0x24FFFFFF) : const Color(0x1F0F172A)),
-              ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Container(width: 18, height: 4, decoration: BoxDecoration(color: dark ? const Color(0xFF00F0FF) : const Color(0xFF1D4ED8), borderRadius: BorderRadius.circular(99))),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Container(width: 7, height: 11, decoration: BoxDecoration(color: const Color(0xFF10B981), borderRadius: BorderRadius.circular(2))),
-                      const SizedBox(width: 3),
-                      Container(width: 7, height: 7, decoration: BoxDecoration(color: const Color(0xFFF05252), borderRadius: BorderRadius.circular(2))),
-                    ],
-                  ),
-                ],
-              ),
+            Icon(icon, size: 12, color: selected ? p.onAccent : p.muted),
+            const SizedBox(width: 3),
+            Text(
+              label,
+              style: context.sans(size: 9.6, weight: FontWeight.w800, color: selected ? p.onAccent : p.muted, letterSpacing: 0.2, height: 1.1),
             ),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 13, weight: FontWeight.w700, color: p.ink, height: 1.2)),
-                  const SizedBox(height: 2),
-                  Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: context.sans(size: 11, weight: FontWeight.w500, color: p.muted, height: 1.2)),
-                ],
-              ),
-            ),
-            if (selected) ...[
-              const SizedBox(width: 4),
-              Icon(Icons.check_rounded, size: 15, color: p.accent),
-            ],
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _VaultStrip extends StatelessWidget {
+  const _VaultStrip({required this.controller});
+  final VaultController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 14),
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: p.border),
+        boxShadow: p.isDark ? null : [BoxShadow(color: p.shadow.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 3))],
+      ),
+      child: Row(
+        children: [
+          _VaultCell(value: '${controller.trades.length}', label: 'Trades'),
+          _VaultCell(value: '${controller.strategies.length}', label: 'Strategies'),
+          _VaultCell(value: '${controller.watchlist.length}', label: 'Watchlist'),
+          _VaultCell(value: controller.currency, label: 'Currency', last: true),
+        ],
       ),
     );
   }
@@ -794,12 +835,15 @@ class _VaultCell extends StatelessWidget {
           children: [
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(value, style: context.mono(size: 16, weight: FontWeight.w700, color: p.ink, height: 1.1)),
+              child: Text(value, style: context.mono(size: 17, weight: FontWeight.w800, color: p.ink, height: 1.1)),
             ),
-            const SizedBox(height: 3),
+            const SizedBox(height: 4),
             FittedBox(
               fit: BoxFit.scaleDown,
-              child: Text(label, style: context.sans(size: 10.5, weight: FontWeight.w500, color: p.muted, height: 1.2)),
+              child: Text(
+                label.toUpperCase(),
+                style: context.sans(size: 8.6, weight: FontWeight.w700, color: p.muted, letterSpacing: 0.8, height: 1.2),
+              ),
             ),
           ],
         ),
@@ -808,33 +852,58 @@ class _VaultCell extends StatelessWidget {
   }
 }
 
-class _Fact extends StatelessWidget {
-  const _Fact({required this.label, required this.value, this.mono = false});
-  final String label, value;
-  final bool mono;
+/// Quiet fact rows inside a rounded card.
+class _FactCard extends StatelessWidget {
+  const _FactCard({required this.controller});
+  final VaultController controller;
 
   @override
   Widget build(BuildContext context) {
     final p = context.vp;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 4),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.baseline,
-        textBaseline: TextBaseline.alphabetic,
+    final facts = <({String label, String value, bool mono})>[
+      (label: 'Storage', value: controller.mode == 'preview' ? 'Browser preview storage' : 'On-device local vault', mono: false),
+      (label: 'Files', value: 'journal · strategies · watchlist · settings', mono: true),
+      (label: 'Last saved', value: relativeTime(controller.updatedAt), mono: false),
+      (label: 'Device', value: '${controller.device.name} · ${controller.device.platform}', mono: false),
+      if (controller.dataDir.isNotEmpty) (label: 'Folder', value: controller.dataDir, mono: true),
+    ];
+    return Container(
+      decoration: BoxDecoration(
+        color: p.surface,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: p.border),
+        boxShadow: p.isDark ? null : [BoxShadow(color: p.shadow.withValues(alpha: 0.3), blurRadius: 16, offset: const Offset(0, 3))],
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 14),
+      child: Column(
         children: [
-          Text(label, style: context.sans(size: 12, weight: FontWeight.w500, color: p.muted)),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              value,
-              textAlign: TextAlign.right,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: mono
-                  ? context.mono(size: 10.5, weight: FontWeight.w600, color: p.inkDim, height: 1.4)
-                  : context.sans(size: 11.5, weight: FontWeight.w600, color: p.inkDim, height: 1.4),
+          for (var i = 0; i < facts.length; i++)
+            Container(
+              decoration: BoxDecoration(border: i == facts.length - 1 ? null : Border(bottom: BorderSide(color: p.border))),
+              padding: const EdgeInsets.symmetric(vertical: 11),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.baseline,
+                textBaseline: TextBaseline.alphabetic,
+                children: [
+                  Text(
+                    facts[i].label.toUpperCase(),
+                    style: context.sans(size: 9.2, weight: FontWeight.w700, color: p.muted, letterSpacing: 0.9),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Text(
+                      facts[i].value,
+                      textAlign: TextAlign.right,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: facts[i].mono
+                          ? context.mono(size: 10.2, weight: FontWeight.w600, color: p.inkDim, height: 1.4)
+                          : context.sans(size: 11.5, weight: FontWeight.w700, color: p.ink, height: 1.35),
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
         ],
       ),
     );

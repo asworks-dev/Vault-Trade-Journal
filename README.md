@@ -14,7 +14,7 @@
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-2f855a?style=flat-square" alt="License: GPL-3.0-only"></a>
-    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.7"><img src="https://img.shields.io/badge/release-3.1.7-0f766e?style=flat-square" alt="Release 3.1.7"></a>
+    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.8"><img src="https://img.shields.io/badge/release-3.1.8-0f766e?style=flat-square" alt="Release 3.1.8"></a>
     <img src="https://img.shields.io/badge/platform-Windows%20x64%20%C2%B7%20Android-334155?style=flat-square" alt="Platform: Windows x64 and Android">
   </p>
 
@@ -241,10 +241,10 @@ The packaged renderer runs under a strict `default-src 'none'` Content Security 
 
 The Flutter phone app lives in [`vault-trade-flutter/`](vault-trade-flutter) and uses the same vault files, the same settings and the same encrypted sync protocol as the desktop app. It is the journal-only edition: no broker connection, no account, no cloud and no telemetry, licensed under GPL-3.0-only. The phone UI uses the desktop palette and sharp clean style: white and cobalt blue in light mode, obsidian black and electric turquoise in dark mode (Ink · Obsidian), the real VT logo, Manrope UI text and JetBrains Mono numbers, a glass top bar with a settings gear and a floating glass island bottom nav with icon-only tabs that reveal the active tab name in the accent colour.
 
-- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.7.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.7/Vault-Trade-Journal-Mobile-3.1.7.apk)
-- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.7-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.7/Vault-Trade-Journal-Mobile-3.1.7-source.tar.gz)
-- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.7-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.7/Vault-Trade-Journal-Mobile-3.1.7-source.zip)
-- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.7/SHA256SUMS.txt)
+- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.8.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.8/Vault-Trade-Journal-Mobile-3.1.8.apk)
+- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.8-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.8/Vault-Trade-Journal-Mobile-3.1.8-source.tar.gz)
+- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.8-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.8/Vault-Trade-Journal-Mobile-3.1.8-source.zip)
+- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.8/SHA256SUMS.txt)
 - **Source and build steps:** [`vault-trade-flutter/README.md`](vault-trade-flutter/README.md)
 
 The APK is signed with the Flutter debug keystore. It installs on a phone but is not Play Store signed. Allow installs from this source on your phone when asked.
@@ -288,10 +288,10 @@ Get the latest release from [github.com/asworks-dev/Vault-Trade-Journal/releases
 | `Vault-Trade-Journal-Setup-2.3.7.exe` | **Windows installer (EXE).** Per-user setup for Windows 10/11 x64. No administrator rights needed, and uninstalling keeps your journal data. |
 | `Vault-Trade-Journal-2.3.7-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
 | `Vault-Trade-Journal-2.3.7-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
-| `Vault-Trade-Journal-2.3.7-source.tar.gz` | **Desktop source snapshot.** Clean `git archive` of tag `v3.1.7` (desktop app 2.3.7); no `node_modules`, build output, local data or development files. |
-| `Vault-Trade-Journal-Mobile-3.1.7.apk` | **Android app (APK).** Flutter build 3.1.7 (version code 11) for Android phones. |
-| `Vault-Trade-Journal-Mobile-3.1.7-source.tar.gz` | **Mobile source snapshot (tar.gz).** Clean `git archive` of `vault-trade-flutter/` at tag `v3.1.7`; unpack with `tar -xzf`. |
-| `Vault-Trade-Journal-Mobile-3.1.7-source.zip` | **Mobile source snapshot (ZIP for Windows).** The same `vault-trade-flutter/` tree as the tarball, zipped for Windows Explorer. |
+| `Vault-Trade-Journal-2.3.7-source.tar.gz` | **Desktop source snapshot.** Clean `git archive` of tag `v3.1.8` (desktop app 2.3.7); no `node_modules`, build output, local data or development files. |
+| `Vault-Trade-Journal-Mobile-3.1.8.apk` | **Android app (APK).** Flutter build 3.1.8 (version code 12) for Android phones. |
+| `Vault-Trade-Journal-Mobile-3.1.8-source.tar.gz` | **Mobile source snapshot (tar.gz).** Clean `git archive` of `vault-trade-flutter/` at tag `v3.1.8`; unpack with `tar -xzf`. |
+| `Vault-Trade-Journal-Mobile-3.1.8-source.zip` | **Mobile source snapshot (ZIP for Windows).** The same `vault-trade-flutter/` tree as the tarball, zipped for Windows Explorer. |
 | `SHA256SUMS.txt` | **Checksums.** SHA-256 hashes for every file in the release, including the mobile app and both mobile source archives. |
 
 **First launch**
