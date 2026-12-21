@@ -384,4 +384,50 @@ void main() {
     expect(find.bySemanticsLabel('Symbol saved'), findsOneWidget);
     expect(find.text('Saved symbols'), findsNothing);
   });
+
+  testWidgets('holding a saved symbol selects several and Remove deletes them from settings', (tester) async {
+    final backend = await pumpVault(tester);
+    await tester.tap(find.bySemanticsLabel('Log new trade'));
+    await tester.pumpAndSettle();
+
+    for (final symbol in ['nvda', 'aapl', 'msft']) {
+      await tester.enterText(fieldFor('SYMBOL'), symbol);
+      await tester.pumpAndSettle();
+      await tester.tap(find.bySemanticsLabel('Save symbol'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('${symbol.toUpperCase()} saved.'));
+      await tester.pumpAndSettle();
+    }
+    expect(backend.settings.savedSymbols, ['AAPL', 'MSFT', 'NVDA']);
+
+    await tester.enterText(fieldFor('SYMBOL'), '');
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Pick a saved symbol, 3 saved'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tap a symbol to put it in the ticket. Hold a symbol to remove it.'), findsOneWidget);
+
+    // A long press enters selection mode with the held symbol already checked.
+    await tester.longPress(find.bySemanticsLabel('Use saved symbol AAPL'));
+    await tester.pumpAndSettle();
+    expect(find.text('1 selected'), findsOneWidget);
+    expect(find.bySemanticsLabel('Deselect AAPL'), findsOneWidget);
+    expect(find.bySemanticsLabel('Select NVDA'), findsOneWidget);
+    expect(find.text('Remove 1'), findsOneWidget);
+
+    // Tap another row to add it to the selection.
+    await tester.tap(find.bySemanticsLabel('Select NVDA'));
+    await tester.pumpAndSettle();
+    expect(find.text('2 selected'), findsOneWidget);
+    expect(find.text('Remove 2'), findsOneWidget);
+
+    await tester.tap(find.text('Remove 2'));
+    await tester.pumpAndSettle();
+    expect(backend.settings.savedSymbols, ['MSFT']);
+    // One confirmation is the toast; the sheet shows the same notice in place.
+    expect(find.text('2 symbols removed.'), findsNWidgets(2));
+    expect(find.text('Saved symbols'), findsOneWidget);
+    expect(find.bySemanticsLabel('Use saved symbol MSFT'), findsOneWidget);
+    expect(find.bySemanticsLabel('Use saved symbol AAPL'), findsNothing);
+    expect(find.text('Remove 2'), findsNothing);
+  });
 }

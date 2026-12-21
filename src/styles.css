@@ -2919,21 +2919,18 @@ input[type='number'] {
 }
 
 .symbol-row .symbol-select {
-  flex: 0 0 86px;
-  width: 86px;
+  flex: 0 0 40px;
+  width: 40px;
   height: 40px;
-  padding: 0 8px 0 10px;
+  padding: 0;
   border-color: var(--border);
   border-radius: 9px;
   background: var(--bg);
-  font-family: var(--mono);
-  font-size: 12px;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
 }
 
-.symbol-row .symbol-select .vt-select-value.is-placeholder {
-  color: var(--text-dim);
+.symbol-row .symbol-select .vt-select-chevron {
+  width: 15px;
+  height: 15px;
 }
 
 .symbol-actions {

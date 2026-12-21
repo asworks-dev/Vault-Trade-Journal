@@ -337,6 +337,19 @@ class VaultController extends ChangeNotifier implements SyncContext {
     return ok;
   }
 
+  /// Removes tickers from the saved-symbol list kept in settings.json.
+  Future<bool> removeSavedSymbols(Iterable<String> symbols) async {
+    final drop = symbols.map((symbol) => symbol.trim().toUpperCase()).toSet();
+    final removed = _settings.savedSymbols.where(drop.contains).toList();
+    if (removed.isEmpty) return true;
+    final next = _settings.savedSymbols.where((symbol) => !drop.contains(symbol)).toList();
+    final ok = await _saveSettings(_settings.copyWith(savedSymbols: List<String>.unmodifiable(next)));
+    if (ok) {
+      showToast(removed.length == 1 ? '${removed.single} removed.' : '${removed.length} symbols removed.');
+    }
+    return ok;
+  }
+
   /// Saves settings and restores the previous values when the write fails.
   Future<bool> _saveSettings(Settings next) async {
     final previous = _settings;

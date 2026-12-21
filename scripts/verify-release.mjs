@@ -5,7 +5,7 @@
  * Licensed under the GNU General Public License v3.0 only. See LICENSE.
  * Made by AS Works.
  *
- * Release verification gates for Vault Trade Journal 2.3.6.
+ * Release verification gates for Vault Trade Journal 2.3.7.
  *
  * Usage:
  *   node scripts/verify-release.mjs source
@@ -18,38 +18,24 @@
 import { spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inflateRawSync } from 'node:zlib';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = '2.3.6';
-const MOBILE_VERSION = '3.1.6';
-const MOBILE_VERSION_CODE = 10;
+const VERSION = '2.3.7';
+const MOBILE_VERSION = '3.1.7';
+const MOBILE_VERSION_CODE = 11;
 const INSTALLER = `Vault-Trade-Journal-Setup-${VERSION}.exe`;
 const MSI = `Vault-Trade-Journal-${VERSION}-win-x64.msi`;
 const PORTABLE = `Vault-Trade-Journal-${VERSION}-win-x64.zip`;
 const SOURCE_TAR = `Vault-Trade-Journal-${VERSION}-source.tar.gz`;
 const SUMS = 'SHA256SUMS.txt';
 const RELEASE_ASSETS = [INSTALLER, MSI, PORTABLE, SOURCE_TAR];
-const SCREENSHOTS = [
-  'journal-light.png',
-  'journal-dark.png',
-  'analysis-light.png',
-  'analysis-dark.png',
-  'playbook-light.png',
-  'playbook-dark.png',
-  'watchlist-light.png',
-  'watchlist-dark.png',
-  'consistency-light.png',
-  'consistency-dark.png',
-  'sync-light.png',
-  'sync-dark.png',
-  'settings-light.png',
-  'settings-dark.png',
-];
-// Uploaded documentation photos embedded in README.md (desktop).
+// Curated desktop documentation photos (github photos/) embedded in README.md.
 const PHOTOS = [
   'hero.png',
   'trading-journal.png',
@@ -59,23 +45,8 @@ const PHOTOS = [
   'watchlist.png',
   'sync.png',
   'settings.png',
-  'journal-light.png',
-  'journal-dark.png',
-  'analysis-light.png',
-  'analysis-dark.png',
-  'consistency-light.png',
-  'consistency-dark.png',
-  'playbook-light.png',
-  'playbook-dark.png',
-  'watchlist-light.png',
-  'watchlist-dark.png',
-  'sync-light.png',
-  'sync-dark.png',
-  'settings-light-top.png',
-  'settings-dark-top.png',
-  'settings-light-backup.png',
 ];
-// Uploaded documentation photos embedded in vault-trade-flutter/README.md.
+// Curated mobile documentation photos embedded in both READMEs.
 const MOBILE_PHOTOS = [
   'hero.png',
   'journal.png',
@@ -84,28 +55,6 @@ const MOBILE_PHOTOS = [
   'playbook.png',
   'watchlist.png',
   'sync.png',
-  '01-journal-empty.png',
-  '03-trade-detail.png',
-  '04-journal-calendar.png',
-  '05-journal-day-log.png',
-  '06-week-analysis.png',
-  '07-month-analysis.png',
-  '08-playbook.png',
-  '09-playbook-ledger.png',
-  '10-playbook-editor.png',
-  '11-analysis.png',
-  '12-analysis-edge.png',
-  '13-consistency-year.png',
-  '14-consistency-month.png',
-  '15-watchlist.png',
-  '16-watch-detail.png',
-  '17-watch-reminder.png',
-  '18-settings.png',
-  '19-settings-vault.png',
-  '20-sync-lan.png',
-  '21-sync-qr.png',
-  '22-backup.png',
-  '23-journal-obsidian.png',
 ];
 const EXCLUDED_DIRS = new Set([
   'node_modules',
@@ -407,22 +356,30 @@ function verifyDocs() {
       readme.trimStart().startsWith('<p align="center">\n  <img src="docs/photos/hero.png"'),
       'README.md must open with the desktop hero photo',
     );
-    const imageLinks = [
+    const removedShots = [
       ...new Set(
         [
           ...readme.matchAll(/(?:!\[[^\]]*\]\(|src=["']|srcset=["'])(docs\/screenshots\/[^)"'\s]+)/g),
         ].map((m) => m[1]),
       ),
     ];
+    check(removedShots.length === 0, 'README.md must not reference the removed docs/screenshots images');
+    check(!exists('docs/screenshots'), 'docs/screenshots should not exist in the repository');
+    check(!exists('vault-trade-flutter/docs/screenshots'), 'vault-trade-flutter/docs/screenshots should not exist in the repository');
+    const desktopPhotoFiles = fs.existsSync(abs('docs/photos'))
+      ? fs.readdirSync(abs('docs/photos')).filter((name) => !name.startsWith('.')).sort()
+      : [];
     check(
-      imageLinks.every((link) => SCREENSHOTS.some((name) => link === `docs/screenshots/${name}`)),
-      'README.md must reference only the approved documentation screenshots',
+      JSON.stringify(desktopPhotoFiles) === JSON.stringify([...PHOTOS].sort()),
+      `docs/photos must contain exactly the ${PHOTOS.length} curated desktop photos (found: ${desktopPhotoFiles.join(', ')})`,
     );
-    for (const name of SCREENSHOTS) {
-      const link = `docs/screenshots/${name}`;
-      check(exists(link), `Missing documentation screenshot: ${link}`);
-      if (exists(link)) check(fs.statSync(abs(link)).size > 10_000, `Documentation screenshot is unexpectedly small: ${link}`);
-    }
+    const mobilePhotoFiles = fs.existsSync(abs('vault-trade-flutter/docs/photos'))
+      ? fs.readdirSync(abs('vault-trade-flutter/docs/photos')).filter((name) => !name.startsWith('.')).sort()
+      : [];
+    check(
+      JSON.stringify(mobilePhotoFiles) === JSON.stringify([...MOBILE_PHOTOS].sort()),
+      `vault-trade-flutter/docs/photos must contain exactly the ${MOBILE_PHOTOS.length} curated mobile photos (found: ${mobilePhotoFiles.join(', ')})`,
+    );
     const photoLinks = [
       ...new Set(
         [...readme.matchAll(/(?:!\[[^\]]*\]\(|src=["']|srcset=["'])(docs\/photos\/[^)"'\s]+)/g)].map((m) => m[1]),
@@ -778,7 +735,6 @@ function verifyAssets() {
         if (/\.log$/i.test(relative)) errors.push(`Source archive contains a log file: ${relative}`);
         if (/\.(png|jpe?g|webp|gif)$/i.test(relative)) {
           const allowed =
-            /^docs\/screenshots\/[a-z0-9-]+\.png$/.test(relative) ||
             /^docs\/photos\/[a-z0-9-]+\.png$/.test(relative) ||
             /^vault-trade-flutter\/.+\.png$/.test(relative) ||
             ['build/icon.png', 'public/favicon.png', 'src/assets/monogram-dark.png', 'src/assets/monogram-light.png'].includes(relative);
@@ -829,7 +785,6 @@ function verifyAssets() {
         'licenses/TypeScript-Apache-2.0.txt',
         'licenses/jsqr-Apache-2.0.txt',
         'licenses/qrcode-generator-MIT.txt',
-        ...SCREENSHOTS.map((name) => `docs/screenshots/${name}`),
         ...PHOTOS.map((name) => `docs/photos/${name}`),
         ...MOBILE_PHOTOS.map((name) => `vault-trade-flutter/docs/photos/${name}`),
         'src/services/notificationSound.ts',
@@ -1001,6 +956,87 @@ class CdpClient {
   }
 }
 
+/**
+ * Saved symbols are part of settings.json, so they must survive a ZIP backup
+ * and the encrypted sync settings document (sent when Include settings is on
+ * and left out when it is off).
+ */
+async function verifySavedSymbolTransport() {
+  const requireShared = createRequire(import.meta.url);
+  const vaultTransfer = requireShared(abs('dist-electron/shared/vaultTransfer.js'));
+  const sync = requireShared(abs('dist-electron/shared/sync.js'));
+  const saved = ['AAPL', 'NVDA'];
+  const same = (value) => JSON.stringify(value) === JSON.stringify(saved);
+  const emptyJournal = () => ({ trades: [], updatedAt: '2026-12-01T00:00:00.000Z' });
+
+  try {
+    const archive = vaultTransfer.buildVaultArchive({
+      journal: emptyJournal(),
+      settings: { theme: 'light', currency: 'EUR', watchlist: false, savedSymbols: saved },
+      strategies: [],
+      watchlist: [],
+      resolveMedia: () => null,
+      appVersion: VERSION,
+      exportedAt: new Date('2026-12-01T00:00:00.000Z'),
+    });
+    const read = await vaultTransfer.readVaultZip(archive.bytes, (data) => new Uint8Array(inflateRawSync(data)));
+    check(Boolean(read.vault), `ZIP backup could not be read: ${read.error ?? 'unknown error'}`);
+    if (read.vault) {
+      check(same(read.vault.settings?.savedSymbols), 'ZIP backup settings.json did not keep saved symbols');
+      const merged = vaultTransfer.mergeVaultData(
+        { journal: emptyJournal(), strategies: [], watchlist: [] },
+        read.vault,
+        () => null,
+      );
+      check(same(merged.settings?.savedSymbols), 'ZIP import merge did not restore saved symbols');
+    }
+  } catch (error) {
+    errors.push(`ZIP saved-symbol transport check failed: ${error.message}`);
+  }
+
+  try {
+    const snapshot = await sync.buildSyncSnapshot({
+      journal: emptyJournal(),
+      strategies: [],
+      watchlist: [],
+      settings: { theme: 'light', currency: 'USD', watchlist: true, savedSymbols: saved },
+      resolveMedia: () => null,
+    });
+    const parsed = sync.parseSyncSettings(snapshot.docs.settings);
+    check(parsed.ok === true && same(parsed.settings?.savedSymbols), 'Sync settings document did not keep saved symbols');
+    const device = { id: 'dev_local_0001', name: 'Test PC', platform: 'win32' };
+    const withSettings = await sync.buildManifest(snapshot, device, { syncSettings: true });
+    check(Boolean(withSettings.docs.settings), 'Sync manifest leaves settings out when Include settings is on');
+    const withoutSettings = await sync.buildManifest(snapshot, device, { syncSettings: false });
+    check(!withoutSettings.docs.settings, 'Sync manifest includes settings when Include settings is off');
+    if (parsed.ok) {
+      const merged = sync.mergeSyncVault(
+        {
+          journal: emptyJournal(),
+          strategies: [],
+          watchlist: [],
+          settings: { theme: 'dark', currency: 'GBP', watchlist: true, savedSymbols: [] },
+        },
+        { journal: null, strategies: null, watchlist: null, settings: parsed.settings },
+        {
+          localDeviceId: 'dev_local_0001',
+          remoteDeviceId: 'dev_remote_0002',
+          localUpdatedAt: '2026-12-01T00:00:00.000Z',
+          remoteUpdatedAt: '2026-12-02T00:00:00.000Z',
+          mediaUrl: () => null,
+        },
+      );
+      check(
+        same(merged.vault.settings.savedSymbols),
+        'Sync merge did not apply saved symbols from the remote settings document',
+      );
+    }
+  } catch (error) {
+    errors.push(`Sync saved-symbol transport check failed: ${error.message}`);
+  }
+  notes.push('Saved symbols survive ZIP export/import and the sync settings document (Include settings on/off checked).');
+}
+
 async function verifyRuntime() {
   if (process.platform !== 'win32') {
     errors.push('Runtime verification is implemented for the Windows x64 build only');
@@ -1010,6 +1046,7 @@ async function verifyRuntime() {
     errors.push('Runtime verification needs Node.js 22 or newer (global WebSocket)');
     return;
   }
+  await verifySavedSymbolTransport();
   const exePath = abs('release/win-unpacked/Vault Trade Journal.exe');
   if (!fs.existsSync(exePath)) {
     errors.push('Packaged app not found at release/win-unpacked/Vault Trade Journal.exe (run npm run make first)');
@@ -1213,6 +1250,303 @@ async function verifyRuntime() {
       }
     }
 
+    // Saved symbols: save three symbols, confirm the trigger is icon-only,
+    // hold to enter removal mode, delete two, then import a ZIP that carries
+    // saved symbols and confirm the ticket and settings.json pick them up.
+    const journalClicked = await cdp.evaluate(`(() => {
+      const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Trading Journal');
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    check(journalClicked === true, 'Could not open the Trading Journal page from the sidebar');
+    await sleep(350);
+    const ticketOpened = await cdp.evaluate(`(() => {
+      const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Record your first trade');
+      if (!button) return false;
+      button.click();
+      return true;
+    })()`);
+    check(ticketOpened === true, 'Could not open the trade ticket from the empty journal');
+    const ticketReady = ticketOpened
+      ? await waitFor(
+          async () => await cdp.evaluate(`Boolean(document.querySelector('input[aria-label="Trade symbol"]'))`),
+          6000,
+          150,
+        )
+      : false;
+    check(ticketReady === true, 'The trade ticket did not render the Symbol field');
+
+    const setSymbol = (symbol) =>
+      cdp.evaluate(`(() => {
+        const input = document.querySelector('input[aria-label="Trade symbol"]');
+        if (!input) return false;
+        const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set;
+        setter.call(input, ${JSON.stringify(symbol)});
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        return true;
+      })()`);
+    const clickAt = async (point) => {
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: point.x, y: point.y });
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mousePressed', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+      await cdp.send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: point.x, y: point.y, button: 'left', clickCount: 1 });
+    };
+    if (ticketReady) {
+      for (const symbol of ['nvda', 'aapl', 'msft']) {
+        const typed = await setSymbol(symbol);
+        await sleep(150);
+        const clickedSave = await cdp.evaluate(`(() => {
+          const button = document.querySelector('.symbol-save');
+          if (!button || button.disabled) return false;
+          button.click();
+          return true;
+        })()`);
+        check(
+          typed === true && clickedSave === true,
+          `Could not save the symbol ${symbol.toUpperCase()} from the trade ticket`,
+        );
+        await sleep(300);
+      }
+      // Clear the Symbol field so the picker counts every saved symbol.
+      await setSymbol('');
+      await waitFor(
+        async () => await cdp.evaluate(`document.querySelector('.symbol-save-hint')?.textContent.trim() === '3 saved'`),
+        4000,
+        150,
+      );
+      const hintText = await cdp.evaluate(`document.querySelector('.symbol-save-hint')?.textContent.trim() ?? ''`);
+      check(hintText === '3 saved', `Expected the ticket to report 3 saved symbols, got "${hintText}"`);
+      const triggerInfo = await cdp.evaluate(`(() => {
+        const trigger = document.querySelector('.symbol-select');
+        return trigger ? { text: trigger.textContent.trim(), label: trigger.getAttribute('aria-label') } : null;
+      })()`);
+      check(triggerInfo !== null, 'The saved-symbol dropdown trigger is missing from the trade ticket');
+      check(
+        triggerInfo?.text === '',
+        `The saved-symbol dropdown must be icon-only; its text is "${triggerInfo?.text}"`,
+      );
+      check(
+        triggerInfo?.label === 'Saved symbols, 3 saved',
+        `Unexpected saved-symbol trigger label: ${triggerInfo?.label}`,
+      );
+      const optionPoint = (symbol) =>
+        cdp.evaluate(`(() => {
+          const option = [...document.querySelectorAll('.vt-menu-option')].find(
+            (b) => b.textContent.trim() === ${JSON.stringify(symbol)},
+          );
+          if (!option) return null;
+          const r = option.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })()`);
+      const centerOf = (selector) =>
+        cdp.evaluate(`(() => {
+          const el = document.querySelector(${JSON.stringify(selector)});
+          if (!el) return null;
+          const r = el.getBoundingClientRect();
+          return { x: r.left + r.width / 2, y: r.top + r.height / 2 };
+        })()`);
+
+      const triggerPoint = await centerOf('.symbol-select');
+      if (triggerPoint) await clickAt(triggerPoint);
+      await waitFor(
+        async () => await cdp.evaluate(`document.querySelectorAll('.vt-menu-option').length === 3`),
+        4000,
+        150,
+      );
+      const menuInfo = await cdp.evaluate(`(() => ({
+        options: [...document.querySelectorAll('.vt-menu-option')].map((b) => b.textContent.trim()),
+        hint: document.querySelector('.vt-menu-hint')?.textContent.trim() ?? '',
+      }))()`);
+      check(
+        ['AAPL', 'MSFT', 'NVDA'].every((symbol) => menuInfo.options.includes(symbol)),
+        `Saved-symbol menu does not list AAPL, MSFT and NVDA: ${menuInfo.options.join(', ')}`,
+      );
+      check(/hold/i.test(menuInfo.hint), `Saved-symbol menu is missing the hold-to-remove hint: "${menuInfo.hint}"`);
+
+      // Hold AAPL for longer than the hold delay to enter selection mode.
+      const aaplPoint = await optionPoint('AAPL');
+      check(aaplPoint !== null, 'Could not find AAPL in the saved-symbol menu');
+      if (aaplPoint) {
+        await cdp.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: aaplPoint.x, y: aaplPoint.y });
+        await cdp.send('Input.dispatchMouseEvent', {
+          type: 'mousePressed',
+          x: aaplPoint.x,
+          y: aaplPoint.y,
+          button: 'left',
+          clickCount: 1,
+        });
+        await sleep(700);
+        await cdp.send('Input.dispatchMouseEvent', {
+          type: 'mouseReleased',
+          x: aaplPoint.x,
+          y: aaplPoint.y,
+          button: 'left',
+          clickCount: 1,
+        });
+        await sleep(250);
+      }
+      const heldInfo = await cdp.evaluate(`(() => ({
+        selecting: Boolean(document.querySelector('.vt-menu-manage')),
+        checked: [...document.querySelectorAll('.vt-menu-option.is-checked')].map((b) => b.textContent.trim()),
+        removeLabel: document.querySelector('.vt-menu-remove')?.textContent.trim() ?? '',
+        stillOpen: Boolean(document.querySelector('.vt-menu')),
+      }))()`);
+      check(heldInfo.stillOpen, 'Holding a saved symbol closed the saved-symbol menu');
+      check(heldInfo.selecting, 'Holding a saved symbol did not open removal mode');
+      check(
+        heldInfo.checked.length === 1 && heldInfo.checked[0] === 'AAPL',
+        `Holding AAPL should check only AAPL, checked: ${heldInfo.checked.join(', ')}`,
+      );
+      check(heldInfo.removeLabel === 'Remove 1', `Expected "Remove 1", got "${heldInfo.removeLabel}"`);
+
+      const nvdaPoint = await optionPoint('NVDA');
+      if (nvdaPoint) await clickAt(nvdaPoint);
+      await sleep(200);
+      const multiInfo = await cdp.evaluate(`(() => ({
+        checked: [...document.querySelectorAll('.vt-menu-option.is-checked')].map((b) => b.textContent.trim()),
+        removeLabel: document.querySelector('.vt-menu-remove')?.textContent.trim() ?? '',
+      }))()`);
+      check(
+        multiInfo.checked.length === 2 && multiInfo.checked.includes('NVDA'),
+        `Selecting NVDA should check two symbols, checked: ${multiInfo.checked.join(', ')}`,
+      );
+      check(multiInfo.removeLabel === 'Remove 2', `Expected "Remove 2", got "${multiInfo.removeLabel}"`);
+
+      const removePoint = await centerOf('.vt-menu-remove');
+      if (removePoint) await clickAt(removePoint);
+      await waitFor(async () => await cdp.evaluate(`!document.querySelector('.vt-menu')`), 4000, 150);
+      await sleep(250);
+      const afterRemove = await cdp.evaluate(`(() => ({
+        menuOpen: Boolean(document.querySelector('.vt-menu')),
+        hint: document.querySelector('.symbol-save-hint')?.textContent.trim() ?? '',
+        triggerLabel: document.querySelector('.symbol-select')?.getAttribute('aria-label') ?? '',
+        toast: document.body.innerText.includes('2 symbols removed from saved symbols.'),
+      }))()`);
+      check(!afterRemove.menuOpen, 'The saved-symbol menu stayed open after Remove');
+      check(/1 saved/.test(afterRemove.hint), `Saved-symbol hint after removal should report 1 saved, got "${afterRemove.hint}"`);
+      check(
+        afterRemove.triggerLabel === 'Saved symbols, 1 saved',
+        `Saved-symbol trigger after removal should report 1 saved, got "${afterRemove.triggerLabel}"`,
+      );
+      check(afterRemove.toast, 'Removal toast did not appear after removing two saved symbols');
+
+      // A ZIP backup that carries saved symbols fills the ticket and settings.json.
+      try {
+        const requireShared = createRequire(import.meta.url);
+        const vaultTransfer = requireShared(abs('dist-electron/shared/vaultTransfer.js'));
+        const archive = vaultTransfer.buildVaultArchive({
+          journal: {
+            trades: [
+              {
+                id: 'import_tsla',
+                date: '2026-12-01',
+                symbol: 'TSLA',
+                entryPrice: 100,
+                stopLoss: 95,
+                takeProfits: [110],
+                exitPrice: 110,
+                result: 10,
+                notes: '',
+              },
+            ],
+            updatedAt: '2026-12-01T12:00:00.000Z',
+          },
+          settings: { theme: 'dark', currency: 'USD', watchlist: true, savedSymbols: ['AMZN', 'TSLA'] },
+          strategies: [],
+          watchlist: [],
+          resolveMedia: () => null,
+          appVersion: VERSION,
+          exportedAt: new Date('2026-12-01T12:00:00.000Z'),
+        });
+        const importResult = await cdp.evaluate(
+          `window.vaultTrade.importVaultZip(${JSON.stringify(Buffer.from(archive.bytes).toString('base64'))})`,
+        );
+        check(importResult?.ok === true, `ZIP import in the packaged app failed: ${importResult?.message}`);
+        check(
+          JSON.stringify(importResult?.settings?.savedSymbols) === JSON.stringify(['AMZN', 'TSLA']),
+          `ZIP import did not return saved symbols: ${JSON.stringify(importResult?.settings?.savedSymbols)}`,
+        );
+        // The import above called the IPC bridge directly, so reload the window
+        // to read the saved vault back through the normal boot path.
+        await cdp.send('Page.reload', { ignoreCache: true });
+        const reloaded = await waitFor(
+          async () =>
+            await cdp.evaluate(
+              `Boolean(window.vaultTrade) && document.body.innerText.includes('Trading Journal') && !document.body.innerText.includes('Your first trade starts here.')`,
+            ),
+          15000,
+          250,
+        );
+        check(reloaded === true, 'The app did not boot into the imported journal after reload');
+        const afterReload = await cdp.evaluate(`(async () => {
+          const b = await window.vaultTrade.bootstrap();
+          return {
+            trades: b.journal.trades.map((t) => t.symbol),
+            saved: b.settings.savedSymbols,
+          };
+        })()`);
+        check(
+          JSON.stringify(afterReload.trades) === JSON.stringify(['TSLA']),
+          `The imported TSLA trade was not persisted: ${JSON.stringify(afterReload.trades)}`,
+        );
+        check(
+          JSON.stringify(afterReload.saved) === JSON.stringify(['AMZN', 'TSLA']),
+          `The imported saved symbols were not persisted: ${JSON.stringify(afterReload.saved)}`,
+        );
+        const addClicked = await cdp.evaluate(`(() => {
+          const button = [...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Add trade');
+          if (!button) return false;
+          button.click();
+          return true;
+        })()`);
+        check(addClicked === true, 'Could not open the trade ticket after ZIP import');
+        await waitFor(async () => await cdp.evaluate(`Boolean(document.querySelector('.symbol-select'))`), 6000, 150);
+        const importedLabel = await cdp.evaluate(
+          `document.querySelector('.symbol-select')?.getAttribute('aria-label') ?? ''`,
+        );
+        check(
+          importedLabel === 'Saved symbols, 2 saved',
+          `The saved-symbol picker did not show the imported saved symbols: "${importedLabel}"`,
+        );
+        const importedTrigger = await centerOf('.symbol-select');
+        if (importedTrigger) await clickAt(importedTrigger);
+        await waitFor(
+          async () => await cdp.evaluate(`document.querySelectorAll('.vt-menu-option').length === 2`),
+          4000,
+          150,
+        );
+        const importedOptions = await cdp.evaluate(
+          `[...document.querySelectorAll('.vt-menu-option')].map((b) => b.textContent.trim())`,
+        );
+        check(
+          ['AMZN', 'TSLA'].every((symbol) => importedOptions.includes(symbol)),
+          `The saved-symbol menu does not list the imported symbols: ${importedOptions.join(', ')}`,
+        );
+        notes.push(`ZIP import in the packaged app: ${importResult?.message} · picker now shows ${importedOptions.join(', ')}`);
+      } catch (error) {
+        errors.push(`ZIP import in the packaged app failed: ${error.message}`);
+      }
+
+      // Close the saved-symbol menu (if open) and the ticket drawer before sync.
+      const menuClosed = await cdp.evaluate(`(() => {
+        if (!document.querySelector('.vt-menu')) return true;
+        const trigger = document.querySelector('.symbol-select');
+        if (!trigger) return false;
+        trigger.click();
+        return true;
+      })()`);
+      check(menuClosed === true, 'Could not close the saved-symbol menu');
+      await sleep(200);
+      const drawerClosed = await cdp.evaluate(`(() => {
+        const button = document.querySelector('button[aria-label="Close"]');
+        if (!button) return false;
+        button.click();
+        return true;
+      })()`);
+      check(drawerClosed === true, 'Could not close the trade ticket drawer');
+      await sleep(350);
+    }
+
     const syncOpened = await cdp.evaluate(`(() => {
       const button = [...document.querySelectorAll('button')].find((b) => b.getAttribute('aria-label') === 'Sync with a QR invite');
       if (!button) return false;
@@ -1277,17 +1611,25 @@ async function verifyRuntime() {
     check(fs.existsSync(settingsFile), 'settings.json was not created in the isolated data folder');
     if (fs.existsSync(journalFile)) {
       const doc = JSON.parse(fs.readFileSync(journalFile, 'utf8'));
-      check(Array.isArray(doc.trades) && doc.trades.length === 0, 'Isolated journal.json is not an empty journal');
+      check(
+        Array.isArray(doc.trades) && doc.trades.length === 1 && doc.trades[0].symbol === 'TSLA',
+        'ZIP import did not add the TSLA trade to the isolated journal.json',
+      );
     }
     if (fs.existsSync(settingsFile)) {
       const saved = JSON.parse(fs.readFileSync(settingsFile, 'utf8'));
       check(saved.theme === 'dark', 'Theme change was not saved to the isolated settings.json');
+      check(
+        JSON.stringify(saved.savedSymbols) === JSON.stringify(['AMZN', 'TSLA']),
+        `Isolated settings.json does not hold the imported saved symbols: ${JSON.stringify(saved.savedSymbols)}`,
+      );
     }
     const stray = fs.readdirSync(dataDir).filter((name) => /licen[cs]e/i.test(name));
     check(stray.length === 0, `Unexpected license file in data folder: ${stray.join(', ')}`);
 
     notes.push(`Packaged app: ${rel(exePath)} · version ${boot.appVersion} · dataDir ${dataDir}`);
     notes.push('First launch: empty journal, no activation screen; Settings: GPL-3.0-only, private source, no license card; Playbook, All-Time Analysis, Watchlist, Consistency and QR sync screens render; QR invite starts and draws a live QR with countdown.');
+    notes.push('Saved symbols: icon-only trigger, hold-to-select removal of two symbols, ZIP import restores saved symbols in the ticket and settings.json.');
   } catch (error) {
     const tail = stderr.trim().split(/\r?\n/).slice(-3).join(' | ');
     errors.push(`Runtime check error: ${error.message}${tail ? ` · app stderr: ${tail}` : ''}`);

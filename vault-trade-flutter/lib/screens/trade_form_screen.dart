@@ -269,85 +269,21 @@ class _TradeFormScreenState extends State<TradeFormScreen> {
   Future<void> _pickSavedSymbol() async {
     // A save toast sits at the bottom, right where the sheet opens.
     widget.controller.dismissToast();
-    final saved = widget.controller.settings.savedSymbols;
     final current = _cleanSymbol;
     await showVaultSheet<void>(
       context: context,
-      builder: (ctx) {
-        final p = ctx.vp;
-        return VaultSheet(
-          title: 'Saved symbols',
-          scrollable: false,
-          padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.only(bottom: 10, top: 2),
-                child: Text(
-                  saved.isEmpty
-                      ? 'No saved symbols yet. Type a symbol and tap Save under the Symbol field.'
-                      : 'Tap a symbol to put it in the ticket.',
-                  style: ctx.sans(size: 11.5, weight: FontWeight.w500, color: p.muted, height: 1.4),
-                ),
-              ),
-              if (saved.length > 7)
-                ConstrainedBox(
-                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.46),
-                  child: SingleChildScrollView(child: _savedSymbolList(ctx, saved, current)),
-                )
-              else
-                _savedSymbolList(ctx, saved, current),
-            ],
-          ),
-        );
-      },
+      builder: (ctx) => _SavedSymbolsSheet(
+        controller: widget.controller,
+        current: current,
+        onPick: (symbol) {
+          _symbol.text = symbol;
+          _symbol.selection = TextSelection.collapsed(offset: symbol.length);
+          setState(() {});
+          Navigator.of(ctx).pop();
+        },
+      ),
     );
-  }
-
-  Widget _savedSymbolList(BuildContext ctx, List<String> saved, String current) {
-    final p = ctx.vp;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final symbol in saved)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 7),
-            child: Pressable(
-              onTap: () {
-                _symbol.text = symbol;
-                _symbol.selection = TextSelection.collapsed(offset: symbol.length);
-                setState(() {});
-                Navigator.of(ctx).pop();
-              },
-              semanticLabel: 'Use saved symbol $symbol',
-              excludeSemantics: true,
-              pressedScale: 0.98,
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
-                decoration: BoxDecoration(
-                  color: symbol == current ? p.accentSoft : p.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: symbol == current ? p.accent : p.border),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(symbol, style: ctx.mono(size: 13.5, weight: FontWeight.w700, letterSpacing: 0.6)),
-                    ),
-                    Icon(
-                      symbol == current ? Icons.check_rounded : Icons.chevron_right_rounded,
-                      size: 16,
-                      color: symbol == current ? p.accent : p.faint,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
+    if (mounted) setState(() {});
   }
 
   Future<void> _pickDate() async {
@@ -1035,6 +971,208 @@ class _LiveChip extends StatelessWidget {
           Text('$label  ', style: context.sans(size: 10, weight: FontWeight.w500, color: p.muted)),
           Text(value, style: context.mono(size: 10.8, weight: FontWeight.w700, color: p.ink)),
         ],
+      ),
+    );
+  }
+}
+
+/// Saved-symbol list shown in a bottom sheet. Tap a symbol to fill the ticket,
+/// or hold one to enter selection mode and remove several at once.
+class _SavedSymbolsSheet extends StatefulWidget {
+  const _SavedSymbolsSheet({required this.controller, required this.current, required this.onPick});
+
+  final VaultController controller;
+  final String current;
+  final ValueChanged<String> onPick;
+
+  @override
+  State<_SavedSymbolsSheet> createState() => _SavedSymbolsSheetState();
+}
+
+class _SavedSymbolsSheetState extends State<_SavedSymbolsSheet> {
+  late List<String> _saved;
+  bool _selecting = false;
+  final Set<String> _selected = {};
+  String? _notice;
+
+  @override
+  void initState() {
+    super.initState();
+    _saved = widget.controller.settings.savedSymbols;
+  }
+
+  void _beginSelecting(String symbol) {
+    setState(() {
+      _selecting = true;
+      _notice = null;
+      _selected
+        ..clear()
+        ..add(symbol);
+    });
+  }
+
+  void _toggle(String symbol) {
+    setState(() {
+      _notice = null;
+      if (!_selected.remove(symbol)) _selected.add(symbol);
+    });
+  }
+
+  void _cancelSelecting() {
+    setState(() {
+      _selecting = false;
+      _selected.clear();
+    });
+  }
+
+  Future<void> _removeSelected() async {
+    if (_selected.isEmpty) return;
+    final chosen = _saved.where(_selected.contains).toList();
+    final ok = await widget.controller.removeSavedSymbols(chosen);
+    if (!mounted) return;
+    if (!ok) return;
+    final next = widget.controller.settings.savedSymbols;
+    final removed = chosen.length;
+    setState(() {
+      _saved = next;
+      _selecting = false;
+      _selected.clear();
+      // The toast sits behind the open sheet, so confirm the removal here too.
+      _notice = removed == 1 ? '${chosen.single} removed.' : '$removed symbols removed.';
+    });
+    if (_saved.isEmpty) Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    final empty = _saved.isEmpty;
+    final hint = empty
+        ? 'No saved symbols yet. Type a symbol and tap Save under the Symbol field.'
+        : _selecting
+        ? (_selected.isEmpty ? 'Tap the symbols you want to remove.' : '${_selected.length} selected')
+        : 'Tap a symbol to put it in the ticket. Hold a symbol to remove it.';
+    final list = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final symbol in _saved)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: _buildRow(context, symbol),
+          ),
+      ],
+    );
+    return VaultSheet(
+      title: 'Saved symbols',
+      scrollable: false,
+      padding: const EdgeInsets.fromLTRB(18, 0, 18, 18),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10, top: 2),
+            child: Text(
+              _notice ?? hint,
+              style: context.sans(
+                size: 11.5,
+                weight: _notice != null ? FontWeight.w700 : FontWeight.w500,
+                color: _notice != null ? p.green : p.muted,
+                height: 1.4,
+              ),
+            ),
+          ),
+          if (_saved.length > 7)
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(context).height * 0.46),
+              child: SingleChildScrollView(child: list),
+            )
+          else
+            list,
+          if (_selecting && !empty) ...[
+            const SizedBox(height: 6),
+            Row(
+              children: [
+                Expanded(
+                  child: VaultButton(
+                    label: 'Cancel',
+                    variant: VaultButtonVariant.secondary,
+                    size: VaultButtonSize.sm,
+                    expand: true,
+                    onTap: _cancelSelecting,
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  flex: 2,
+                  child: VaultButton(
+                    label: 'Remove ${_selected.length}',
+                    variant: VaultButtonVariant.danger,
+                    size: VaultButtonSize.sm,
+                    expand: true,
+                    onTap: _selected.isEmpty ? null : _removeSelected,
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRow(BuildContext context, String symbol) {
+    final p = context.vp;
+    final isChecked = _selected.contains(symbol);
+    final isCurrent = symbol == widget.current;
+    final highlighted = _selecting ? isChecked : isCurrent;
+    return Pressable(
+      onTap: () {
+        if (_selecting) {
+          _toggle(symbol);
+          return;
+        }
+        widget.onPick(symbol);
+      },
+      onLongPress: _selecting ? null : () => _beginSelecting(symbol),
+      semanticLabel: _selecting
+          ? '${isChecked ? 'Deselect' : 'Select'} $symbol'
+          : 'Use saved symbol $symbol',
+      excludeSemantics: true,
+      pressedScale: 0.98,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+        decoration: BoxDecoration(
+          color: highlighted ? p.accentSoft : p.surface,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: highlighted ? p.accent : p.border),
+        ),
+        child: Row(
+          children: [
+            if (_selecting) ...[
+              Container(
+                width: 20,
+                height: 20,
+                decoration: BoxDecoration(
+                  color: isChecked ? p.accent : Colors.transparent,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: isChecked ? p.accent : p.borderStrong, width: 1.5),
+                ),
+                child: isChecked ? Icon(Icons.check_rounded, size: 14, color: p.onAccent) : null,
+              ),
+              const SizedBox(width: 10),
+            ],
+            Expanded(
+              child: Text(symbol, style: context.mono(size: 13.5, weight: FontWeight.w700, letterSpacing: 0.6)),
+            ),
+            if (!_selecting)
+              Icon(
+                isCurrent ? Icons.check_rounded : Icons.chevron_right_rounded,
+                size: 16,
+                color: isCurrent ? p.accent : p.faint,
+              ),
+          ],
+        ),
       ),
     );
   }

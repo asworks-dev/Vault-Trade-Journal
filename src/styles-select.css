@@ -68,6 +68,12 @@
   cursor: not-allowed;
 }
 
+/* Icon-only trigger: just the chevron, centred. */
+.vt-select.is-icon {
+  justify-content: center;
+  padding: 0;
+}
+
 .vt-select-value {
   min-width: 0;
   overflow: hidden;
@@ -133,6 +139,130 @@
 .vt-menu-option span {
   overflow: hidden;
   text-overflow: ellipsis;
+}
+
+.vt-menu-option.is-selecting {
+  justify-content: flex-start;
+  gap: 8px;
+}
+
+.vt-menu-label {
+  flex: 1;
+  min-width: 0;
+}
+
+.vt-menu-check {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 15px;
+  height: 15px;
+  border: 1px solid var(--border-strong);
+  border-radius: 4px;
+  background: var(--bg);
+  color: #fff;
+  transition:
+    border-color 0.12s ease,
+    background 0.12s ease;
+}
+
+.vt-menu-check.is-checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+
+.vt-menu-option.is-checked {
+  background: var(--accent-soft);
+  color: var(--text);
+  font-weight: 600;
+}
+
+.vt-menu-hint {
+  position: sticky;
+  bottom: -5px;
+  margin: 4px -5px -5px;
+  padding: 7px 13px 9px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+  color: var(--faint);
+  font-size: 10px;
+  line-height: 1.35;
+  white-space: normal;
+}
+
+.vt-menu-manage {
+  position: sticky;
+  bottom: -5px;
+  margin: 4px -5px -5px;
+  padding: 7px 8px 8px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}
+
+.vt-menu-manage-head {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.vt-menu-manage-actions {
+  display: flex;
+  gap: 6px;
+}
+
+.vt-menu-link,
+.vt-menu-remove {
+  flex: 1;
+  height: 28px;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background 0.12s ease,
+    border-color 0.12s ease,
+    transform 0.1s var(--ease-out, ease);
+}
+
+.vt-menu-link {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-dim);
+}
+
+.vt-menu-link:hover:not(:disabled) {
+  background: var(--panel-2);
+  color: var(--text);
+}
+
+.vt-menu-remove {
+  border: 1px solid color-mix(in srgb, var(--red) 38%, transparent);
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+  color: var(--red);
+}
+
+.vt-menu-remove:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--red) 20%, transparent);
+}
+
+.vt-menu-link:active:not(:disabled),
+.vt-menu-remove:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.vt-menu-link:disabled,
+.vt-menu-remove:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.vt-menu-link:focus-visible,
+.vt-menu-remove:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .vt-menu-option.is-active {

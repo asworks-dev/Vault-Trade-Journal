@@ -14,13 +14,14 @@
 
   <p>
     <a href="LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-2f855a?style=flat-square" alt="License: GPL-3.0-only"></a>
-    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.6"><img src="https://img.shields.io/badge/release-3.1.6-0f766e?style=flat-square" alt="Release 3.1.6"></a>
+    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.7"><img src="https://img.shields.io/badge/release-3.1.7-0f766e?style=flat-square" alt="Release 3.1.7"></a>
     <img src="https://img.shields.io/badge/platform-Windows%20x64%20%C2%B7%20Android-334155?style=flat-square" alt="Platform: Windows x64 and Android">
   </p>
 
   <p>
     <a href="#download">Download</a> &nbsp;·&nbsp;
     <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp;
+    <a href="#desktop-app-in-detail">Desktop app</a> &nbsp;·&nbsp;
     <a href="#mobile-app-android">Mobile app</a> &nbsp;·&nbsp;
     <a href="#features">Features</a> &nbsp;·&nbsp;
     <a href="#your-data">Your data</a> &nbsp;·&nbsp;
@@ -41,156 +42,244 @@ Vault Trade Journal is a standalone desktop journal for Windows and the journal-
 - **A fresh start whenever you want.** **Settings → Delete all data** erases the journal, playbook, watchlist, screenshots, reminders, backup copies, saved symbols and preferences after a confirmation, then opens an empty vault with the default settings.
 - **Backup and sync when you choose.** Export or restore the whole vault as one ZIP, or start an encrypted sync with another device on your network or by temporary QR invite, including across different networks (Wi-Fi or mobile data).
 - **Notifications you can hear.** Watchlist reminders arrive as native Windows notifications on the desktop and local device notifications on Android, now with the app's own notification sound.
-- **Saved symbols for fast entry.** Save the tickers you trade and pick them from a small dropdown beside the Symbol field instead of typing them again for every trade.
+- **Saved symbols for fast entry, with easy removal.** Save the tickers you trade and pick them from a small chevron dropdown beside the Symbol field instead of typing them again for every trade. Hold a saved symbol to select several and remove them in one step — on both desktop and Android.
 - **Free software.** Licensed under GPL-3.0-only, with full third-party notices.
 
 ## Screenshots
 
-<p align="center"><sub>All screenshots show a fictional sample journal created for documentation. No personal or sample journal data is included in this repository, the installers or the source archive.</sub></p>
+<p align="center"><sub>All photos show a fictional sample journal created for documentation. No personal or sample journal data is included in this repository, the installers or the source archive.</sub></p>
 
-### Trading Journal
+### Desktop app
 
-The Trading Journal is the home page and the heart of the app. The metrics strip at the top shows six numbers for the period you choose — Net P&L, win rate, profit factor, average win, average loss and total trades — for the month, week, day or all time. Below it, the month calendar paints every trading day with its net result, the number of trades and a small `1W/1L` badge, adds a WEEK column with each week's net result and win rate, and closes with a month summary. Click a day to filter the trade log, click a week or the month summary to open the deep analysis for that period, or press **Add trade** to record a trade on the selected date. The strip, calendar and trade log all recalculate as you log.
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/photos/trading-journal.png" alt="Trading Journal — every trade, in one calendar" width="100%"></td>
+    <td align="center" width="50%"><img src="docs/photos/all-time-analysis.png" alt="All-Time Analysis — find out whether your edge is real" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub><strong>Trading Journal</strong> — click a week or month for its deep analysis, add a trade on any date, and watch win rate and profit factor update as you log.</sub></td>
+    <td align="center" valign="top"><sub><strong>All-Time Analysis</strong> — expectancy per trade, max drawdown, recovery factor and the equity curve for all time or a rolling window.</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/photos/consistency.png" alt="Consistency — see your streaks before they become habits" width="100%"></td>
+    <td align="center" width="50%"><img src="docs/photos/playbook.png" alt="Playbook — write the rules before you trade" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub><strong>Consistency</strong> — the year view of every trading day, coloured by result, with a month view that jumps straight into the journal.</sub></td>
+    <td align="center" valign="top"><sub><strong>Playbook &amp; Rules</strong> — thesis, strategy profile, pre-trade checklist, rule sections and reference screenshots, shareable as a PDF.</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/photos/watchlist.png" alt="Watchlist — plan the setup before the market opens" width="100%"></td>
+    <td align="center" width="50%"><img src="docs/photos/sync.png" alt="Encrypted sync — the same journal on every device" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub><strong>Watchlist</strong> — session, status, entry, stop, targets, triggers, notes and reminders for every setup you are stalking.</sub></td>
+    <td align="center" valign="top"><sub><strong>Encrypted sync</strong> — a single-use five-minute QR invite or same-network pairing, with <strong>Include settings</strong> carrying theme, currency, the Watchlist toggle and saved symbols.</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/photos/settings.png" alt="Settings — local-first by design" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub><strong>Settings</strong> — your data stays on your machine: plain JSON files, ZIP backup and restore, theme, display currency, reminders, Delete all data and license facts.</sub></td>
+  </tr>
+</table>
+
+### Mobile app (Android)
 
 <p align="center">
-  <img src="docs/photos/trading-journal.png" alt="Trading Journal: monthly calendar, weekly rollups, P&amp;L metrics and the trade log" width="100%">
+  <img src="vault-trade-flutter/docs/photos/hero.png" alt="Vault Trade Journal for Android — five phones showing journal, analysis, consistency, playbook, watchlist and encrypted sync" width="100%">
 </p>
-<p align="center"><sub><strong>Trading Journal</strong> — every trade in one calendar: daily P&amp;L, weekly rollups, the six-number performance strip and the trade log for the selected day.</sub></p>
+<p align="center"><sub><strong>Vault Trade Journal for Android</strong> — the same journal, analysis, consistency map, playbook, watchlist and encrypted sync, built for the phone.</sub></p>
 
-<p align="center">
-  <img src="docs/photos/journal-light.png" alt="Trading Journal in the light theme with the December 2026 calendar and WEEK column" width="100%">
-</p>
-<p align="center"><sub><strong>Trading Journal · light theme</strong> — the December 2026 calendar with green and red day cells, `1W/1L` badges, the metrics strip and the WEEK column.</sub></p>
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/journal.png" alt="Journal — your trading month at a glance" width="100%"></td>
+    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/analysis.png" alt="Analysis — find your edge in the numbers" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub><strong>Journal</strong> — every trade in one calendar: daily results, win rate and profit factor at a glance.</sub></td>
+    <td align="center" valign="top"><sub><strong>Analysis</strong> — cumulative P&amp;L, drawdown and expectancy across your history.</sub></td>
+  </tr>
+</table>
 
-<p align="center">
-  <img src="docs/photos/journal-dark.png" alt="Trading Journal in the dark theme" width="100%">
-</p>
-<p align="center"><sub><strong>Trading Journal · dark theme</strong> — the same journal in the dark terminal palette, with the theme switch in the header.</sub></p>
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/consistency.png" alt="Consistency — show up every day" width="100%"></td>
+    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/playbook.png" alt="Playbook — trade by your own rules" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub><strong>Consistency</strong> — how steadily you trade: a heat map of green and red days with your best streak</sub></td>
+    <td align="center" valign="top"><sub><strong>Playbook</strong> — each strategy with its thesis, profile and pre-trade checklist.</sub></td>
+  </tr>
+</table>
 
-### Trade ticket and saved symbols
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/watchlist.png" alt="Watchlist — plan before the open" width="100%"></td>
+    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/sync.png" alt="Sync — take your vault with you" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub><strong>Watchlist</strong> — entry, stop, targets, triggers and notes for every setup, with a reminder time you can tap to edit.</sub></td>
+    <td align="center" valign="top"><sub><strong>Sync</strong> — pair devices by QR invite, end-to-end encrypted, with no account and no cloud.</sub></td>
+  </tr>
+</table>
 
-The trade ticket is the form behind **Add trade**. It records the outcome and signed result, the symbol, entry price, stop loss, shares, the percentage of the move captured, up to ten take-profit targets, entry and exit times, notes and up to twelve screenshots. There is no separate exit price field: the highest take profit is the exit and drives the move, the planned R:R and the auto-calculated result. Leave the R:R empty and it is derived from entry, stop loss and the highest target. Old trades that only stored an exit price show it as their first take-profit target when edited.
+## Desktop app in detail
 
-Beside the Symbol field sits a compact dropdown of your **saved symbols**. Type a ticker, press the small **Save** button under the Symbol field, and it is kept in `settings.json`; next time open the dropdown and click the symbol to fill it in. The button shows **Saved** when the ticker is already in the list, and the same list travels to the phone through sync and ZIP backups.
+The Windows app is a single window with a left sidebar and a slim header. The sidebar carries the six pages in the order you use them — **Trading Journal**, **Playbook**, **All-Time Analysis**, **Watchlist** (when it is switched on in Settings), **Consistency** and **Settings** at the bottom. The header holds the **Sync** button (the QR icon: *Sync with a QR invite*) and the light/dark theme switch. Every page reads from the same local vault, so anything you change in one place — a result in the journal, a checked rule in the playbook, a reminder on a watchlist stock — is reflected everywhere else immediately and written to disk atomically.
+
+### The Trading Journal
+
+The Trading Journal is the home page and the heart of the app. It has three layers that stay in sync with each other:
+
+- **The metrics strip.** Six numbers for the period you choose with the period dropdown: **Net P&L**, **win rate**, **profit factor**, **average win**, **average loss** and **total trades**. Switch between month, week, day and all time and the strip recalculates from the trades in that window.
+- **The calendar.** A month grid where every trading day shows its net result, the number of trades logged that day and a compact `1W/1L` record badge. A **WEEK** column to the right shows each week's net result and win rate, and the bottom row closes with a month summary. Use the arrows to move between months.
+- **The trade log.** Below the calendar, every trade for the selected day is listed as a card with its symbol, outcome tag (WIN, LOSS or BREAKEVEN), P&L, entry, stop, targets, RR and screenshot count. Click a card to expand it and see move percentage, captured percentage, shares, notes and screenshot thumbnails; open the full-screen gallery and step through images with the arrow keys. Edit or delete a trade from the same card.
+
+Click a day to filter the log to that day, click a week cell or the month summary to open the **period deep analysis** (a focused report for that week or month), or press **Add trade** to open the trade ticket on the selected date. The session result at the top of the day drawer always shows the net for the day you are looking at, and you can export the day or a single trade as a PDF from the drawer's export menu. An empty journal opens with **"Your first trade starts here."** and a **Record your first trade** button that goes straight to the ticket.
+
+### The trade ticket
+
+The ticket is the form behind **Add trade**. It records:
+
+- the **outcome** (WIN, LOSS or BREAKEVEN) and the signed **result** in your display currency;
+- the **Symbol** (up to six letters on desktop) and an optional **percentage** of the move captured;
+- **Entry price**, **stop loss** and **shares**, with the planned risk/reward derived automatically when you leave RR empty;
+- the **take-profit ladder**: the first target is always shown and **Add target** adds more, up to ten. There is no separate exit price field — the highest take profit is the exit and drives the move, the planned R:R and the auto-calculated result. Old trades that only stored an exit price show it as their first take-profit target when edited;
+- **entry and exit times**, a **notes** box and **screenshots** (PNG, JPEG or WebP, up to 8 MB each) added by file picker, drag-and-drop or paste.
+
+The form validates as you type and refuses to save a trade without a symbol, a valid date or a usable price. Closing the ticket with the X, Escape or the backdrop auto-saves a valid draft and tells you so, while **Cancel** throws the draft away. Everything is long-only, matching the journal's model.
+
+### Saved symbols — save, pick and remove
+
+The small dropdown beside the **Symbol** field keeps the tickers you trade most, so you never retype them:
+
+- **Save.** Type a ticker (1–6 letters on desktop), then press the small **Save** button under the Symbol field. The ticker is added to `savedSymbols` in `settings.json` (sorted A–Z, up to 60 symbols) and the button changes to **Saved** with a check. The hint beside it shows how many saved symbols are available for the current ticket.
+- **Pick.** The dropdown trigger is icon-only — just a chevron (40 × 40 px) with no ticker text on it, exactly like the compact picker on the phone. Its tooltip and accessible label tell you how many are saved. Open it to see your saved tickers with a check on the current one; click one (or use the arrow keys and Enter) to put it in the Symbol field. The list shows all of your saved tickers with a check on the one already in the Symbol field, and the trigger is disabled when the list is empty.
+- **Remove.** Open the dropdown and **click and hold** any saved symbol for about half a second. The menu does not pick the symbol — it switches into selection mode: each row gets a checkbox, the held symbol is checked, and a footer appears with **Cancel** and **Remove N**. Click more rows to tick them, then press **Remove N** to delete every checked ticker in one step. The menu closes, the ticket updates, the list is written to `settings.json` and a toast confirms what was removed. Keyboard users get the same flow: **Delete** or **Backspace** on a highlighted option starts selection, **Space** or **Enter** toggles rows, **Delete** confirms, **Escape** leaves selection mode.
+- **Where the list lives.** Saved symbols are part of your settings, so they are included in the **ZIP backup/restore** and in **sync** when **Include settings** is on (see below). They are not tied to a single trade, and **Delete all data** clears them with the rest of your preferences.
 
 ### All-Time Analysis
 
-All-Time Analysis reviews your full history or a rolling 12-month, 90-day or 30-day window. Twelve scorecard numbers cover net P&L, win rate, profit factor, average win and average loss, total trades, expectancy, max drawdown, recovery factor, best day, worst day and green days. Below them sit the equity curve with the drawdown band, the win/loss/breakeven outcome mix, month-by-month and weekday rhythm bars, streaks, R-multiple buckets, a symbol leaderboard and insight cards. Export any range as a PDF.
+All-Time Analysis reviews your full history or a rolling **12-month**, **90-day** or **30-day** window. The page is built from:
 
-<p align="center">
-  <img src="docs/photos/all-time-analysis.png" alt="All-Time Analysis: scorecard, equity curve, drawdown, outcome mix and symbol leaders" width="100%">
-</p>
-<p align="center"><sub><strong>All-Time Analysis</strong> — the lifetime scorecard, equity and drawdown curves, outcome mix, streaks and symbol leaders for all time or a rolling window.</sub></p>
+- **Twelve scorecard numbers:** net P&L, win rate, profit factor, average win, average loss, total trades, expectancy, max drawdown, recovery factor, best day, worst day and green days.
+- **The equity curve** with its drawdown band underneath, so you can see when the account grew and how deep each pullback went.
+- **The outcome mix** (win / loss / breakeven donut), **month-by-month** and **weekday** rhythm bars, current and best streaks, R-multiple buckets, a **symbol leaderboard** and written insight cards that call out what the numbers mean.
+- **Export any range as a PDF** from the page header.
 
-<p align="center">
-  <img src="docs/photos/analysis-light.png" alt="All-Time Analysis in the light theme" width="100%">
-</p>
-<p align="center"><sub><strong>All-Time Analysis · light theme</strong> — scorecard, equity curve, drawdown, outcome mix and month-by-month bars.</sub></p>
-
-<p align="center">
-  <img src="docs/photos/analysis-dark.png" alt="All-Time Analysis in the dark theme" width="100%">
-</p>
-<p align="center"><sub><strong>All-Time Analysis · dark theme</strong> — the twelve scorecard numbers, equity curve and drawdown in the dark palette.</sub></p>
+Hover a point on the equity curve to read the running balance and date. Every number is derived from the recorded trade results and entry/exit prices — nothing is entered twice.
 
 ### Consistency
 
-Consistency turns your history into a full-year heat map. Every trading day is a square, coloured from light to deep green for a win, red for a loss or neutral for breakeven. The arrows browse other years so your history keeps working year after year. Month summaries show trading days, green days, red days, breakeven days and net P&L, and clicking a day opens its sheet with that day's trades and a link into the journal.
-
-<p align="center">
-  <img src="docs/photos/consistency.png" alt="Consistency map: full-year activity heat map with month summary" width="100%">
-</p>
-<p align="center"><sub><strong>Consistency map</strong> — a full-year heat map with month summaries, green and red day counts and a day sheet.</sub></p>
-
-<p align="center">
-  <img src="docs/photos/consistency-light.png" alt="Consistency view in the light theme" width="100%">
-</p>
-<p align="center"><sub><strong>Consistency · light theme</strong> — the year heat map, summary numbers and the selected day sheet.</sub></p>
-
-<p align="center">
-  <img src="docs/photos/consistency-dark.png" alt="Consistency view in the dark theme" width="100%">
-</p>
-<p align="center"><sub><strong>Consistency · dark theme</strong> — the same heat map and day sheet in the dark palette.</sub></p>
+Consistency turns your history into a full-year heat map. Every trading day is a square, coloured from light to deep green for a win, red for a loss or neutral for breakeven. The arrows browse previous and next years, so your history keeps working year after year. Month summaries show trading days, green days, red days, breakeven days and net P&L, and clicking a day opens its sheet with that day's trades and a direct link into the Trading Journal for that date. It is the fastest way to see whether a losing streak is one bad day or a pattern forming.
 
 ### Playbook & Rules
 
-The Playbook is your strategy library. Each strategy keeps a name, a thesis, profile rows (markets, timeframes, session, direction, max trades per day and risk per trade), a pre-trade checklist, seven rule sections (entry, exit, risk, management, no-go, mindset and review) and reference screenshots. Create, edit, reorder or delete strategies, tick the checklist before a trade, and share any strategy as a PDF.
+The Playbook is your strategy library. Each strategy is a sheet with:
 
-<p align="center">
-  <img src="docs/photos/playbook.png" alt="Playbook: strategy selector, thesis, profile and pre-trade readiness" width="100%">
-</p>
-<p align="center"><sub><strong>Playbook &amp; Rules</strong> — each strategy with its thesis, market profile, rulebook, pre-trade checklist and reference screenshots.</sub></p>
+- a **name** and a **thesis** (the reason the setup exists);
+- **profile rows** — markets, timeframes, session, direction, max trades per day and risk per trade;
+- a **pre-trade checklist** you tick before taking a setup;
+- **seven rule sections** — entry, exit, risk, management, no-go, mindset and review — each with its own list of rules;
+- **reference screenshots** with captions, attached the same way as trade screenshots.
 
-<p align="center">
-  <img src="docs/photos/playbook-light.png" alt="Playbook and Rules in the light theme" width="100%">
-</p>
-<p align="center"><sub><strong>Playbook &amp; Rules · light theme</strong> — the strategy selector, thesis, profile and pre-trade readiness bar.</sub></p>
+Create, edit or delete strategies from the Playbook, move through them with the selector, and tick the checklist as a readiness bar before a trade. Any strategy can be shared as a **PDF** with the sheet and its rules, so the plan on your screen is the plan you review after the session.
 
-<p align="center">
-  <img src="docs/photos/playbook-dark.png" alt="Playbook and Rules in the dark theme" width="100%">
-</p>
-<p align="center"><sub><strong>Playbook &amp; Rules · dark theme</strong> — the rule sections, checklist and strategy editor in the dark palette.</sub></p>
+### Watchlist and reminders
 
-### Watchlist
+The Watchlist tracks the names you are stalking, trading or holding. The header shows a status summary strip (Planned, Watching, Entered, Exited, Passed), a search box, three dropdown filters (session, status and sort) and a **Share PDF** button that exports either the stocks currently shown or a single stock sheet.
 
-The Watchlist tracks the stocks you plan to trade. Every stock has a session, a status (Planned, Watching, Entered, Exited or Passed), bias, catalyst, review date, entry/stop/target/exit levels, triggers with checkboxes, notes with timestamps and reference screenshots. Search, filter, sort, pin and export the list or a single stock sheet as a PDF. Set a reminder with date, time and an optional note and the desktop app shows a native Windows notification with the app's own sound, also while it sits in the notification-area tray.
+Each stock card and its detail view keep the full plan: symbol, company name, **status**, **session** (pre-market, open, after-hours and so on), **bias**, **catalyst**, a **review date**, the price ladder (**entry**, **stop**, **target(s)** and **exit**), **triggers** with checkboxes you tick as they fire, timestamped **notes**, **screenshots** and a pin to keep important names at the top. Clicking a reminder time opens a date and time picker; the five reminder fields (on/off, date, time, note, fired status) are stored in `watchlist.json`.
 
-<p align="center">
-  <img src="docs/photos/watchlist.png" alt="Watchlist stock detail: setup ladder, thesis, triggers and notes" width="100%">
-</p>
-<p align="center"><sub><strong>Watchlist</strong> — status summary strip, search and filters, pinned stock cards and a stock detail with entry, stop, target and exit levels, triggers, notes, reminders and charts.</sub></p>
+**Watchlist reminders** are real Windows notifications. The desktop app checks the clock in its main process, keeps running in the notification-area tray when you close the window, and shows a native Windows toast even when the window is hidden. Every notification plays the app's own bundled sound (`notification.mp3`), including reminders, test alerts and incoming sync requests, and it follows Windows' media volume and mute settings. **Settings → Reminders & alerts → Test alert** checks the whole path. The full reminder specification is in [docs/reminders.md](docs/reminders.md), and the same reminder fields sync and back up to the phone.
 
-<p align="center">
-  <img src="docs/photos/watchlist-light.png" alt="Watchlist in the light theme" width="100%">
-</p>
-<p align="center"><sub><strong>Watchlist · light theme</strong> — the stock list with the status summary strip, search, filters and P&amp;L levels.</sub></p>
+### Encrypted sync and QR invites
 
-<p align="center">
-  <img src="docs/photos/watchlist-dark.png" alt="Watchlist stock detail in the dark theme" width="100%">
-</p>
-<p align="center"><sub><strong>Watchlist · dark theme</strong> — the setup ladder, thesis, triggers and notes in the dark palette.</sub></p>
+Open **Sync** (the QR icon in the header) to start a transfer. Two modes share the same encrypted protocol (documented in [docs/sync-protocol.md](docs/sync-protocol.md)):
 
-### Encrypted sync
+- **Same network.** The app finds other Vault Trade devices on your LAN, and pairing starts only when both sides select each other. The initiating device pushes its settings to the other side.
+- **QR invite.** Show a single-use, five-minute invite that is drawn on screen immediately. The QR carries only the session, token, expiry, key fingerprint and this computer's LAN addresses — never trades or screenshots. Scan it with the in-app camera, a QR image or a pasted invite link. On the same Wi-Fi the guest connects straight to the LAN addresses in the invite; across different networks (a PC on one router and a phone on mobile data, or two phones on different providers) the guest falls back to built-in MQTT-over-TLS relays (EMQX and HiveMQ public test brokers) over IPv4, with encrypted envelopes only. For sensitive data you can point both devices at your own relay with `VT_SYNC_RELAY` and the bundled [`scripts/sync-relay.mjs`](scripts/sync-relay.mjs).
 
-Sync connects two Vault Trade devices with no account and no cloud storage. **Same network** lists the devices it finds on your Wi-Fi and pairs only when both sides confirm. **QR invite** shows a single-use, five-minute code that the other device scans with its camera or receives through **Copy invite link**. Both modes work on the same Wi-Fi and across different networks through encrypted relays, and all vault data travels end-to-end encrypted (ECDH P-256, HKDF-SHA-256, AES-256-GCM). Settings — theme, display currency, the Watchlist toggle and your saved symbols — travel only when **Include settings** is on.
+With **Include settings** switched on, the transfer also carries the settings document — **theme, display currency, the Watchlist toggle and saved symbols**. In a QR invite the host shares its settings with the guest; in same-network sync the initiating device pushes its settings. Device paths, sync keys and credentials never travel. During a QR transfer both devices show the same 6-character safety code to compare. Vault data travels end to end encrypted (ECDH P-256 key exchange, HKDF-SHA-256 derivation and AES-256-GCM envelopes), secrets live only in memory and are wiped when the session ends, and both devices merge rather than overwrite: new items are added, existing rows are kept, and reminder fields are filled in on the same stock on both sides. With **Include settings** off, no settings document is sent at all.
 
-<p align="center">
-  <img src="docs/photos/sync.png" alt="Sync: nearby LAN sync and encrypted QR invite on the desktop app" width="100%">
-</p>
-<p align="center"><sub><strong>Encrypted sync</strong> — nearby LAN pairing or a short QR invite, with end-to-end encryption and no account.</sub></p>
+### Backup, restore and the ZIP archive
 
-<p align="center">
-  <img src="docs/photos/sync-light.png" alt="QR invite sync dialog in the light theme" width="100%">
-</p>
-<p align="center"><sub><strong>Sync with QR · light theme</strong> — the QR invite dialog with Scan a QR code, Show my QR and the Include settings switch.</sub></p>
+**Settings → Backup & restore** is the manual safety net:
 
-<p align="center">
-  <img src="docs/photos/sync-dark.png" alt="QR invite sync dialog in the dark theme" width="100%">
-</p>
-<p align="center"><sub><strong>Sync with QR · dark theme</strong> — the same QR invite and nearby sync dialog in the dark palette.</sub></p>
+- **Export ZIP** writes one archive with `manifest.json`, `journal.json`, `strategies.json`, `watchlist.json`, `settings.json` (including your `savedSymbols`) and a `screenshots/` folder with every attached image.
+- **Import ZIP** reads a backup from this or another computer, adds every new trade, strategy and watchlist stock, keeps existing rows, fills in reminder fields on matching stocks, copies the screenshots into the vault and restores the archive's settings when it has them — theme, currency, the Watchlist toggle and saved symbols.
+- **Load sample data** fills a sample December 2026 (every weekday, 46 trades), three strategies and six watchlist stocks with notes and three upcoming reminders, so you can explore every page before entering real trades.
 
-### Settings
+You can also copy the `vault` folder itself to move everything by hand.
 
-Settings holds everything that is not a trade. Switch between the light and dark themes, toggle the Watchlist page in the sidebar, send a test alert for reminders, pick the display currency from 155 ISO 4217 currencies, open the vault folder, export or import the whole vault as one ZIP, load the December 2026 sample vault, delete all data to start fresh, and read the version, scope, storage and license facts.
+### Settings, themes, currency and Delete all data
 
-<p align="center">
-  <img src="docs/photos/settings.png" alt="Settings: appearance, display currency, backup, reminders, start fresh and about" width="100%">
-</p>
-<p align="center"><sub><strong>Settings</strong> — appearance, display currency, watchlist reminders, backup and restore, delete all data and the about card.</sub></p>
+**Settings** is organised in cards:
 
-<p align="center">
-  <img src="docs/photos/settings-light-top.png" alt="Settings top cards in the light theme" width="100%">
-</p>
-<p align="center"><sub><strong>Settings · top cards (light theme)</strong> — appearance, watchlist visibility, Reminders &amp; alerts and display currency.</sub></p>
+- **Appearance** — choose **Light** (the default, clean white and cobalt) or **Dark** (the obsidian terminal palette with electric turquoise accents). The header switch and these buttons both remember your choice.
+- **Watchlist** — show or hide the Watchlist page in the sidebar.
+- **Reminders & alerts** — send a **Test alert** to confirm Windows notifications and the app sound.
+- **Display currency** — pick from 155 ISO 4217 currencies. Amounts are labelled with the currency symbol without converting them.
+- **Local data vault** — see the vault folder path and open it in File Explorer.
+- **Backup & restore** — Export ZIP, Import ZIP and Load sample data.
+- **Start fresh** — **Delete all data** asks for confirmation and lists what will go, then deletes every trade, strategy, watchlist stock, reminder, screenshot, `.bak` copy and scratch export, cancels scheduled reminders and resets theme, currency, the Watchlist toggle and saved symbols. Any running sync is stopped first, and the action cannot be undone.
+- **About** — the app version, runtime, scope, storage facts and license: **GPL-3.0-only**, private source on GitHub. There is no license card, license key or activation state anywhere in the app.
 
-<p align="center">
-  <img src="docs/photos/settings-dark-top.png" alt="Settings top cards in the dark theme" width="100%">
-</p>
-<p align="center"><sub><strong>Settings · top cards (dark theme)</strong> — the same cards in the dark palette.</sub></p>
+### Privacy, files and keyboard
 
-<p align="center">
-  <img src="docs/photos/settings-light-backup.png" alt="Settings backup card in the light theme" width="100%">
-</p>
-<p align="center"><sub><strong>Settings · backup and about (light theme)</strong> — the local data vault, Backup &amp; restore (Export ZIP, Import ZIP, Load sample data) and the about card.</sub></p>
+The packaged renderer runs under a strict `default-src 'none'` Content Security Policy that allows only the app's own bundled files, local screenshot images and the bundled notification sound. A normal journal session makes no network requests; only an opt-in sync touches the network. All data lives in plain JSON files under `%APPDATA%\vault-trade-journal\vault\` (see [Your data](#your-data)). For keyboard and focus, every control has a visible focus ring, `Esc` closes drawers, menus and dialogs, motion respects your reduced-motion setting, and primary controls keep a 44 px minimum hit target.
+
+## Mobile app (Android)
+
+The Flutter phone app lives in [`vault-trade-flutter/`](vault-trade-flutter) and uses the same vault files, the same settings and the same encrypted sync protocol as the desktop app. It is the journal-only edition: no broker connection, no account, no cloud and no telemetry, licensed under GPL-3.0-only. The phone UI uses the desktop palette and sharp clean style: white and cobalt blue in light mode, obsidian black and electric turquoise in dark mode (Ink · Obsidian), the real VT logo, Manrope UI text and JetBrains Mono numbers, a glass top bar with a settings gear and a floating glass island bottom nav with icon-only tabs that reveal the active tab name in the accent colour.
+
+- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.7.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.7/Vault-Trade-Journal-Mobile-3.1.7.apk)
+- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.7-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.7/Vault-Trade-Journal-Mobile-3.1.7-source.tar.gz)
+- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.7-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.7/Vault-Trade-Journal-Mobile-3.1.7-source.zip)
+- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.7/SHA256SUMS.txt)
+- **Source and build steps:** [`vault-trade-flutter/README.md`](vault-trade-flutter/README.md)
+
+The APK is signed with the Flutter debug keystore. It installs on a phone but is not Play Store signed. Allow installs from this source on your phone when asked.
+
+### Journal and the trade ticket
+
+The phone Journal has the same structure as the desktop page: a period switch (Month, Week, Day, All time), the six metrics (Net P&L, win rate, profit factor, average win, average loss and trades), a month calendar with each day's result and a `1W/1L` record, a scrollable WEEK column with each week's net and win rate, a month summary and the trade log. Tap a date to filter that day and add a trade on it; tap a week cell or the month summary to open the deep analysis for that week or month. The day log lists that day's trades with their results and lets you open, edit or share one.
+
+The ticket records a long-only trade with the take-profit ladder always visible from the first target, **Add target** for up to ten targets, auto R:R, result, entry and exit times, notes and screenshots. The first run opens on a friendly empty state that leads straight to a new trade, and every trade detail and day log can be shared as a desktop-style PDF.
+
+### Saved symbols on the phone
+
+Beside the Symbol field is the compact saved-symbols button, which shows the number of saved tickers and a chevron (or just the chevron when the list is empty). Type a ticker (up to 12 characters: letters, digits, `.` or `-`) and tap the small **Save** pill under the Symbol field; it changes to **Saved**, the ticker is stored in `settings.json` under `savedSymbols` (sorted A–Z, up to 60) and a toast confirms it.
+
+Tap the saved-symbols button to open the **Saved symbols** sheet. Tap any row to put that ticker into the ticket, or **tap and hold** a row to manage the list: the sheet enters selection mode, the held symbol is already ticked with a checkbox, tapping other rows toggles them, and the footer shows an `N selected` counter with **Cancel** and **Remove N**. Pressing **Remove N** deletes every selected ticker from `settings.json`, updates the sheet in place, confirms the removal in the sheet hint and in a toast (`AAPL removed.` or `2 symbols removed.`), and closes the sheet if the list is now empty. The removal applies to the account on the phone and travels to the desktop through sync and ZIP backups like every other setting.
+
+### Analysis and period deep dives
+
+**Analysis** opens on All time with a 12-month, 90-day or 30-day window. Twelve scorecard numbers, insight cards, an equity curve with tap-to-inspect trades, the win/loss split, month, weekday and time-of-day bars, streaks, R-multiple buckets and symbol leaders all sit on one page, and the whole report shares as a PDF. **Week** and **month deep analyses** open from the Journal and add six KPIs, a cumulative P&L chart, a win/loss donut, day-by-day bars, risk/reward stats and a symbol breakdown.
+
+### Consistency and Playbook
+
+**Consistency** has a year map and a month map, summary stats (trading days, green days, red days, breakeven days, net P&L and best streak), a tappable day sheet that opens the journal for that date and PDF sharing. The **Playbook** holds your strategies: a selector, the thesis, profile rows, a pre-trade checklist, seven rule sections (entry, exit, risk, management, no-go, mindset and review) and reference screenshots, with PDF sharing for every strategy. Create, edit or delete strategies directly on the phone.
+
+### Watchlist and phone reminders
+
+The phone Watchlist has a status summary strip, upcoming reminders, search, three dropdown filters (session, status and sort), pinned stocks with inline session and status dropdowns, and a stock detail with the price ladder, thesis, triggers, notes, screenshots, reminder switch, reminder time and PDF sharing. Tap the reminder time, pick the date, pick the time and it is saved and rescheduled. Reminders arrive as local device notifications with the app's own sound, even when the app is closed or the phone is locked, and the five reminder fields sync and back up to the desktop app.
+
+### Backup, sync and settings on the phone
+
+**Settings** switches the Daylight and Obsidian themes, picks the display currency, toggles the Watchlist tab, sends a reminder test, opens the PDF exports, shows the local vault facts and **Delete all data** under Start fresh. **Backup** is one screen for **Export full vault** (a ZIP through the system save dialog, including trades, playbook, watchlist, reminders, screenshots and settings — theme, currency, Watchlist toggle and saved symbols), **Restore a backup** (system file picker, merges new rows and restores settings including saved symbols) and sample data.
+
+**Sync** pairs nearby devices on the same Wi-Fi after both sides confirm, or shows a single-use five-minute **QR invite** that also works across different networks, with end-to-end encryption on every transfer. With **Include settings** on, theme, display currency, the Watchlist toggle and saved symbols travel with the vault; in a QR invite the host shares its settings with the guest, and in same-network sync the initiating device pushes them. Device paths, keys and credentials never travel.
 
 ## Download
 
@@ -198,13 +287,13 @@ Get the latest release from [github.com/asworks-dev/Vault-Trade-Journal/releases
 
 | Release asset | What it is |
 | --- | --- |
-| `Vault-Trade-Journal-Setup-2.3.6.exe` | **Windows installer (EXE).** Per-user setup for Windows 10/11 x64. No administrator rights needed, and uninstalling keeps your journal data. |
-| `Vault-Trade-Journal-2.3.6-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
-| `Vault-Trade-Journal-2.3.6-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
-| `Vault-Trade-Journal-2.3.6-source.tar.gz` | **Desktop source snapshot.** Clean `git archive` of tag `v3.1.6` (desktop app 2.3.6); no `node_modules`, build output, local data or development files. |
-| `Vault-Trade-Journal-Mobile-3.1.6.apk` | **Android app (APK).** Flutter build 3.1.6 (version code 10) for Android phones. |
-| `Vault-Trade-Journal-Mobile-3.1.6-source.tar.gz` | **Mobile source snapshot (tar.gz).** Clean `git archive` of `vault-trade-flutter/` at tag `v3.1.6`; unpack with `tar -xzf`. |
-| `Vault-Trade-Journal-Mobile-3.1.6-source.zip` | **Mobile source snapshot (ZIP for Windows).** The same `vault-trade-flutter/` tree as the tarball, zipped for Windows Explorer. |
+| `Vault-Trade-Journal-Setup-2.3.7.exe` | **Windows installer (EXE).** Per-user setup for Windows 10/11 x64. No administrator rights needed, and uninstalling keeps your journal data. |
+| `Vault-Trade-Journal-2.3.7-win-x64.msi` | **Windows Installer (MSI).** Guided per-user installation package for Windows 10/11 x64, with desktop and Start menu shortcuts. |
+| `Vault-Trade-Journal-2.3.7-win-x64.zip` | **Portable build.** Extract it anywhere and run `Vault Trade Journal.exe`; nothing to install. |
+| `Vault-Trade-Journal-2.3.7-source.tar.gz` | **Desktop source snapshot.** Clean `git archive` of tag `v3.1.7` (desktop app 2.3.7); no `node_modules`, build output, local data or development files. |
+| `Vault-Trade-Journal-Mobile-3.1.7.apk` | **Android app (APK).** Flutter build 3.1.7 (version code 11) for Android phones. |
+| `Vault-Trade-Journal-Mobile-3.1.7-source.tar.gz` | **Mobile source snapshot (tar.gz).** Clean `git archive` of `vault-trade-flutter/` at tag `v3.1.7`; unpack with `tar -xzf`. |
+| `Vault-Trade-Journal-Mobile-3.1.7-source.zip` | **Mobile source snapshot (ZIP for Windows).** The same `vault-trade-flutter/` tree as the tarball, zipped for Windows Explorer. |
 | `SHA256SUMS.txt` | **Checksums.** SHA-256 hashes for every file in the release, including the mobile app and both mobile source archives. |
 
 **First launch**
@@ -216,188 +305,9 @@ Get the latest release from [github.com/asworks-dev/Vault-Trade-Journal/releases
 The Windows builds are not code-signed, so SmartScreen may ask you to confirm the first launch. To check a download, compare its hash with `SHA256SUMS.txt`:
 
 ```powershell
-Get-FileHash .\Vault-Trade-Journal-Setup-2.3.6.exe -Algorithm SHA256
-Get-FileHash .\Vault-Trade-Journal-2.3.6-win-x64.msi -Algorithm SHA256
+Get-FileHash .\Vault-Trade-Journal-Setup-2.3.7.exe -Algorithm SHA256
+Get-FileHash .\Vault-Trade-Journal-2.3.7-win-x64.msi -Algorithm SHA256
 ```
-
-## Mobile app (Android)
-
-The Flutter phone app lives in [`vault-trade-flutter/`](vault-trade-flutter) and uses the same vault files and encrypted sync protocol as the desktop app. It has the desktop calendar with a week column and `1W/1L` day badges, week and month deep analysis, desktop-style PDF exports, the Playbook, all-time Analysis, Consistency map, Watchlist, phone reminders with the app's own notification sound, a tap-to-edit reminder time, saved symbols in the trade ticket, backup, LAN and QR sync that also works across different networks, an obsidian dark theme and **Settings → Delete all data**.
-
-<p align="center">
-  <img src="vault-trade-flutter/docs/photos/hero.png" alt="Vault Trade Journal for Android — five phone screens showing journal, analysis, playbook, watchlist and encrypted sync" width="100%">
-</p>
-<p align="center"><sub><strong>Vault Trade Journal for Android</strong> — the same journal, playbook, analysis, watchlist and encrypted sync, built for the phone.</sub></p>
-
-- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.6.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.6/Vault-Trade-Journal-Mobile-3.1.6.apk) (85 MB)
-- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.6-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.6/Vault-Trade-Journal-Mobile-3.1.6-source.tar.gz)
-- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.6-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.6/Vault-Trade-Journal-Mobile-3.1.6-source.zip)
-- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.6/SHA256SUMS.txt)
-- **Source and build steps:** [`vault-trade-flutter/README.md`](vault-trade-flutter/README.md)
-
-The APK is signed with the Flutter debug keystore. It installs on a phone but is not Play Store signed. Allow installs from this source on your phone when asked.
-
-### Every page on the phone
-
-<table>
-  <tr>
-    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/journal.png" alt="Journal — your trading month at a glance" width="100%"></td>
-    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/analysis.png" alt="Analysis — find your edge in the numbers" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Journal</strong> — your trading month at a glance: calendar, week column and six metrics.</sub></td>
-    <td align="center" valign="top"><sub><strong>Analysis</strong> — find your edge: scorecard, equity curve and drawdown.</sub></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/consistency.png" alt="Consistency — show up every day" width="100%"></td>
-    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/playbook.png" alt="Playbook — trade by your own rules" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Consistency</strong> — show up every day: heat map, streaks and best and worst day.</sub></td>
-    <td align="center" valign="top"><sub><strong>Playbook</strong> — trade by your own rules: thesis, profile and pre-trade checklist.</sub></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/watchlist.png" alt="Watchlist — plan before the open" width="100%"></td>
-    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/sync.png" alt="Sync — take your vault with you" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Watchlist</strong> — plan before the open: setup ladder, thesis, triggers and notes.</sub></td>
-    <td align="center" valign="top"><sub><strong>Sync</strong> — take your vault with you: nearby LAN pairing and QR invites.</sub></td>
-  </tr>
-</table>
-
-### Journal and the trade ticket
-
-The phone Journal has the same structure as the desktop page: a period switch (Month, Week, Day, All time), the six metrics (Net P&L, win rate, profit factor, average win, average loss and trades), a month calendar with each day's result and a `1W/1L` record, a scrollable WEEK column with each week's net and win rate, a month summary and the trade log. Tap a date to filter that day and add a trade on it; tap a week cell or the month summary to open the deep analysis for that week or month. The ticket records a long-only trade with the take-profit ladder always visible from the first target, **Add target** for up to ten targets, auto R:R, result, times, notes and up to twelve screenshots. Beside the Symbol field is the saved-symbols dropdown; the small **Save** button below it keeps the ticker for one-tap reuse next time. Every ticket and day log can be shared as a desktop-style PDF.
-
-<table>
-  <tr>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/01-journal-empty.png" alt="Empty journal with the first-trade prompt" width="100%"></td>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/04-journal-calendar.png" alt="Journal calendar with day results, week column and month metrics" width="100%"></td>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/05-journal-day-log.png" alt="Journal filtered to one day with the trade log" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Empty journal</strong> — the first-run prompt leads straight to a new trade.</sub></td>
-    <td align="center" valign="top"><sub><strong>Journal calendar</strong> — day results, 1W/1L badges, the week column and the metrics strip.</sub></td>
-    <td align="center" valign="top"><sub><strong>Day log</strong> — one day filtered with its trades and totals.</sub></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/23-journal-obsidian.png" alt="Journal in the obsidian dark theme" width="100%"></td>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/03-trade-detail.png" alt="Trade ticket detail with execution levels, risk, reward and edit actions" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Obsidian dark journal</strong> — the journal in the dark palette with turquoise accents.</sub></td>
-    <td align="center" valign="top"><sub><strong>Trade ticket</strong> — execution levels, take-profit ladder, R:R, result, notes and screenshots.</sub></td>
-  </tr>
-</table>
-
-### Analysis
-
-Analysis opens on All time with a 12-month, 90-day or 30-day window. Twelve scorecard numbers, insight cards, an equity curve with tap-to-inspect trades, the win/loss split, month, weekday and time-of-day bars, streaks, R-multiple buckets and symbol leaders all sit on one page, and the whole report shares as a PDF. Week and month deep analyses open from the Journal and add six KPIs, a cumulative P&L chart, a win/loss donut, day-by-day bars, risk/reward stats and a symbol breakdown.
-
-<table>
-  <tr>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/06-week-analysis.png" alt="Week deep analysis with KPIs, P&amp;L chart, win/loss donut and day bars" width="100%"></td>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/07-month-analysis.png" alt="Month deep analysis with KPIs, equity chart and symbol breakdown" width="100%"></td>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/11-analysis.png" alt="All-time analysis with scorecard, equity curve and drawdown" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Week deep analysis</strong> — six KPIs, cumulative P&amp;L chart, win/loss donut and day bars.</sub></td>
-    <td align="center" valign="top"><sub><strong>Month deep analysis</strong> — KPIs, equity chart and symbol breakdown.</sub></td>
-    <td align="center" valign="top"><sub><strong>All-time analysis</strong> — scorecard, equity curve and drawdown.</sub></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/12-analysis-edge.png" alt="Analysis edge cards and symbol leaders" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Analysis edge</strong> — insight cards, streaks and symbol leaders.</sub></td>
-  </tr>
-</table>
-
-### Consistency and Playbook
-
-Consistency has a year map and a month map, summary stats, a tappable day sheet that opens the journal for that date and PDF sharing. The Playbook holds your strategies: a selector, the thesis, profile rows, a pre-trade checklist, seven rule sections (entry, exit, risk, management, no-go, mindset and review) and reference screenshots, with PDF sharing for every strategy.
-
-<table>
-  <tr>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/13-consistency-year.png" alt="Consistency year heat map" width="100%"></td>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/14-consistency-month.png" alt="Consistency month view with summary stats" width="100%"></td>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/08-playbook.png" alt="Playbook strategy ledger" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Consistency · year</strong> — the year heat map, month strip and day sheet.</sub></td>
-    <td align="center" valign="top"><sub><strong>Consistency · month</strong> — the month map with stats and the best streak.</sub></td>
-    <td align="center" valign="top"><sub><strong>Playbook</strong> — the strategy ledger with thesis, profile and readiness bar.</sub></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/09-playbook-ledger.png" alt="Playbook rule ledger with strategy sections" width="100%"></td>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/10-playbook-editor.png" alt="Playbook strategy editor with checklist and rule sections" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Playbook rules</strong> — each rule section in its own card, ticked off before a trade.</sub></td>
-    <td align="center" valign="top"><sub><strong>Strategy editor</strong> — thesis, profile, checklist and every rule section.</sub></td>
-  </tr>
-</table>
-
-### Watchlist and phone reminders
-
-The phone Watchlist has a status summary strip, upcoming reminders, search, three dropdown filters (session, status and sort), pinned stocks with inline session and status dropdowns, and a stock detail with the price ladder, thesis, triggers, notes, screenshots, reminder switch, reminder time and PDF sharing. Tap the reminder time, pick the date, pick the time and it is saved and rescheduled. Reminders arrive as local device notifications with the app's own sound, even when the app is closed or the phone is locked, and the five reminder fields sync and back up to the desktop app.
-
-<table>
-  <tr>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/15-watchlist.png" alt="Watchlist with status summary strip, filters and stock cards" width="100%"></td>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/16-watch-detail.png" alt="Stock detail with setup ladder, thesis, triggers and notes" width="100%"></td>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/17-watch-reminder.png" alt="Edit stock screen with price ladder, thesis and triggers" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Watchlist</strong> — status summary strip, search, filters and stock cards.</sub></td>
-    <td align="center" valign="top"><sub><strong>Stock detail</strong> — price ladder, thesis, triggers and notes.</sub></td>
-    <td align="center" valign="top"><sub><strong>Edit stock</strong> — reminder date, time, note, levels and charts.</sub></td>
-  </tr>
-</table>
-
-### Settings, backup and sync on the phone
-
-Settings switches the Daylight and Obsidian themes, picks the display currency, toggles the Watchlist tab, sends a reminder test, exports the vault as a ZIP through the system save dialog, restores a backup, opens the PDF exports, shows the local vault facts and **Delete all data** under Start fresh. Backup is one screen for export, import and sample data. Sync pairs nearby devices on the same Wi-Fi or shows a single-use QR invite that also works across different networks, with end-to-end encryption on every transfer.
-
-<table>
-  <tr>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/18-settings.png" alt="Settings with appearance, preferences and backup actions" width="100%"></td>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/19-settings-vault.png" alt="Settings vault facts and start fresh section" width="100%"></td>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/22-backup.png" alt="Backup screen for export, import and sample data" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Settings</strong> — appearance, preferences and PDF exports.</sub></td>
-    <td align="center" valign="top"><sub><strong>Your vault</strong> — local vault facts and Start fresh.</sub></td>
-    <td align="center" valign="top"><sub><strong>Backup</strong> — export the full vault, restore a backup or load sample data.</sub></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/20-sync-lan.png" alt="Sync nearby on the local network" width="100%"></td>
-    <td align="center"><img src="vault-trade-flutter/docs/photos/21-sync-qr.png" alt="Sync with a QR invite, end-to-end encrypted" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Nearby (LAN) sync</strong> — pair devices on the same Wi-Fi after both sides confirm.</sub></td>
-    <td align="center" valign="top"><sub><strong>QR invite sync</strong> — a single-use five-minute code, end-to-end encrypted, also across networks.</sub></td>
-  </tr>
-</table>
 
 ## Features
 
@@ -406,16 +316,16 @@ Settings switches the Daylight and Obsidian themes, picks the display currency, 
 - **Playbook & Rules.** Build a strategy library with a thesis, market profile, rule sections, a pre-trade checklist and reference screenshots. Create, edit, delete and share any strategy as a PDF.
 - **All-Time Analysis.** Review your full history or a 12-month, 90-day or 30-day window with net P&L, expectancy, drawdown, recovery factor, best and worst day, equity curve, outcome mix, monthly and weekday rhythm, streaks, R-multiple buckets and a symbol leaderboard. Export any range as a PDF.
 - **Watchlist.** Track stocks through Planned, Watching, Entered, Exited and Passed states with bias, session, catalyst, review date, entry/stop/take-profit/exit levels, triggers, notes and screenshots. Search, filter, sort, pin and export the list or a stock sheet as a PDF.
-- **Saved symbols.** In the trade form on desktop and Android, type a ticker and press **Save** under the Symbol field to keep it. Next time open the small dropdown beside the Symbol field and click the symbol to fill it in. The list is stored in `settings.json` as `savedSymbols` (up to 60 symbols, sorted A–Z), shows **Saved** when the current ticker is already on the list, and travels through sync and ZIP backups with the other settings. The desktop ticket accepts 1–6 letters and only offers saved symbols it accepts; the phone accepts up to 12 characters (letters, digits, `.` or `-`).
+- **Saved symbols.** In the trade form on desktop and Android, type a ticker and press **Save** under the Symbol field to keep it. Next time open the chevron dropdown beside the Symbol field and click the symbol to fill it in. The list is stored in `settings.json` as `savedSymbols` (up to 60 symbols, sorted A–Z), shows **Saved** when the current ticker is already on the list, and travels through sync (with **Include settings** on) and ZIP backups with the other settings. The desktop trigger is icon-only, exactly like the phone. **To remove saved symbols**, open the dropdown and **click and hold** a symbol (desktop) or **tap and hold** a row in the Saved symbols sheet (Android): the list switches into selection mode with checkboxes, click or tap every ticker you want to delete and press **Remove N**. The desktop ticket accepts 1–6 letters; the phone accepts up to 12 characters (letters, digits, `.` or `-`).
 - **Watchlist reminders.** Set a reminder on any stock with a local date, time and optional note. The desktop app checks the clock in its main process, keeps running in the notification-area tray when you close the window, and shows a native Windows notification even when the window is hidden; the phone app sends a local device notification at the set time even when the app is closed or the phone is locked. Both use the same five reminder fields, so a reminder set on one device syncs and backs up to the other. **Settings → Reminders & alerts → Test alert** checks desktop notifications; **Settings → Phone reminders** on the phone sends a test notification and opens the system notification settings when alerts are blocked. See [docs/reminders.md](docs/reminders.md).
 - **Notification sound.** Every app notification on desktop and Android plays the app's own sound (`notification.mp3`). The Windows toast stays silent and the desktop renderer plays the bundled clip for reminders, test alerts and sync requests, also while the window sits in the tray. Android uses a dedicated notification channel with the bundled raw sound. Notification sounds follow the phone's and Windows' media volume and mute settings.
 - **Quick reminder time edit (Android).** Tap the reminder time on a stock's detail screen, pick the date, pick the time and it is saved and rescheduled. The full **Edit reminder** screen is still there for the note and the other fields.
 - **Consistency map.** A full-year activity heat map with previous and next year browsing, so your history keeps working year after year.
 - **Trade composer.** Record the signed result, symbol, entry price, stop loss, shares, percentage of the move captured, up to ten take-profit targets, entry and exit times and notes. The first take-profit field is always shown (desktop and Android), **Add target** adds more, and the highest target is the exit price — there is no separate exit price field. Leave risk/reward empty and it is calculated from entry, stop loss and the highest target. Old trades saved with only an exit price keep that price as their first take-profit target when edited. The journal uses a long-only trade model.
 - **Screenshots.** Attach multiple screenshots to a trade or reference image by file picker, drag and drop or paste (PNG, JPEG or WebP, up to 8 MB each). Open the full-screen gallery and move through images with the arrow keys.
-- **Backup & restore.** Use **Settings → Export ZIP** to save trades, strategies, watchlist items (including their reminder fields), settings (including saved symbols) and screenshots in one archive, and **Import ZIP** to bring them to another machine. On the phone app, **Backup → Export full vault** opens the system save dialog so you choose the folder (for example Downloads or a Documents folder) and the ZIP is written there; **Restore a backup** opens the system file picker. Importing adds new items, keeps existing rows, and merges reminder fields on a stock that exists on both sides. **Settings → Backup & restore → Load sample data** fills a sample December 2026 (every weekday, 46 trades), three strategies and six watchlist stocks with notes and three upcoming reminders.
+- **Backup & restore.** Use **Settings → Export ZIP** to save trades, strategies, watchlist items (including their reminder fields), settings (including saved symbols) and screenshots in one archive, and **Import ZIP** to bring them to another machine — the archive's settings, including saved symbols, are restored on import. On the phone app, **Backup → Export full vault** opens the system save dialog so you choose the folder (for example Downloads or a Documents folder) and the ZIP is written there; **Restore a backup** opens the system file picker. Importing adds new items, keeps existing rows, and merges reminder fields on a stock that exists on both sides. **Settings → Backup & restore → Load sample data** fills a sample December 2026 (every weekday, 46 trades), three strategies and six watchlist stocks with notes and three upcoming reminders.
 - **Delete all data.** In **Settings → Start fresh → Delete all data** (desktop and Android) you can wipe everything and begin again: after a confirmation that lists what will go, the app removes every trade, strategy, watchlist stock, reminder, attached screenshot, exported copy and backup scratch file, cancels scheduled reminders and resets the theme, display currency, watchlist preference and saved symbols to their defaults. The journal opens empty again. Any running sync is stopped first, and the action cannot be undone — export a ZIP backup first if you may want your history later.
-- **Sync & QR invites.** Open **Sync** to find Vault Trade devices on the same network and pair only when both sides select each other. Open **QR invite** to show a single-use, five-minute invite (only the session, token, expiry, key fingerprint and this computer's LAN addresses) immediately, or scan one with the in-app camera, a QR image, or paste its link. On the desktop host, **Copy invite link** copies the link and the guest has a paste field, so pairing does not depend on a camera. QR sync works on the same Wi-Fi **and across different networks** (a PC on one router and a phone on mobile data, or two phones on different providers): on the same network the guest connects straight to the LAN addresses in the QR (older invites fall back to a UDP probe on port 47823), and across networks — or when the local network is blocked — the guest tries built-in MQTT-over-TLS relays (EMQX and HiveMQ public test brokers) in parallel over IPv4, with a hard 6-second round timeout and up to 24 seconds of retries. The relays only see a random session topic and end-to-end encrypted envelopes; the invite token and vault data never leave the two devices in readable form. A newer invite with extra fields still pairs with an older app because unknown fields are ignored. During a QR transfer both devices show the same 6-character safety code to compare; Same-Network sync does not show it because both sides already confirm the device. These public brokers are best-effort test services with no uptime guarantee, so for sensitive data use your own relay (see below). When a phone scans a phone invite with its system camera (`vaulttrade://pair`), the app opens its Sync approval screen, and when a phone approves a desktop invite the desktop app brings its sync window forward with a system notification. Vault data travels end to end encrypted (ECDH P-256, HKDF-SHA-256, AES-256-GCM); the QR code contains only the invite, never trades or screenshots. Secrets are wiped on completion, cancellation or expiry. See [docs/sync-protocol.md](docs/sync-protocol.md).
+- **Sync & QR invites.** Open **Sync** to find Vault Trade devices on the same network and pair only when both sides select each other. Open **QR invite** to show a single-use, five-minute invite (only the session, token, expiry, key fingerprint and this computer's LAN addresses) immediately, or scan one with the in-app camera, a QR image, or paste its link. On the desktop host, **Copy invite link** copies the link and the guest has a paste field, so pairing does not depend on a camera. QR sync works on the same Wi-Fi **and across different networks** (a PC on one router and a phone on mobile data, or two phones on different providers): on the same network the guest connects straight to the LAN addresses in the QR (older invites fall back to a UDP probe on port 47823), and across networks — or when the local network is blocked — the guest tries built-in MQTT-over-TLS relays (EMQX and HiveMQ public test brokers) in parallel over IPv4, with a hard 6-second round timeout and up to 24 seconds of retries. The relays only see a random session topic and end-to-end encrypted envelopes; the invite token and vault data never leave the two devices in readable form. A newer invite with extra fields still pairs with an older app because unknown fields are ignored. **Include settings** on the sync screen decides whether theme, display currency, the Watchlist toggle and saved symbols travel with the vault; in a QR invite the host shares its settings, in same-network sync the initiating device pushes them. During a QR transfer both devices show the same 6-character safety code to compare; Same-Network sync does not show it because both sides already confirm the device. These public brokers are best-effort test services with no uptime guarantee, so for sensitive data use your own relay (see below). When a phone scans a phone invite with its system camera (`vaulttrade://pair`), the app opens its Sync approval screen, and when a phone approves a desktop invite the desktop app brings its sync window forward with a system notification. Vault data travels end to end encrypted (ECDH P-256, HKDF-SHA-256, AES-256-GCM); the QR code contains only the invite, never trades or screenshots. Secrets are wiped on completion, cancellation or expiry. The full protocol is in [docs/sync-protocol.md](docs/sync-protocol.md).
 - **Light and dark themes.** A new journal opens in the light theme; the header switch remembers your choice. Display currency offers 155 ISO 4217 currencies, from US Dollar and Euro to Albanian Lek (ALL), Japanese Yen, Indian Rupee, Nigerian Naira, Kazakhstani Tenge and the Gulf dinars, and labels amounts with the currency symbol without converting them. Watchlist visibility is configurable in Settings.
 - **Keyboard and focus polish.** Visible focus rings, `Esc` to close drawers and dialogs, reduced-motion support and 44 px minimum hit targets on primary controls.
 
@@ -429,7 +339,7 @@ The desktop app keeps everything under `%APPDATA%\vault-trade-journal\vault\`:
     ├── journal.json       trades, results, risk/reward, notes and dates
     ├── strategies.json    playbook strategies, rules and checklists
     ├── watchlist.json     watched stocks, levels, triggers, reminders and notes
-    ├── settings.json      theme, display currency, sidebar pages and saved symbols
+    ├── settings.json      theme, display currency, Watchlist toggle and saved symbols
     └── screenshots\       images attached to trades and references
 ```
 
@@ -459,7 +369,7 @@ npm run verify    # source, documentation and build checks (run after npm run bu
 
 ```bash
 npm run make
-npm run source:archive   # release/Vault-Trade-Journal-2.3.6-source.tar.gz from git HEAD
+npm run source:archive   # release/Vault-Trade-Journal-2.3.7-source.tar.gz from git HEAD
 npm run checksums        # release/SHA256SUMS.txt for the EXE, MSI, ZIP and desktop source archive (the published SHA256SUMS.txt also lists the mobile APK and mobile source archives)
 npm run verify
 node scripts/verify-release.mjs assets
@@ -491,7 +401,7 @@ build/                Application icon used by electron-builder
 vault-trade-flutter/  Flutter mobile app for Android (same vault files and sync protocol)
 licenses/             Third-party license texts
 scripts/              Packaging, source archive, checksum, relay and verification scripts
-docs/                 README screenshots and photos, the sync protocol document and the reminders spec
+docs/                 README photos, the sync protocol document and the reminders specs
 ```
 
 ## Tech stack
