@@ -1,28 +1,53 @@
-# Vault Trade Journal — mobile (Flutter)
+<p align="center">
+  <img src="docs/photos/hero.png" alt="Vault Trade Journal for Android — five phones showing journal, analysis, playbook, watchlist and encrypted sync" width="100%">
+</p>
+
+<div align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/monogram_dark.png">
+    <img src="assets/monogram_light.png" alt="Vault Trade" width="104">
+  </picture>
+
+  <h1>Vault Trade Journal — mobile (Flutter)</h1>
+
+  <p><strong>The local-first trading journal for Android. Same vault files, same encrypted sync, no account.</strong></p>
+
+  <p>
+    <a href="../LICENSE"><img src="https://img.shields.io/badge/license-GPL--3.0--only-2f855a?style=flat-square" alt="License: GPL-3.0-only"></a>
+    <a href="https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.6"><img src="https://img.shields.io/badge/release-3.1.6-0f766e?style=flat-square" alt="Release 3.1.6"></a>
+    <img src="https://img.shields.io/badge/version-3.1.6%2B10-334155?style=flat-square" alt="Version 3.1.6+10">
+    <img src="https://img.shields.io/badge/platform-Android-334155?style=flat-square" alt="Platform: Android">
+  </p>
+
+  <p>
+    <a href="#download">Download</a> &nbsp;·&nbsp;
+    <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp;
+    <a href="#pages-and-features">Pages and features</a> &nbsp;·&nbsp;
+    <a href="#vault-data">Vault data</a> &nbsp;·&nbsp;
+    <a href="#run-test-and-build">Build</a> &nbsp;·&nbsp;
+    <a href="#licence">Licence</a>
+  </p>
+</div>
 
 A local-first trading journal for phones, built alongside the Vault Trade Journal
-desktop app **2.3.5**. It uses the same vault files and the same encrypted sync
+desktop app **2.3.6**. It uses the same vault files and the same encrypted sync
 protocol as desktop. The phone UI uses the desktop palette and sharp clean
 style: white and cobalt blue in light mode, obsidian black and electric
 turquoise in dark mode (Ink · Obsidian), the real VT logo, Manrope UI text and
 JetBrains Mono numbers, a glass top bar with a settings gear and a floating
 glass island bottom nav with icon-only tabs that reveal the active tab name in
 the accent colour. The launcher icon and splash use the VT monogram on
-obsidian. **Version 3.1.5+9** (version code 9).
+obsidian. **Version 3.1.6+10** (version code 10).
 
 No account, no cloud, no tracking. AS Works, GPL-3.0-only.
 
-<p align="center">
-  <img src="docs/photos/hero.png" alt="Vault Trade Journal for Android — five phones showing journal, analysis, playbook, watchlist and encrypted sync" width="100%">
-</p>
-
 ## Download
 
-- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.5.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.5/Vault-Trade-Journal-Mobile-3.1.5.apk) (85 MB)
-- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.5-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.5/Vault-Trade-Journal-Mobile-3.1.5-source.tar.gz)
-- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.5-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.5/Vault-Trade-Journal-Mobile-3.1.5-source.zip)
-- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.5/SHA256SUMS.txt)
-- **Desktop app (Windows):** [Vault Trade Journal 3.1.5 release](https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.5) · [root README](../README.md)
+- **Android APK:** [Vault-Trade-Journal-Mobile-3.1.6.apk](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.6/Vault-Trade-Journal-Mobile-3.1.6.apk) (85 MB)
+- **Mobile source archive (tar.gz):** [Vault-Trade-Journal-Mobile-3.1.6-source.tar.gz](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.6/Vault-Trade-Journal-Mobile-3.1.6-source.tar.gz)
+- **Mobile source archive (ZIP for Windows):** [Vault-Trade-Journal-Mobile-3.1.6-source.zip](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.6/Vault-Trade-Journal-Mobile-3.1.6-source.zip)
+- **SHA-256 checksum:** [SHA256SUMS.txt](https://github.com/asworks-dev/Vault-Trade-Journal/releases/download/v3.1.6/SHA256SUMS.txt)
+- **Desktop app (Windows):** [Vault Trade Journal 3.1.6 release](https://github.com/asworks-dev/Vault-Trade-Journal/releases/tag/v3.1.6) · [root README](../README.md)
 - **All releases:** [Releases](https://github.com/asworks-dev/Vault-Trade-Journal/releases)
 
 The APK is signed with the Flutter debug keystore. It installs on a phone but is
@@ -30,20 +55,34 @@ not Play Store signed. Allow installs from this source on your phone when asked.
 
 ## Screenshots
 
-<p align="center">
-  <img src="docs/photos/journal.png" alt="Journal — your trading month at a glance" width="49%">
-  <img src="docs/photos/analysis.png" alt="Analysis — find your edge in the numbers" width="49%">
-</p>
-<p align="center">
-  <img src="docs/photos/consistency.png" alt="Consistency — show up every day" width="49%">
-  <img src="docs/photos/playbook.png" alt="Playbook — trade by your own rules" width="49%">
-</p>
-<p align="center">
-  <img src="docs/photos/watchlist.png" alt="Watchlist — plan before the open" width="49%">
-  <img src="docs/photos/sync.png" alt="Sync — take your vault with you" width="49%">
-</p>
-
 All screenshots show a fictional sample journal created for documentation.
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="docs/photos/journal.png" alt="Journal — your trading month at a glance" width="100%"></td>
+    <td align="center" width="50%"><img src="docs/photos/analysis.png" alt="Analysis — find your edge in the numbers" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub><strong>Journal</strong> — your trading month at a glance: calendar, week column and six metrics.</sub></td>
+    <td align="center" valign="top"><sub><strong>Analysis</strong> — find your edge: scorecard, equity curve and drawdown.</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/photos/consistency.png" alt="Consistency — show up every day" width="100%"></td>
+    <td align="center" width="50%"><img src="docs/photos/playbook.png" alt="Playbook — trade by your own rules" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub><strong>Consistency</strong> — show up every day: heat map, streaks and best and worst day.</sub></td>
+    <td align="center" valign="top"><sub><strong>Playbook</strong> — trade by your own rules: thesis, profile and pre-trade checklist.</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="docs/photos/watchlist.png" alt="Watchlist — plan before the open" width="100%"></td>
+    <td align="center" width="50%"><img src="docs/photos/sync.png" alt="Sync — take your vault with you" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub><strong>Watchlist</strong> — plan before the open: setup ladder, thesis, triggers and notes.</sub></td>
+    <td align="center" valign="top"><sub><strong>Sync</strong> — take your vault with you: nearby LAN pairing and QR invites.</sub></td>
+  </tr>
+</table>
 
 <table>
   <tr>
@@ -53,10 +92,10 @@ All screenshots show a fictional sample journal created for documentation.
     <td align="center"><img src="docs/photos/23-journal-obsidian.png" alt="Journal in the obsidian dark theme" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Empty journal</sub></td>
-    <td align="center"><sub>Journal calendar</sub></td>
-    <td align="center"><sub>Day log</sub></td>
-    <td align="center"><sub>Obsidian dark journal</sub></td>
+    <td align="center" valign="top"><sub><strong>Empty journal</strong> — the first-run prompt leads straight to a new trade.</sub></td>
+    <td align="center" valign="top"><sub><strong>Journal calendar</strong> — day results, 1W/1L badges, the week column and the metrics strip.</sub></td>
+    <td align="center" valign="top"><sub><strong>Day log</strong> — one day filtered with its trades and totals.</sub></td>
+    <td align="center" valign="top"><sub><strong>Obsidian dark journal</strong> — the journal in the dark palette.</sub></td>
   </tr>
 </table>
 
@@ -68,10 +107,10 @@ All screenshots show a fictional sample journal created for documentation.
     <td align="center"><img src="docs/photos/11-analysis.png" alt="All-time analysis with scorecard, equity curve and drawdown" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Trade ticket</sub></td>
-    <td align="center"><sub>Week deep analysis</sub></td>
-    <td align="center"><sub>Month deep analysis</sub></td>
-    <td align="center"><sub>All-time analysis</sub></td>
+    <td align="center" valign="top"><sub><strong>Trade ticket</strong> — execution levels, take-profit ladder, R:R, result, notes and screenshots.</sub></td>
+    <td align="center" valign="top"><sub><strong>Week deep analysis</strong> — six KPIs, cumulative P&amp;L chart, win/loss donut and day bars.</sub></td>
+    <td align="center" valign="top"><sub><strong>Month deep analysis</strong> — KPIs, equity chart and symbol breakdown.</sub></td>
+    <td align="center" valign="top"><sub><strong>All-time analysis</strong> — scorecard, equity curve and drawdown.</sub></td>
   </tr>
 </table>
 
@@ -83,10 +122,10 @@ All screenshots show a fictional sample journal created for documentation.
     <td align="center"><img src="docs/photos/08-playbook.png" alt="Playbook strategy ledger" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Analysis edge</sub></td>
-    <td align="center"><sub>Consistency · year</sub></td>
-    <td align="center"><sub>Consistency · month</sub></td>
-    <td align="center"><sub>Playbook</sub></td>
+    <td align="center" valign="top"><sub><strong>Analysis edge</strong> — insight cards, streaks and symbol leaders.</sub></td>
+    <td align="center" valign="top"><sub><strong>Consistency · year</strong> — the year heat map, month strip and day sheet.</sub></td>
+    <td align="center" valign="top"><sub><strong>Consistency · month</strong> — the month map with stats and the best streak.</sub></td>
+    <td align="center" valign="top"><sub><strong>Playbook</strong> — the strategy ledger with thesis, profile and readiness bar.</sub></td>
   </tr>
 </table>
 
@@ -98,10 +137,10 @@ All screenshots show a fictional sample journal created for documentation.
     <td align="center"><img src="docs/photos/16-watch-detail.png" alt="Stock detail with setup ladder, thesis, triggers and notes" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Playbook rules</sub></td>
-    <td align="center"><sub>Strategy editor</sub></td>
-    <td align="center"><sub>Watchlist</sub></td>
-    <td align="center"><sub>Stock detail</sub></td>
+    <td align="center" valign="top"><sub><strong>Playbook rules</strong> — each rule section in its own card.</sub></td>
+    <td align="center" valign="top"><sub><strong>Strategy editor</strong> — thesis, profile, checklist and rule sections.</sub></td>
+    <td align="center" valign="top"><sub><strong>Watchlist</strong> — status summary strip, search, filters and stock cards.</sub></td>
+    <td align="center" valign="top"><sub><strong>Stock detail</strong> — price ladder, thesis, triggers and notes.</sub></td>
   </tr>
 </table>
 
@@ -113,10 +152,10 @@ All screenshots show a fictional sample journal created for documentation.
     <td align="center"><img src="docs/photos/22-backup.png" alt="Backup screen for export, import and sample data" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Edit stock</sub></td>
-    <td align="center"><sub>Settings</sub></td>
-    <td align="center"><sub>Your vault</sub></td>
-    <td align="center"><sub>Backup</sub></td>
+    <td align="center" valign="top"><sub><strong>Edit stock</strong> — reminder date, time, note, levels and charts.</sub></td>
+    <td align="center" valign="top"><sub><strong>Settings</strong> — appearance, preferences and PDF exports.</sub></td>
+    <td align="center" valign="top"><sub><strong>Your vault</strong> — local vault facts and Start fresh.</sub></td>
+    <td align="center" valign="top"><sub><strong>Backup</strong> — export the full vault, restore a backup or load sample data.</sub></td>
   </tr>
 </table>
 
@@ -126,8 +165,8 @@ All screenshots show a fictional sample journal created for documentation.
     <td align="center"><img src="docs/photos/21-sync-qr.png" alt="Sync with a QR invite, end-to-end encrypted" width="100%"></td>
   </tr>
   <tr>
-    <td align="center"><sub>Nearby (LAN) sync</sub></td>
-    <td align="center"><sub>QR invite sync</sub></td>
+    <td align="center" valign="top"><sub><strong>Nearby (LAN) sync</strong> — pair devices on the same Wi-Fi after both sides confirm.</sub></td>
+    <td align="center" valign="top"><sub><strong>QR invite sync</strong> — a single-use five-minute code, end-to-end encrypted, also across networks.</sub></td>
   </tr>
 </table>
 
@@ -152,6 +191,15 @@ All screenshots show a fictional sample journal created for documentation.
   and auto-calculated result. Trades saved by an older version with only an
   exit price show that price as TP1 when edited. The live ticket shows the
   result and R:R while you type. Edit, delete with undo, share as PDF.
+- **Saved symbols** — beside the Symbol field in the ticket is a compact
+  dropdown button that shows how many symbols are saved; tap it to open the
+  **Saved symbols** sheet and tap any symbol to put it in the ticket. The small
+  **Save** button under the Symbol field adds the typed ticker to
+  `settings.json` as `savedSymbols` (up to 60, sorted A–Z, letters, digits, `.`
+  or `-`, 1–12 characters) and turns into a green **Saved** badge when the
+  current ticker is already on the list. A short toast confirms each save. The
+  list travels through sync and ZIP backups with the other settings, and
+  **Delete all data** clears it. The desktop trade ticket has the same list.
 - **PDF exports** — match the desktop sheets: trade ticket, day log, period
   report, strategy sheet, watchlist and stock sheet, and the all-time analysis
   sheet, with the VT badge header, A4 margins and brand footer.
@@ -188,8 +236,8 @@ All screenshots show a fictional sample journal created for documentation.
   confirmation that lists the trades, strategies, watchlist stocks and
   screenshots it will remove. Confirming erases the vault documents, every
   screenshot and the device's scheduled notifications, cancels any running
-  sync, resets the theme, display currency and watchlist visibility to their
-  defaults, and leaves an empty journal. The device identity file
+  sync, resets the theme, display currency, watchlist visibility and saved
+  symbols to their defaults, and leaves an empty journal. The device identity file
   (`.device.json`) is kept so sync still recognises this phone. The action
   cannot be undone; export a backup first if you may want your history later.
 - **App icon and splash** — the white VT monogram on obsidian for Android
@@ -242,14 +290,14 @@ vault/
   journal.json       trades (desktop-compatible)
   strategies.json    playbook (desktop-compatible)
   watchlist.json     stocks and reminder fields (desktop-compatible)
-  settings.json      theme, currency, watchlist flag
+  settings.json      theme, currency, watchlist flag and saved symbols (desktop-compatible)
   .device.json       local device id and name (never synced, kept by Delete all data)
   screenshots/       PNG / JPEG / WebP attachments (max 8 MB each)
 ```
 
 **Delete all data** removes every other file and folder in `vault/`, empties
 `screenshots/` and writes fresh empty `journal.json`, `strategies.json`,
-`watchlist.json` and default `settings.json`.
+`watchlist.json` and default `settings.json` (including an empty `savedSymbols`).
 
 The browser preview stores the same documents in `localStorage`
 (`vault.journal`, `vault.strategies`, `vault.watchlist`, `vault.settings`).

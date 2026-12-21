@@ -1,7 +1,7 @@
 name: vault_trade_flutter
 description: "Vault Trade Journal — local-first trading journal for mobile. Flutter port of the Vault Trade Journal desktop app."
 publish_to: 'none'
-version: 3.1.5+9
+version: 3.1.6+10
 
 environment:
   sdk: ^3.14.0

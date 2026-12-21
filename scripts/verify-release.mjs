@@ -5,7 +5,7 @@
  * Licensed under the GNU General Public License v3.0 only. See LICENSE.
  * Made by AS Works.
  *
- * Release verification gates for Vault Trade Journal 2.3.5.
+ * Release verification gates for Vault Trade Journal 2.3.6.
  *
  * Usage:
  *   node scripts/verify-release.mjs source
@@ -24,9 +24,9 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const VERSION = '2.3.5';
-const MOBILE_VERSION = '3.1.5';
-const MOBILE_VERSION_CODE = 9;
+const VERSION = '2.3.6';
+const MOBILE_VERSION = '3.1.6';
+const MOBILE_VERSION_CODE = 10;
 const INSTALLER = `Vault-Trade-Journal-Setup-${VERSION}.exe`;
 const MSI = `Vault-Trade-Journal-${VERSION}-win-x64.msi`;
 const PORTABLE = `Vault-Trade-Journal-${VERSION}-win-x64.zip`;
@@ -398,10 +398,15 @@ function verifyDocs() {
       ['sync relay script', 'scripts/sync-relay.mjs'],
       ['watchlist reminders feature', 'Watchlist reminders'],
       ['reminders doc', 'docs/reminders.md'],
+      ['saved symbols feature', 'Saved symbols'],
     ];
     for (const [label, needle] of required) {
       check(readme.includes(needle), `README.md is missing ${label}: ${needle}`);
     }
+    check(
+      readme.trimStart().startsWith('<p align="center">\n  <img src="docs/photos/hero.png"'),
+      'README.md must open with the desktop hero photo',
+    );
     const imageLinks = [
       ...new Set(
         [
@@ -409,16 +414,14 @@ function verifyDocs() {
         ].map((m) => m[1]),
       ),
     ];
-    check(imageLinks.length >= SCREENSHOTS.length, 'README.md must reference all documentation screenshots');
     check(
       imageLinks.every((link) => SCREENSHOTS.some((name) => link === `docs/screenshots/${name}`)),
       'README.md must reference only the approved documentation screenshots',
     );
     for (const name of SCREENSHOTS) {
       const link = `docs/screenshots/${name}`;
-      check(imageLinks.includes(link), `README.md does not reference ${link}`);
-      check(exists(link), `Missing README screenshot: ${link}`);
-      if (exists(link)) check(fs.statSync(abs(link)).size > 10_000, `README screenshot is unexpectedly small: ${link}`);
+      check(exists(link), `Missing documentation screenshot: ${link}`);
+      if (exists(link)) check(fs.statSync(abs(link)).size > 10_000, `Documentation screenshot is unexpectedly small: ${link}`);
     }
     const photoLinks = [
       ...new Set(
@@ -439,7 +442,26 @@ function verifyDocs() {
     check(readme.includes(`Vault-Trade-Journal-Mobile-${MOBILE_VERSION}.apk`), 'README.md is missing the mobile APK asset');
     check(readme.includes(`Vault-Trade-Journal-Mobile-${MOBILE_VERSION}-source.tar.gz`), 'README.md is missing the mobile source tar asset');
     check(readme.includes(`Vault-Trade-Journal-Mobile-${MOBILE_VERSION}-source.zip`), 'README.md is missing the mobile source zip asset');
-    check(readme.includes(`vault-trade-flutter/docs/photos/hero.png`), 'README.md is missing the mobile hero photo');
+    const mobilePhotoLinks = [
+      ...new Set(
+        [
+          ...readme.matchAll(
+            /(?:!\[[^\]]*\]\(|src=["']|srcset=["'])(vault-trade-flutter\/docs\/photos\/[^)"'\s]+)/g,
+          ),
+        ].map((m) => m[1]),
+      ),
+    ];
+    check(mobilePhotoLinks.length >= MOBILE_PHOTOS.length, 'README.md must reference all mobile photos');
+    check(
+      mobilePhotoLinks.every((link) =>
+        MOBILE_PHOTOS.some((name) => link === `vault-trade-flutter/docs/photos/${name}`),
+      ),
+      'README.md must reference only the approved mobile photos',
+    );
+    for (const name of MOBILE_PHOTOS) {
+      const link = `vault-trade-flutter/docs/photos/${name}`;
+      check(mobilePhotoLinks.includes(link), `README.md does not reference ${link}`);
+    }
   }
 
   if (exists('vault-trade-flutter/README.md')) {
@@ -456,6 +478,7 @@ function verifyDocs() {
       ['download section', '## Download'],
       ['screenshots section', '## Screenshots'],
       ['feature section', '## Pages and features'],
+      ['saved symbols feature', 'Saved symbols'],
       ['build command', 'flutter build apk --release'],
     ];
     for (const [label, needle] of mobileRequired) {
@@ -808,7 +831,7 @@ function verifyAssets() {
         'licenses/qrcode-generator-MIT.txt',
         ...SCREENSHOTS.map((name) => `docs/screenshots/${name}`),
         ...PHOTOS.map((name) => `docs/photos/${name}`),
-        'vault-trade-flutter/docs/photos/hero.png',
+        ...MOBILE_PHOTOS.map((name) => `vault-trade-flutter/docs/photos/${name}`),
         'src/services/notificationSound.ts',
         'public/sounds/notification.mp3',
         'vault-trade-flutter/android/app/src/main/res/raw/notification.mp3',

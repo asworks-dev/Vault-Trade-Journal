@@ -61,6 +61,8 @@ export interface Settings {
   currency: string; // ISO 4217 code, e.g. USD, EUR, CHF
   /** Show the Watchlist page in the sidebar. Stored stocks are kept when off. */
   watchlist: boolean;
+  /** Stock symbols saved in the trade ticket for one-click reuse. */
+  savedSymbols: string[];
 }
 
 export interface Bootstrap {

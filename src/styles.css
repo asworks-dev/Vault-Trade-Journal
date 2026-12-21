@@ -2902,6 +2902,99 @@ input[type='number'] {
   height: 36px;
 }
 
+/* Saved-symbol picker beside the Symbol input in the trade ticket. */
+.symbol-field {
+  min-width: 0;
+}
+
+.symbol-row {
+  display: flex;
+  align-items: stretch;
+  gap: 6px;
+}
+
+.symbol-row .text-input {
+  flex: 1;
+  min-width: 0;
+}
+
+.symbol-row .symbol-select {
+  flex: 0 0 86px;
+  width: 86px;
+  height: 40px;
+  padding: 0 8px 0 10px;
+  border-color: var(--border);
+  border-radius: 9px;
+  background: var(--bg);
+  font-family: var(--mono);
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.symbol-row .symbol-select .vt-select-value.is-placeholder {
+  color: var(--text-dim);
+}
+
+.symbol-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 22px;
+}
+
+.symbol-save {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+  height: 22px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--panel);
+  color: var(--text-dim);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  transition:
+    border-color 0.14s var(--ease-out, ease),
+    color 0.14s ease,
+    background 0.14s ease,
+    transform 0.12s var(--ease-out, ease);
+}
+
+.symbol-save:hover:not(:disabled) {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+  background: var(--panel-3);
+  color: var(--text);
+}
+
+.symbol-save:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.symbol-save:disabled {
+  opacity: 0.55;
+}
+
+.symbol-save.is-saved {
+  opacity: 1;
+  border-color: color-mix(in srgb, var(--green) 38%, transparent);
+  background: var(--green-soft);
+  color: var(--green);
+}
+
+.symbol-save-hint {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--faint);
+}
+
 .segmented {
   display: flex;
   gap: 2px;

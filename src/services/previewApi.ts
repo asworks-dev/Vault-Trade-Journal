@@ -8,7 +8,7 @@ import { base64ToBytes, bytesToBase64 } from '../../shared/base64';
 import { isCurrencyCode } from '../../shared/currencies';
 import { buildDemoRows, demoCountSummary } from '../../shared/demoData';
 import type { ReminderFiredEvent } from '../../shared/reminders';
-import { isSafeImageUrl, normalizeJournal } from '../../shared/defaults';
+import { isSafeImageUrl, normalizeJournal, normalizeSavedSymbols } from '../../shared/defaults';
 import { normalizeStrategies } from '../../shared/playbook';
 import {
   buildFolderFileMap,
@@ -43,7 +43,7 @@ import { PreviewSyncService } from './previewSync';
 import { playNotificationSound } from './notificationSound';
 
 const STORAGE_KEY = 'vt122.journal';
-const DEFAULT_SETTINGS: Settings = { theme: 'light', currency: 'USD', watchlist: true };
+const DEFAULT_SETTINGS: Settings = { theme: 'light', currency: 'USD', watchlist: true, savedSymbols: [] };
 const DATA_URL_RE = /^data:image\/(png|jpeg|webp);base64,([A-Za-z0-9+/=]+)$/;
 
 interface PreviewState {
@@ -70,6 +70,7 @@ function demoState(): PreviewState {
       theme: demo.settings.theme === 'light' ? 'light' : 'dark',
       currency: isCurrencyCode(demo.settings.currency) ? demo.settings.currency : 'USD',
       watchlist: demo.settings.watchlist !== false,
+      savedSymbols: normalizeSavedSymbols(demo.settings.savedSymbols),
     },
     strategies: normalizeStrategies(demo.strategies),
     watchlist: normalizeWatchlist(demo.watchlist),
@@ -92,6 +93,7 @@ function load(): PreviewState {
           ? String(parsed.settings?.currency).toUpperCase()
           : DEFAULT_SETTINGS.currency,
         watchlist: parsed.settings?.watchlist !== false,
+        savedSymbols: normalizeSavedSymbols(parsed.settings?.savedSymbols),
       },
       strategies: normalizeStrategies(parsed.strategies),
       watchlist: normalizeWatchlist(parsed.watchlist),
@@ -209,7 +211,11 @@ class PreviewApi implements VaultApi {
   }
 
   async saveSettings(settings: Settings): Promise<Settings> {
-    this.state.settings = { ...settings, watchlist: settings.watchlist !== false };
+    this.state.settings = {
+      ...settings,
+      watchlist: settings.watchlist !== false,
+      savedSymbols: normalizeSavedSymbols(settings.savedSymbols),
+    };
     this.commit();
     return this.state.settings;
   }

@@ -25,6 +25,8 @@ interface SelectProps<T extends string> {
   options: ReadonlyArray<SelectOption<T>>;
   onChange: (value: T) => void;
   ariaLabel?: string;
+  /** Shown dimmed when the current value is not one of the options. */
+  placeholder?: string;
   /** Extra class on the trigger button, e.g. `is-block` or a table width hook. */
   className?: string;
   /** `sm` is the compact table and filter size; `md` matches form inputs. */
@@ -51,6 +53,7 @@ export function Select<T extends string>({
   options,
   onChange,
   ariaLabel,
+  placeholder,
   className,
   size = 'sm',
   disabled = false,
@@ -62,11 +65,8 @@ export function Select<T extends string>({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
   const listId = useId();
-  const selectedIndex = Math.max(
-    0,
-    options.findIndex((option) => option.value === value),
-  );
-  const selected = options[selectedIndex];
+  const selected = options.find((option) => option.value === value);
+  const selectedIndex = selected ? options.indexOf(selected) : 0;
 
   const place = useCallback(() => {
     const el = buttonRef.current;
@@ -183,7 +183,9 @@ export function Select<T extends string>({
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onKeyDown}
       >
-        <span className="vt-select-value">{selected?.label ?? ''}</span>
+        <span className={`vt-select-value${selected ? '' : ' is-placeholder'}`}>
+          {selected?.label ?? placeholder ?? ''}
+        </span>
         <ChevronDown size={13} className="vt-select-chevron" aria-hidden="true" />
       </button>
 

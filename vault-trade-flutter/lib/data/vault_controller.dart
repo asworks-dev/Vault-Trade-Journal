@@ -322,18 +322,35 @@ class VaultController extends ChangeNotifier implements SyncContext {
     }
   }
 
+  /// Adds a ticker to the reusable saved-symbol list kept in settings.json.
+  Future<bool> saveSymbol(String input) async {
+    final symbol = input.trim().toUpperCase();
+    if (!savedSymbolPattern.hasMatch(symbol)) return false;
+    if (_settings.savedSymbols.contains(symbol)) return true;
+    if (_settings.savedSymbols.length >= kSavedSymbolLimit) {
+      showToast('You can keep up to $kSavedSymbolLimit saved symbols.', tone: 'info');
+      return false;
+    }
+    final next = [..._settings.savedSymbols, symbol]..sort();
+    final ok = await _saveSettings(_settings.copyWith(savedSymbols: List<String>.unmodifiable(next)));
+    if (ok) showToast('$symbol saved.');
+    return ok;
+  }
+
   /// Saves settings and restores the previous values when the write fails.
-  Future<void> _saveSettings(Settings next) async {
+  Future<bool> _saveSettings(Settings next) async {
     final previous = _settings;
     _settings = next;
     _notify();
     try {
       _settings = await backend.saveSettings(next);
       _notify();
+      return true;
     } catch (error) {
       _settings = previous;
       _notify();
       showToast('Could not save settings.json: $error', tone: 'error');
+      return false;
     }
   }
 

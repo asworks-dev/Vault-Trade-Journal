@@ -7,7 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { isCurrencyCode } from '../shared/currencies';
-import { defaultSettings, normalizeJournal } from '../shared/defaults';
+import { defaultSettings, normalizeJournal, normalizeSavedSymbols } from '../shared/defaults';
 import { normalizeStrategies } from '../shared/playbook';
 import { normalizeWatchlist } from '../shared/watchlist';
 import type { Strategy } from '../shared/playbook';
@@ -53,6 +53,7 @@ export class JournalStore {
         ? String(storedSettings.currency).toUpperCase()
         : defaults.currency,
       watchlist: storedSettings.watchlist !== false,
+      savedSymbols: normalizeSavedSymbols(storedSettings.savedSymbols),
     };
     this.strategiesData = normalizeStrategies(this.read<unknown>('strategies.json', () => []));
     this.watchlistData = normalizeWatchlist(this.read<unknown>('watchlist.json', () => []));
@@ -203,6 +204,7 @@ export class JournalStore {
         ? String(vault.settings.currency).toUpperCase()
         : defaults.currency,
       watchlist: vault.settings.watchlist !== false,
+      savedSymbols: normalizeSavedSymbols(vault.settings.savedSymbols),
     };
 
     this.write('journal.json', journal);
@@ -222,6 +224,7 @@ export class JournalStore {
       theme: settings.theme,
       currency: settings.currency,
       watchlist: settings.watchlist !== false,
+      savedSymbols: normalizeSavedSymbols(settings.savedSymbols),
     };
     this.write('settings.json', this.settingsData);
     return this.settingsData;

@@ -21,10 +21,32 @@ export function dateKey(date: Date): string {
   return `${y}-${m}-${d}`;
 }
 
+export const SAVED_SYMBOL_LIMIT = 60;
+const SAVED_SYMBOL_RE = /^[A-Z0-9.-]{1,12}$/;
+
+/** True when a typed ticker fits the saved-symbol list on either app. */
+export function isSavedSymbol(value: unknown): value is string {
+  return typeof value === 'string' && SAVED_SYMBOL_RE.test(value);
+}
+
+/** Uppercases, dedupes and sorts the saved-symbol list from settings.json. */
+export function normalizeSavedSymbols(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  const out: string[] = [];
+  for (const value of input) {
+    if (out.length >= SAVED_SYMBOL_LIMIT) break;
+    if (typeof value !== 'string') continue;
+    const symbol = value.trim().toUpperCase();
+    if (!SAVED_SYMBOL_RE.test(symbol) || out.includes(symbol)) continue;
+    out.push(symbol);
+  }
+  return out.sort();
+}
+
 export function defaultSettings(): Settings {
   // A new desk opens in the light workspace; the header switch moves it to the
   // dark terminal, and that choice is what settings.json keeps from then on.
-  return { theme: 'light', currency: DEFAULT_CURRENCY, watchlist: true };
+  return { theme: 'light', currency: DEFAULT_CURRENCY, watchlist: true, savedSymbols: [] };
 }
 
 function round2(value: number): number {
