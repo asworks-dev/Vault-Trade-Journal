@@ -93,46 +93,6 @@ Vault Trade Journal is a standalone desktop journal for Windows and the journal-
   </tr>
 </table>
 
-### Mobile app (Android)
-
-<p align="center">
-  <img src="vault-trade-flutter/docs/photos/hero.png" alt="Vault Trade Journal for Android — five phones showing journal, analysis, consistency, playbook, watchlist and encrypted sync" width="100%">
-</p>
-<p align="center"><sub><strong>Vault Trade Journal for Android</strong> — the same journal, analysis, consistency map, playbook, watchlist and encrypted sync, built for the phone.</sub></p>
-
-<table>
-  <tr>
-    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/journal.png" alt="Journal — your trading month at a glance" width="100%"></td>
-    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/analysis.png" alt="Analysis — find your edge in the numbers" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Journal</strong> — every trade in one calendar: daily results, win rate and profit factor at a glance.</sub></td>
-    <td align="center" valign="top"><sub><strong>Analysis</strong> — cumulative P&amp;L, drawdown and expectancy across your history.</sub></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/consistency.png" alt="Consistency — show up every day" width="100%"></td>
-    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/playbook.png" alt="Playbook — trade by your own rules" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Consistency</strong> — how steadily you trade: a heat map of green and red days with your best streak</sub></td>
-    <td align="center" valign="top"><sub><strong>Playbook</strong> — each strategy with its thesis, profile and pre-trade checklist.</sub></td>
-  </tr>
-</table>
-
-<table>
-  <tr>
-    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/watchlist.png" alt="Watchlist — plan before the open" width="100%"></td>
-    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/sync.png" alt="Sync — take your vault with you" width="100%"></td>
-  </tr>
-  <tr>
-    <td align="center" valign="top"><sub><strong>Watchlist</strong> — entry, stop, targets, triggers and notes for every setup, with a reminder time you can tap to edit.</sub></td>
-    <td align="center" valign="top"><sub><strong>Sync</strong> — pair devices by QR invite, end-to-end encrypted, with no account and no cloud.</sub></td>
-  </tr>
-</table>
-
 ## Desktop app in detail
 
 The Windows app is a single window with a left sidebar and a slim header. The sidebar carries the six pages in the order you use them — **Trading Journal**, **Playbook**, **All-Time Analysis**, **Watchlist** (when it is switched on in Settings), **Consistency** and **Settings** at the bottom. The header holds the **Sync** button (the QR icon: *Sync with a QR invite*) and the light/dark theme switch. Every page reads from the same local vault, so anything you change in one place — a result in the journal, a checked rule in the playbook, a reminder on a watchlist stock — is reflected everywhere else immediately and written to disk atomically.
@@ -240,6 +200,44 @@ You can also copy the `vault` folder itself to move everything by hand.
 The packaged renderer runs under a strict `default-src 'none'` Content Security Policy that allows only the app's own bundled files, local screenshot images and the bundled notification sound. A normal journal session makes no network requests; only an opt-in sync touches the network. All data lives in plain JSON files under `%APPDATA%\vault-trade-journal\vault\` (see [Your data](#your-data)). For keyboard and focus, every control has a visible focus ring, `Esc` closes drawers, menus and dialogs, motion respects your reduced-motion setting, and primary controls keep a 44 px minimum hit target.
 
 ## Mobile app (Android)
+
+<p align="center">
+  <img src="vault-trade-flutter/docs/photos/hero.png" alt="Vault Trade Journal for Android — five phones showing journal, analysis, consistency, playbook, watchlist and encrypted sync" width="100%">
+</p>
+<p align="center"><sub><strong>Vault Trade Journal for Android</strong> — the same journal, analysis, consistency map, playbook, watchlist and encrypted sync, built for the phone.</sub></p>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/journal.png" alt="Journal — your trading month at a glance" width="100%"></td>
+    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/analysis.png" alt="Analysis — find your edge in the numbers" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub><strong>Journal</strong> — every trade in one calendar: daily results, win rate and profit factor at a glance.</sub></td>
+    <td align="center" valign="top"><sub><strong>Analysis</strong> — cumulative P&amp;L, drawdown and expectancy across your history.</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/consistency.png" alt="Consistency — show up every day" width="100%"></td>
+    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/playbook.png" alt="Playbook — trade by your own rules" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub><strong>Consistency</strong> — how steadily you trade: a heat map of green and red days with your best streak</sub></td>
+    <td align="center" valign="top"><sub><strong>Playbook</strong> — each strategy with its thesis, profile and pre-trade checklist.</sub></td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/watchlist.png" alt="Watchlist — plan before the open" width="100%"></td>
+    <td align="center" width="50%"><img src="vault-trade-flutter/docs/photos/sync.png" alt="Sync — take your vault with you" width="100%"></td>
+  </tr>
+  <tr>
+    <td align="center" valign="top"><sub><strong>Watchlist</strong> — entry, stop, targets, triggers and notes for every setup, with a reminder time you can tap to edit.</sub></td>
+    <td align="center" valign="top"><sub><strong>Sync</strong> — pair devices by QR invite, end-to-end encrypted, with no account and no cloud.</sub></td>
+  </tr>
+</table>
 
 The Flutter phone app lives in [`vault-trade-flutter/`](vault-trade-flutter) and uses the same vault files, the same settings and the same encrypted sync protocol as the desktop app. It is the journal-only edition: no broker connection, no account, no cloud and no telemetry, licensed under GPL-3.0-only. The phone UI uses the desktop palette and sharp clean style: white and cobalt blue in light mode, obsidian black and electric turquoise in dark mode (Ink · Obsidian), the real VT logo, Manrope UI text and JetBrains Mono numbers, a glass top bar with a settings gear and a floating glass island bottom nav with icon-only tabs that reveal the active tab name in the accent colour.
 
