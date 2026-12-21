@@ -85,7 +85,7 @@ void main() {
       expect(await keyFingerprint(hostPub), 'c3639cdf3f065703a82ce48afff702a5');
     });
 
-    test('parses a pair URI formatted by URLSearchParams', () {
+    test('parses a legacy pair URI formatted by URLSearchParams', () {
       // URLSearchParams encodes commas and colons in the host list.
       const raw = 'vaulttrade://pair?sid=session_compat_0001'
           '&tok=compat_token_0123456789abcdefghijklmnop'
@@ -101,20 +101,27 @@ void main() {
       expect(invite.hosts, ['192.168.1.20:47824', '192.168.1.20:47825']);
       expect(invite.fp, 'c3639cdf3f065703a82ce48afff702a5');
       expect(invite.relay, isNull);
-      expect(invite.brokers, isEmpty);
     });
 
-    test('parses a URLSearchParams invite with built-in brokers and no LAN host', () {
+    test('parses a short invite and ignores fields from newer app versions', () {
       const raw = 'vaulttrade://pair?sid=session_compat_0001'
           '&tok=compat_token_0123456789abcdefghijklmnop'
           '&exp=1900000000000'
-          '&h='
           '&fp=c3639cdf3f065703a82ce48afff702a5'
-          '&m=emqx%2Chivemq';
+          '&m=emqx%2Chivemq&v=2&x=future';
       final parsed = parsePairUri(raw);
       expect(parsed.error, isNull);
       expect(parsed.invite!.hosts, isEmpty);
-      expect(parsed.invite!.brokers, ['emqx', 'hivemq']);
+      expect(parsed.invite!.fp, 'c3639cdf3f065703a82ce48afff702a5');
+    });
+
+    test('rejects duplicate known fields but keeps one copy of each', () {
+      const base = 'vaulttrade://pair?sid=session_compat_0001'
+          '&tok=compat_token_0123456789abcdefghijklmnop'
+          '&exp=1900000000000'
+          '&fp=c3639cdf3f065703a82ce48afff702a5';
+      expect(parsePairUri('$base&sid=session_compat_0002').error, 'That invite has duplicate fields.');
+      expect(parsePairUri('$base&fp=c3639cdf3f065703a82ce48afff702a5').error, 'That invite has duplicate fields.');
     });
 
     test('builds a URI that round-trips and matches desktop field order', () {
@@ -132,14 +139,33 @@ void main() {
         'vaulttrade://pair?sid=session_compat_0001'
         '&tok=compat_token_0123456789abcdefghijklmnop'
         '&exp=1900000000000'
-        '&h=192.168.1.20%3A47824'
         '&fp=c3639cdf3f065703a82ce48afff702a5'
+        '&h=192.168.1.20%3A47824'
         '&r=https%3A%2F%2Frelay.example.test%2F',
       );
       final parsed = parsePairUri(uri);
       expect(parsed.error, isNull);
       expect(parsed.invite!.relay, 'https://relay.example.test');
       expect(parsed.invite!.hosts, ['192.168.1.20:47824']);
+    });
+
+    test('short invite carries only sid, tok, exp and fp', () {
+      const invite = PairInvite(
+        sid: 'session_compat_0001',
+        token: 'compat_token_0123456789abcdefghijklmnop',
+        exp: 1900000000000,
+        hosts: [],
+        fp: 'c3639cdf3f065703a82ce48afff702a5',
+      );
+      final uri = buildPairUri(invite);
+      expect(
+        uri,
+        'vaulttrade://pair?sid=session_compat_0001'
+        '&tok=compat_token_0123456789abcdefghijklmnop'
+        '&exp=1900000000000'
+        '&fp=c3639cdf3f065703a82ce48afff702a5',
+      );
+      expect(uri.length, lessThanOrEqualTo(155));
     });
   });
 

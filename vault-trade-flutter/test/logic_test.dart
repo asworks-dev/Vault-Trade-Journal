@@ -475,7 +475,7 @@ void main() {
   });
 
   group('sync URI', () {
-    test('builds and parses an invite with the desktop scheme', () {
+    test('builds and parses a legacy invite with hosts and a self-hosted relay', () {
       final future = DateTime.now().millisecondsSinceEpoch + 60000;
       final invite = PairInvite(
         sid: randomToken(24),
@@ -484,44 +484,67 @@ void main() {
         hosts: const ['192.168.1.20:47823', '[fe80::1]:47823'],
         fp: 'abcdef0123456789',
         relay: 'https://relay.example/',
-        brokers: const ['emqx', 'hivemq'],
       );
       final uri = buildPairUri(invite);
-      expect(uri, startsWith('vaulttrade://pair?'));
+      expect(uri, startsWith('vaulttrade://pair?sid='));
+      expect(uri, contains('&fp=${invite.fp}&h='));
       final parsed = parsePairUri(uri);
       expect(parsed.error, isNull);
       expect(parsed.invite!.sid, invite.sid);
       expect(parsed.invite!.token, invite.token);
       expect(parsed.invite!.hosts, invite.hosts);
       expect(parsed.invite!.relay, 'https://relay.example');
-      expect(parsed.invite!.brokers, ['emqx', 'hivemq']);
       expect(validatePairInvite(parsed.invite!, future - 60000), isNull);
       expect(validatePairInvite(parsed.invite!, future + 1), isNotNull);
       expect(parsePairUri('https://example.com').error, isNotNull);
       expect(parsePairUri('vaulttrade://pair?sid=abc').error, isNotNull);
     });
 
-    test('accepts a cross-network invite without LAN hosts and rejects unknown brokers', () {
+    test('short QR invite has only four fields and is short enough to scan fast', () {
       final future = DateTime.now().millisecondsSinceEpoch + 60000;
-      const base = 'vaulttrade://pair?sid=session_compat_0001'
-          '&tok=compat_token_0123456789abcdefghijklmnop'
-          '&exp=1900000000000';
-      final brokerOnly = buildPairUri(PairInvite(
-        sid: 'session_compat_0001',
-        token: 'compat_token_0123456789abcdefghijklmnop',
+      final invite = PairInvite(
+        sid: randomToken(16),
+        token: randomToken(32),
         exp: future,
         hosts: const [],
-        fp: 'abcdef0123456789',
-        brokers: const ['emqx'],
-      ));
-      final parsed = parsePairUri(brokerOnly);
+        fp: 'abcdef0123456789abcdef0123456789',
+      );
+      final uri = buildPairUri(invite);
+      final params = Uri.parse(uri).queryParameters.keys.toList();
+      expect(params, ['sid', 'tok', 'exp', 'fp']);
+      expect(uri.length, lessThanOrEqualTo(146));
+      final parsed = parsePairUri(uri);
       expect(parsed.error, isNull);
       expect(parsed.invite!.hosts, isEmpty);
-      expect(parsed.invite!.brokers, ['emqx']);
-      expect(parsePairUri('$base&h=&fp=abcdef0123456789&m=emqx%2Cemqx').error, isNotNull);
-      expect(parsePairUri('$base&h=&fp=abcdef0123456789&m=evil').error, isNotNull);
-      expect(parsePairUri('$base&h=&fp=abcdef0123456789&m=').error, isNotNull);
-      expect(parsePairUri('$base&h=&fp=abcdef0123456789').error, isNotNull);
+      expect(parsed.invite!.relay, isNull);
+    });
+
+    test('parser ignores unknown fields so newer invites still pair', () {
+      const base = 'vaulttrade://pair?sid=session_compat_0001'
+          '&tok=compat_token_0123456789abcdefghijklmnop'
+          '&exp=1900000000000'
+          '&fp=abcdef0123456789';
+      for (final extra in ['&m=emqx%2Chivemq', '&v=2&zz=future', '&h=', '&m=evil&h=&mode=qr']) {
+        final parsed = parsePairUri('$base$extra');
+        expect(parsed.error, isNull, reason: extra);
+        expect(parsed.invite!.hosts, isEmpty, reason: extra);
+      }
+    });
+
+    test('parser rejects duplicate known fields and malformed values', () {
+      const base = 'vaulttrade://pair?sid=session_compat_0001'
+          '&tok=compat_token_0123456789abcdefghijklmnop'
+          '&exp=1900000000000'
+          '&fp=abcdef0123456789';
+      expect(parsePairUri('$base&sid=session_compat_0002').error, 'That invite has duplicate fields.');
+      expect(parsePairUri('$base&tok=compat_token_0123456789abcdefghijklmnop').error, 'That invite has duplicate fields.');
+      expect(parsePairUri('$base&exp=1900000000001').error, 'That invite has duplicate fields.');
+      expect(parsePairUri('$base&fp=abcdef0123456789').error, 'That invite has duplicate fields.');
+      expect(parsePairUri('$base&h=1.2.3.4%3A1&h=1.2.3.4%3A2').error, 'That invite has duplicate fields.');
+      expect(parsePairUri('vaulttrade://pair?sid=session_compat_0001&tok=compat_token_0123456789abcdefghijklmnop&exp=1900000000000').error, isNotNull);
+      expect(parsePairUri('vaulttrade://pair?sid=session_compat_0001&tok=compat_token_0123456789abcdefghijklmnop&exp=1900000000000&fp=zzzz').error, isNotNull);
+      expect(parsePairUri('$base&r=ftp%3A%2F%2Frelay.example').error, isNotNull);
+      expect(parsePairUri('$base&r=https%3A%2F%2Fuser%3Apass%40relay.example').error, isNotNull);
     });
   });
 

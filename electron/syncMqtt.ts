@@ -98,16 +98,24 @@ class MqttConnection {
   private nextPacketId = 1;
   private closeNotified = false;
   private readonly onClose: (() => void) | null = null;
+  /** One hard deadline covers TCP, TLS, CONNACK and SUBACK together. */
+  private readonly deadline: number;
 
   private constructor(
     private readonly socket: tls.TLSSocket,
     private readonly onMessage: (topic: string, payload: Buffer) => void,
     onClose: (() => void) | null,
+    deadline: number,
   ) {
     this.onClose = onClose;
+    this.deadline = deadline;
     socket.on('data', (chunk: Buffer) => this.onData(chunk));
     socket.on('error', () => this.handleClosed());
     socket.on('close', () => this.handleClosed());
+  }
+
+  private remainingMs(): number {
+    return Math.max(1, this.deadline - Date.now());
   }
 
   static async connect(
@@ -116,12 +124,13 @@ class MqttConnection {
     onMessage: (topic: string, payload: Buffer) => void,
     onClose: (() => void) | null = null,
   ): Promise<MqttConnection> {
+    const deadline = Date.now() + CONNECT_TIMEOUT_MS;
     const socket = tls.connect({ host, port, servername: host });
     await new Promise<void>((resolve, reject) => {
       const timer = setTimeout(() => {
         socket.destroy();
         reject(new Error('The relay did not answer in time.'));
-      }, CONNECT_TIMEOUT_MS);
+      }, Math.max(1, deadline - Date.now()));
       socket.once('secureConnect', () => {
         clearTimeout(timer);
         resolve();
@@ -131,7 +140,7 @@ class MqttConnection {
         reject(new Error('The relay is not reachable.'));
       });
     });
-    const conn = new MqttConnection(socket, onMessage, onClose);
+    const conn = new MqttConnection(socket, onMessage, onClose, deadline);
     try {
       await conn.handshake();
     } catch (error) {
@@ -146,7 +155,7 @@ class MqttConnection {
     await new Promise<void>((resolve, reject) => {
       this.connackResolve = resolve;
       this.connackReject = reject;
-      this.connackTimer = setTimeout(() => this.failHandshake(new Error('The relay did not answer in time.')), CONNECT_TIMEOUT_MS);
+      this.connackTimer = setTimeout(() => this.failHandshake(new Error('The relay did not answer in time.')), this.remainingMs());
       this.write(buildConnectPacket(clientId));
     });
     this.pingTimer = setInterval(() => {
@@ -181,7 +190,7 @@ class MqttConnection {
       const timer = setTimeout(() => {
         this.subWaiters.delete(packetId);
         reject(new Error('The relay did not confirm the subscription.'));
-      }, CONNECT_TIMEOUT_MS);
+      }, this.remainingMs());
       this.subWaiters.set(packetId, { resolve, reject, timer });
       try {
         this.write(buildSubscribePacket(packetId, topic));

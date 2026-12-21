@@ -28,6 +28,10 @@ const int _discoveryPort = 47823;
 const int _beaconIntervalMs = 1000;
 const int _peerTtlMs = 7000;
 const int _requestTimeoutMs = 15000;
+/// How long a QR guest listens for the host's UDP probe reply on the LAN.
+const int _qrProbeTimeoutMs = 2500;
+/// How long one relay may take to answer the token-encrypted join.
+const int _brokerJoinTimeoutMs = 6000;
 
 class _PeerCreds {
   _PeerCreds({
@@ -60,6 +64,8 @@ class IoSyncEngine extends SyncEngine {
   HttpServer? _server;
   int _serverPort = 0;
   RawDatagramSocket? _udp;
+  /// UDP responder that tells QR guests this host's LAN address and port.
+  RawDatagramSocket? _qrUdp;
   Timer? _beaconTimer;
   Timer? _pruneTimer;
   Timer? _tickTimer;
@@ -121,6 +127,11 @@ class IoSyncEngine extends SyncEngine {
     _udp = null;
     try {
       udp?.close();
+    } catch (_) {}
+    final qrUdp = _qrUdp;
+    _qrUdp = null;
+    try {
+      qrUdp?.close();
     } catch (_) {}
     final server = _server;
     _server = null;
@@ -447,6 +458,7 @@ class IoSyncEngine extends SyncEngine {
     if (_mode != 'lan' || _pairing) return;
     final now = _now();
     var changed = false;
+    var clearedSelection = false;
     for (final id in _peers.keys.toList()) {
       if (now - _peers[id]!.lastSeenMs > _peerTtlMs) {
         _peers.remove(id);
@@ -456,10 +468,12 @@ class IoSyncEngine extends SyncEngine {
           _selectedId = null;
           _peerCreds = null;
           _peerSelectedUs = false;
+          clearedSelection = true;
         }
       }
     }
     if (!changed) return;
+    final stalePeer = clearedSelection && _state.phase == 'waiting-peer';
     if (_peers.isEmpty && (_state.phase == 'waiting-peer' || _state.phase == 'peer-wants')) {
       _emit(_state.copyWith(
         phase: 'discovering',
@@ -469,7 +483,13 @@ class IoSyncEngine extends SyncEngine {
         message: 'Looking for Vault Trade devices on this network…',
       ));
     } else {
-      _emit(_state.copyWith(peers: _sortedPeers()));
+      _emit(_state.copyWith(
+        peers: _sortedPeers(),
+        selectedPeerId: clearedSelection ? null : _state.selectedPeerId,
+        phase: stalePeer ? 'discovering' : _state.phase,
+        peerName: stalePeer ? null : _state.peerName,
+        message: stalePeer ? 'Looking for Vault Trade devices on this network…' : _state.message,
+      ));
     }
   }
 
@@ -651,9 +671,9 @@ class IoSyncEngine extends SyncEngine {
   Future<void> startQrHost({required bool syncSettings}) async {
     if (_disposed) return;
     await _teardown();
-    _emit(const SyncState(mode: 'qr', role: 'host', phase: 'waiting', syncSettings: true));
     _mode = 'qr';
     _role = 'host';
+    _emit(SyncState(mode: 'qr', role: 'host', phase: 'waiting', syncSettings: syncSettings));
     _sid = randomId();
     _sessionSid = _sid;
     _token = randomToken(32);
@@ -663,7 +683,6 @@ class IoSyncEngine extends SyncEngine {
       final tokenKey = await deriveTokenKey(_token!, _sid!, 'join');
       _tokenCipher = EnvelopeCipher(_sid!, tokenKey);
       await _startServer();
-      final hosts = await _lanHosts(_serverPort);
       final fp = await keyFingerprint(_keyPair!.publicKey);
       String? relayForQr;
       if (relayUrl != null && relayUrl!.trim().isNotEmpty) {
@@ -680,38 +699,16 @@ class IoSyncEngine extends SyncEngine {
         }
       }
       final hostSid = _sid!;
-      final brokers = <String>[];
-      final started = await Future.wait(kMqttBrokers.map((broker) async {
-        final link = await MqttHostLink.start(broker, hostSid, (envelope) async {
-          try {
-            return await _handleEnvelope(envelope);
-          } catch (_) {
-            return null;
-          }
-        });
-        return (broker: broker, link: link);
-      }));
-      for (final item in started) {
-        final link = item.link;
-        if (link == null) continue;
-        if (_mode != 'qr' || _sid != hostSid) {
-          link.close();
-          continue;
-        }
-        _mqttLinks.add(link);
-        brokers.add(item.broker.key);
-      }
-      if (hosts.isEmpty && brokers.isEmpty && relayForQr == null) {
-        throw SyncRpcError('No network connection was found. Connect to Wi-Fi or the internet, then try again.');
-      }
+      // The QR carries only the short invite. LAN guests find this host with
+      // the UDP probe; the built-in relays are known to both apps and connect
+      // in the background, so a slow or blocked broker never delays the QR.
       final qrPayload = buildPairUri(PairInvite(
         sid: _sid!,
         token: _token!,
         exp: _expiresAtMs!,
-        hosts: hosts,
+        hosts: const [],
         fp: fp,
         relay: relayForQr,
-        brokers: brokers,
       ));
       _emit(_state.copyWith(
         phase: 'waiting',
@@ -722,24 +719,152 @@ class IoSyncEngine extends SyncEngine {
         message: 'Waiting for a device to scan the QR…',
       ));
       _startTick();
+      _startQrResponder(hostSid);
+      unawaited(_startQrBrokers(hostSid));
     } catch (error) {
       _fail('Could not start the QR invite: ${_messageOf(error)}');
     }
   }
 
-  Future<List<String>> _lanHosts(int port) async {
-    final hosts = <String>[];
+  /// Answers QR LAN probes on UDP 47823 so a guest learns this host's address.
+  void _startQrResponder(String hostSid) {
+    unawaited(() async {
+      RawDatagramSocket? socket;
+      try {
+        socket = await RawDatagramSocket.bind(InternetAddress.anyIPv4, _discoveryPort, reuseAddress: true);
+      } catch (_) {
+        return;
+      }
+      if (_mode != 'qr' || _role != 'host' || _sid != hostSid) {
+        socket.close();
+        return;
+      }
+      _qrUdp = socket;
+      try {
+        socket.broadcastEnabled = true;
+      } catch (_) {}
+      socket.listen((event) {
+        if (event != RawSocketEvent.read) return;
+        Datagram? datagram;
+        while ((datagram = socket!.receive()) != null) {
+          _handleQrProbe(socket, datagram!);
+        }
+      });
+    }());
+  }
+
+  void _handleQrProbe(RawDatagramSocket socket, Datagram datagram) {
+    if (datagram.data.length > 512 || _mode != 'qr' || _role != 'host' || _sid == null || _serverPort == 0) return;
     try {
-      final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4, includeLoopback: false);
-      for (final iface in interfaces) {
-        for (final addr in iface.addresses) {
-          final h = addr.type == InternetAddressType.IPv6 ? '[${addr.address}]' : addr.address;
-          hosts.add('$h:$port');
+      final parsed = jsonDecode(utf8.decode(datagram.data));
+      if (parsed is! Map || parsed['vt'] != 'vaulttrade-sync' || parsed['v'] != 1 || parsed['kind'] != 'qr-probe' || parsed['sid'] != _sid) {
+        return;
+      }
+      final reply = utf8.encode(jsonEncode({
+        'vt': 'vaulttrade-sync',
+        'v': 1,
+        'kind': 'qr-host',
+        'sid': _sid,
+        'port': _serverPort,
+        'ts': _now(),
+      }));
+      socket.send(reply, datagram.address, datagram.port);
+    } catch (_) {}
+  }
+
+  Future<void> _startQrBrokers(String hostSid) async {
+    await Future.wait(kMqttBrokers.map((broker) async {
+      final link = await MqttHostLink.start(broker, hostSid, (envelope) async {
+        if (_mode != 'qr' || _sid != hostSid) return null;
+        try {
+          return await _handleEnvelope(envelope);
+        } catch (_) {
+          return null;
+        }
+      });
+      if (link == null) return;
+      if (_mode != 'qr' || _sid != hostSid) {
+        link.close();
+        return;
+      }
+      _mqttLinks.add(link);
+    }));
+  }
+
+  /// Sends QR probes on the local network until the host with this sid answers.
+  Future<String?> _probeQrHost(String sid, {int timeoutMs = _qrProbeTimeoutMs}) async {
+    final completer = Completer<String?>();
+    RawDatagramSocket? socket;
+    StreamSubscription<RawSocketEvent>? subscription;
+    Timer? timer;
+    Timer? resend;
+    void finish(String? host) {
+      if (completer.isCompleted) return;
+      timer?.cancel();
+      resend?.cancel();
+      try {
+        subscription?.cancel();
+      } catch (_) {}
+      try {
+        socket?.close();
+      } catch (_) {}
+      socket = null;
+      completer.complete(host);
+    }
+
+    try {
+      final active = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+      socket = active;
+      try {
+        active.broadcastEnabled = true;
+      } catch (_) {}
+      final probe = utf8.encode(jsonEncode({'vt': 'vaulttrade-sync', 'v': 1, 'kind': 'qr-probe', 'sid': sid}));
+      Future<void> sendProbe() async {
+        if (completer.isCompleted) return;
+        final targets = <String>{'127.0.0.1', '255.255.255.255'};
+        try {
+          final interfaces = await NetworkInterface.list(type: InternetAddressType.IPv4, includeLoopback: false);
+          for (final iface in interfaces) {
+            for (final addr in iface.addresses) {
+              final parts = addr.address.split('.');
+              if (parts.length == 4) targets.add('${parts[0]}.${parts[1]}.${parts[2]}.255');
+            }
+          }
+        } catch (_) {}
+        for (final target in targets) {
+          if (completer.isCompleted) return;
+          try {
+            active.send(probe, InternetAddress(target), _discoveryPort);
+          } catch (_) {}
         }
       }
-    } catch (_) {}
 
-    return hosts.take(8).toList();
+      subscription = active.listen((event) {
+        if (event != RawSocketEvent.read) return;
+        Datagram? datagram;
+        while ((datagram = active.receive()) != null) {
+          final d = datagram!;
+          if (d.data.length > 512) continue;
+          try {
+            final parsed = jsonDecode(utf8.decode(d.data));
+            if (parsed is! Map || parsed['vt'] != 'vaulttrade-sync' || parsed['v'] != 1 || parsed['kind'] != 'qr-host' || parsed['sid'] != sid) {
+              continue;
+            }
+            final port = parsed['port'];
+            if (port is! int || port < 1 || port > 65535) continue;
+            final host = d.address.type == InternetAddressType.IPv6 ? '[${d.address.address}]:$port' : '${d.address.address}:$port';
+            finish(host);
+            return;
+          } catch (_) {}
+        }
+      });
+      timer = Timer(Duration(milliseconds: timeoutMs), () => finish(null));
+      unawaited(sendProbe());
+      resend = Timer.periodic(const Duration(milliseconds: 250), (_) => unawaited(sendProbe()));
+    } catch (_) {
+      finish(null);
+    }
+    return completer.future;
   }
 
   void _startTick() {
@@ -885,7 +1010,7 @@ class IoSyncEngine extends SyncEngine {
       _fail(expired);
       return;
     }
-    if (!invite.hosts.any((h) => h != 'preview') && invite.brokers.isEmpty && invite.relay == null) {
+    if (invite.hosts.isNotEmpty && invite.hosts.every((h) => h == 'preview')) {
       _fail('This invite belongs to the browser preview. Use the installed app to sync.');
       return;
     }
@@ -934,20 +1059,30 @@ class IoSyncEngine extends SyncEngine {
         }
       }
       if (channel == null) {
-        final directHosts = invite.hosts.where((h) => h != 'preview').toList();
+        final legacyHosts = invite.hosts.where((h) => h != 'preview').toList();
+        final probed = await _probeQrHost(invite.sid);
+        final directHosts = <String>[
+          ?probed,
+          ...legacyHosts.where((h) => h != probed),
+        ];
         if (directHosts.isNotEmpty) {
           channel = await _joinDirect(invite, directHosts);
           joined = channel != null;
         }
       }
-      if (channel == null && invite.brokers.isNotEmpty) {
-        for (final key in invite.brokers) {
-          final broker = findMqttBroker(key);
-          if (broker == null) continue;
+      if (channel == null) {
+        for (final broker in kMqttBrokers) {
+          MqttGuestChannel? candidate;
           try {
-            channel = await MqttGuestChannel.connect(broker, invite.sid, _tokenCipher, () => _sessionCipher);
+            candidate = await MqttGuestChannel.connect(broker, invite.sid, _tokenCipher, () => _sessionCipher);
+            await candidate
+                .call('t', 'join', {'device': device.toJson(), 'pub': _keyPair!.publicKey, 'exp': invite.exp})
+                .timeout(const Duration(milliseconds: _brokerJoinTimeoutMs));
+            channel = candidate;
+            joined = true;
             break;
           } catch (_) {
+            candidate?.close();
             channel = null;
           }
         }
@@ -956,6 +1091,10 @@ class IoSyncEngine extends SyncEngine {
         throw SyncRpcError(
           'Could not reach the other device. Keep Vault Trade open on both devices, check that both have internet, then start a new QR invite.',
         );
+      }
+      if (_role != 'guest' || !['connecting', 'awaiting-host'].contains(_state.phase)) {
+        if (channel is MqttGuestChannel) channel.close();
+        return;
       }
       _guestChannel = channel;
       if (!joined) {

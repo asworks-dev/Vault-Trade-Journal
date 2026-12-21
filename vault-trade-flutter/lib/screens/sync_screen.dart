@@ -269,8 +269,7 @@ class _SyncScreenState extends State<SyncScreen> {
         body: 'Turn this device into the host. The other device scans the code, you confirm it, and both vaults sync. The host is the source of truth for settings.',
         bullets: const [
           'The invite is valid for 5 minutes and can be used once.',
-          'Both devices show the same 6-character safety code before data moves.',
-          'Works on the local network and across networks (Wi-Fi or mobile data) through an encrypted relay.',
+          'Same Wi-Fi: the scan finds this device on your network. Different networks: the invite connects through an encrypted relay in the background.',
         ],
         buttonLabel: 'Create QR invite',
         onStart: () => engine.startQrHost(syncSettings: true),
@@ -624,7 +623,7 @@ class _TransferCard extends StatelessWidget {
     final p = context.vp;
     final progress = state.progress;
     final ratio = progress != null && progress.total > 0 ? progress.done / progress.total : null;
-    final code = state.safetyCode;
+    final code = state.mode == 'qr' ? state.safetyCode : null;
     return VaultCard(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
       child: Column(

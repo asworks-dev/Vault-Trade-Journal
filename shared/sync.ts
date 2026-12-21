@@ -483,10 +483,10 @@ export interface PairInvite {
   sid: string;
   token: string;
   exp: number;
+  /** Legacy or browser-preview LAN hosts. New QR invites leave this empty and use the UDP probe. */
   hosts: string[];
   fp: string;
   relay?: string;
-  brokers?: SyncBrokerKey[];
 }
 
 export function buildPairUri(invite: PairInvite): string {
@@ -494,10 +494,9 @@ export function buildPairUri(invite: PairInvite): string {
   params.set('sid', invite.sid);
   params.set('tok', invite.token);
   params.set('exp', String(invite.exp));
-  params.set('h', invite.hosts.join(','));
   params.set('fp', invite.fp);
+  if (invite.hosts.length) params.set('h', invite.hosts.join(','));
   if (invite.relay) params.set('r', invite.relay);
-  if (invite.brokers?.length) params.set('m', invite.brokers.join(','));
   return `${SYNC_URI_PREFIX}?${params.toString()}`;
 }
 
@@ -531,9 +530,12 @@ export function parsePairUri(raw: string): { invite: PairInvite } | { error: str
   ) {
     return { error: 'That is not a Vault Trade invite.' };
   }
-  const allowed = new Set(['sid', 'tok', 'exp', 'h', 'fp', 'r', 'm']);
-  for (const key of url.searchParams.keys()) {
-    if (!allowed.has(key)) return { error: 'That invite has unknown fields.' };
+  // Unknown query fields are ignored on purpose: a newer app may add optional
+  // fields, and an older reader must still pair instead of failing the scan.
+  for (const key of ['sid', 'tok', 'exp', 'fp', 'h', 'r']) {
+    if (url.searchParams.getAll(key).length > 1) {
+      return { error: 'That invite has duplicate fields.' };
+    }
   }
   const sid = url.searchParams.get('sid') ?? '';
   const token = url.searchParams.get('tok') ?? '';
@@ -541,7 +543,6 @@ export function parsePairUri(raw: string): { invite: PairInvite } | { error: str
   const hostText = url.searchParams.get('h') ?? '';
   const fp = (url.searchParams.get('fp') ?? '').toLowerCase();
   const relay = url.searchParams.get('r') ?? undefined;
-  const brokerText = url.searchParams.get('m');
   if (!isBase64Url(sid, 16, 64) || !isBase64Url(token, 32, 128)) {
     return { error: 'That invite is missing its session or token.' };
   }
@@ -551,16 +552,6 @@ export function parsePairUri(raw: string): { invite: PairInvite } | { error: str
   const hosts = hostText.split(',').filter(Boolean);
   if (hosts.length > 8 || !hosts.every(validHostEntry)) {
     return { error: 'That invite has an invalid address.' };
-  }
-  const brokers: SyncBrokerKey[] = [];
-  if (brokerText !== null) {
-    for (const key of brokerText.split(',').filter(Boolean)) {
-      if (!(SYNC_BROKER_KEYS as readonly string[]).includes(key) || brokers.includes(key as SyncBrokerKey)) {
-        return { error: 'That invite has an invalid relay.' };
-      }
-      brokers.push(key as SyncBrokerKey);
-    }
-    if (!brokers.length) return { error: 'That invite has an invalid relay.' };
   }
   if (!/^[a-f0-9]{16,64}$/.test(fp)) return { error: 'That invite has an invalid key fingerprint.' };
   if (relay !== undefined) {
@@ -579,9 +570,6 @@ export function parsePairUri(raw: string): { invite: PairInvite } | { error: str
       return { error: 'That invite has an invalid relay address.' };
     }
   }
-  if (!hosts.length && !brokers.length && !relay) {
-    return { error: 'That invite has an invalid address.' };
-  }
   return {
     invite: {
       sid,
@@ -590,7 +578,6 @@ export function parsePairUri(raw: string): { invite: PairInvite } | { error: str
       hosts,
       fp,
       ...(relay ? { relay: relay.replace(/\/+$/, '') } : {}),
-      ...(brokers.length ? { brokers } : {}),
     },
   };
 }

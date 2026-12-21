@@ -29,7 +29,6 @@ import {
   validatePairInvite,
   SYNC_LIMITS,
   type PairInvite,
-  type SyncBrokerKey,
   type SyncChoices,
   type SyncDevice,
   type SyncDocName,
@@ -37,12 +36,7 @@ import {
   type SyncResultSummary,
   type SyncSnapshot,
 } from '../shared/sync';
-import {
-  findMqttBroker,
-  MQTT_BROKERS,
-  MqttGuestChannel,
-  MqttHostLink,
-} from './syncMqtt';
+import { MQTT_BROKERS, MqttGuestChannel, MqttHostLink } from './syncMqtt';
 import {
   deriveSessionKey,
   deriveSharedBits,
@@ -108,6 +102,21 @@ function sleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+/** Rejects with a SyncRpcError when `work` does not settle within `ms`. */
+async function withTimeout<T>(work: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: NodeJS.Timeout | null = null;
+  try {
+    return await Promise.race([
+      work,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new SyncRpcError(message)), ms);
+      }),
+    ]);
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
 function messageOf(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
@@ -131,6 +140,10 @@ function describeSyncError(error: unknown): string {
 }
 
 const DIRECT_JOIN_TIMEOUT_MS = 4000;
+/** How long a QR guest listens for the host's UDP probe reply on the LAN. */
+const QR_PROBE_TIMEOUT_MS = 2500;
+/** How long one relay may take to answer the token-encrypted join. */
+const BROKER_JOIN_TIMEOUT_MS = 6000;
 
 function normalizeRemoteAddress(raw: string): string {
   if (raw.startsWith('::ffff:')) return raw.slice(7);
@@ -151,16 +164,6 @@ function broadcastOf(address: string, netmask: string): string {
   const maskValue = ((mask[0] << 24) | (mask[1] << 16) | (mask[2] << 8) | mask[3]) >>> 0;
   const out = ((value & maskValue) | (~maskValue >>> 0)) >>> 0;
   return [out >>> 24, (out >>> 16) & 255, (out >>> 8) & 255, out & 255].join('.');
-}
-
-function lanHosts(port: number): string[] {
-  const hosts: string[] = [];
-  for (const list of Object.values(os.networkInterfaces())) {
-    for (const item of list ?? []) {
-      if (item.family === 'IPv4' && !item.internal) hosts.push(`${item.address}:${port}`);
-    }
-  }
-  return [...new Set(hosts)].slice(0, 8);
 }
 
 function readJsonBody(req: http.IncomingMessage, limit: number): Promise<unknown> {
@@ -389,6 +392,8 @@ export class SyncService {
   private server: http.Server | null = null;
   private serverPort = 0;
   private udp: dgram.Socket | null = null;
+  /** UDP responder that tells QR guests this host's LAN address and port. */
+  private qrUdp: dgram.Socket | null = null;
   private beaconTimer: NodeJS.Timeout | null = null;
   private tickTimer: NodeJS.Timeout | null = null;
   private pruneTimer: NodeJS.Timeout | null = null;
@@ -509,6 +514,15 @@ export class SyncService {
     if (udp) {
       try {
         udp.close();
+      } catch {
+        /* Already closed. */
+      }
+    }
+    const qrUdp = this.qrUdp;
+    this.qrUdp = null;
+    if (qrUdp) {
+      try {
+        qrUdp.close();
       } catch {
         /* Already closed. */
       }
@@ -1265,7 +1279,6 @@ export class SyncService {
       const tokenKey = await deriveTokenKey(this.token, this.sid, 'join');
       this.tokenCipher = new EnvelopeCipher(this.sid, tokenKey);
       await this.startServer();
-      const hosts = lanHosts(this.serverPort);
       const fingerprint = await keyFingerprint(this.keyPair.publicKey);
 
       let relayForQr: string | undefined;
@@ -1290,43 +1303,16 @@ export class SyncService {
         }
       }
 
-      // Built-in encrypted relays so a phone on mobile data can still reach
-      // this PC. The public brokers only see a random topic and ciphertext.
-      const brokers: SyncBrokerKey[] = [];
-      const started = await Promise.all(
-        MQTT_BROKERS.map(async (broker) => ({
-          broker,
-          link: await MqttHostLink.start(broker, this.sid, async (envelope) => {
-            try {
-              const handled = await this.handleEnvelope(envelope);
-              return handled.envelope;
-            } catch {
-              return null;
-            }
-          }),
-        })),
-      );
-      for (const item of started) {
-        if (!item.link) continue;
-        if (this.mode !== 'qr' || !this.sid) {
-          item.link.close();
-          continue;
-        }
-        this.mqttLinks.push(item.link);
-        brokers.push(item.broker.key);
-      }
-      if (!hosts.length && !brokers.length && !relayForQr) {
-        throw new Error('No network connection was found. Connect to Wi-Fi or the internet, then try again.');
-      }
-
+      // The QR carries only the short invite. LAN guests find this host with
+      // the UDP probe; the built-in relays are known to both apps and connect
+      // in the background, so a slow or blocked broker never delays the QR.
       const invite: PairInvite = {
         sid: this.sid,
         token: this.token,
         exp: this.expiresAt,
-        hosts,
+        hosts: [],
         fp: fingerprint,
         ...(relayForQr ? { relay: relayForQr } : {}),
-        ...(brokers.length ? { brokers } : {}),
       };
       const qrPayload = buildPairUri(invite);
       this.dispatch({
@@ -1337,11 +1323,154 @@ export class SyncService {
         syncSettings,
       });
       this.startTick();
+      this.startQrResponder();
+      const hostSid = this.sid;
+      for (const broker of MQTT_BROKERS) {
+        void MqttHostLink.start(broker, hostSid, async (envelope) => {
+          if (this.mode !== 'qr' || this.sid !== hostSid) return null;
+          try {
+            return (await this.handleEnvelope(envelope)).envelope;
+          } catch {
+            return null;
+          }
+        })
+          .then((link) => {
+            if (!link) return;
+            if (this.mode !== 'qr' || this.sid !== hostSid) {
+              link.close();
+              return;
+            }
+            this.mqttLinks.push(link);
+          })
+          .catch(() => undefined);
+      }
     } catch (error) {
       this.fail(new Error(`Could not start the QR invite: ${messageOf(error)}`));
     }
   }
 
+  /** Answers QR LAN probes on UDP 47823 so a guest learns this host's address. */
+  private startQrResponder(): void {
+    try {
+      const socket = dgram.createSocket({ type: 'udp4', reuseAddr: true });
+      this.qrUdp = socket;
+      socket.on('message', (msg, rinfo) => {
+        if (msg.length > 512 || this.mode !== 'qr' || this.role !== 'host' || !this.sid || !this.serverPort) return;
+        let data: unknown;
+        try {
+          data = JSON.parse(msg.toString('utf8'));
+        } catch {
+          return;
+        }
+        if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+        const record = data as Record<string, unknown>;
+        if (record.vt !== 'vaulttrade-sync' || record.v !== 1 || record.kind !== 'qr-probe' || record.sid !== this.sid) {
+          return;
+        }
+        const reply = Buffer.from(
+          JSON.stringify({
+            vt: 'vaulttrade-sync',
+            v: 1,
+            kind: 'qr-host',
+            sid: this.sid,
+            port: this.serverPort,
+            ts: Date.now(),
+          }),
+        );
+        try {
+          socket.send(reply, rinfo.port, rinfo.address);
+        } catch {
+          /* Best effort. */
+        }
+      });
+      socket.on('error', () => undefined);
+      socket.bind(DISCOVERY_PORT, () => {
+        try {
+          socket.setBroadcast(true);
+        } catch {
+          /* Some networks block broadcast. */
+        }
+      });
+    } catch {
+      /* QR LAN discovery is best effort; relays still work. */
+    }
+  }
+
+  /** Sends QR probes on the local network until the host with this sid answers. */
+  private probeQrHost(sid: string, timeoutMs = QR_PROBE_TIMEOUT_MS): Promise<string | null> {
+    return new Promise((resolve) => {
+      let settled = false;
+      let socket: dgram.Socket | null = null;
+      let resend: NodeJS.Timeout | null = null;
+      let timer: NodeJS.Timeout | null = null;
+      const finish = (host: string | null) => {
+        if (settled) return;
+        settled = true;
+        if (resend) clearInterval(resend);
+        if (timer) clearTimeout(timer);
+        try {
+          socket?.close();
+        } catch {
+          /* Already closed. */
+        }
+        socket = null;
+        resolve(host);
+      };
+      try {
+        socket = dgram.createSocket({ type: 'udp4' });
+        socket.on('error', () => finish(null));
+        socket.on('message', (msg, rinfo) => {
+          if (settled || msg.length > 512) return;
+          let data: unknown;
+          try {
+            data = JSON.parse(msg.toString('utf8'));
+          } catch {
+            return;
+          }
+          if (!data || typeof data !== 'object' || Array.isArray(data)) return;
+          const record = data as Record<string, unknown>;
+          if (record.vt !== 'vaulttrade-sync' || record.v !== 1 || record.kind !== 'qr-host' || record.sid !== sid) {
+            return;
+          }
+          const port = record.port;
+          if (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535) return;
+          const address = normalizeRemoteAddress(rinfo.address);
+          if (!address) return;
+          finish(`${formatHost(address)}:${port}`);
+        });
+        socket.bind(0, () => {
+          const active = socket;
+          if (!active || settled) return;
+          try {
+            active.setBroadcast(true);
+          } catch {
+            /* Some networks block broadcast. */
+          }
+          const probe = Buffer.from(JSON.stringify({ vt: 'vaulttrade-sync', v: 1, kind: 'qr-probe', sid }));
+          const send = () => {
+            const targets = new Set<string>(['127.0.0.1', '255.255.255.255']);
+            for (const list of Object.values(os.networkInterfaces())) {
+              for (const item of list ?? []) {
+                if (item.family === 'IPv4' && !item.internal) targets.add(broadcastOf(item.address, item.netmask));
+              }
+            }
+            for (const target of targets) {
+              try {
+                active.send(probe, DISCOVERY_PORT, target, () => undefined);
+              } catch {
+                /* One unreachable broadcast address does not stop the others. */
+              }
+            }
+          };
+          send();
+          resend = setInterval(send, 250);
+          timer = setTimeout(() => finish(null), timeoutMs);
+        });
+      } catch {
+        finish(null);
+      }
+    });
+  }
   private startTick(): void {
     if (this.tickTimer) clearInterval(this.tickTimer);
     this.tickTimer = setInterval(() => {
@@ -1465,7 +1594,7 @@ export class SyncService {
     const invite = parsed.invite;
     const expired = validatePairInvite(invite, Date.now());
     if (expired) throw new Error(expired);
-    if (!invite.hosts.some((host) => host !== 'preview') && !invite.brokers?.length && !invite.relay) {
+    if (invite.hosts.length > 0 && invite.hosts.every((host) => host === 'preview')) {
       throw new Error('This invite belongs to the browser preview. Open the preview in a second tab to scan it.');
     }
     this.teardown();
@@ -1522,26 +1651,43 @@ export class SyncService {
       }
 
       if (!channel) {
-        const directHosts = invite.hosts.filter((host) => host !== 'preview');
+        const legacyHosts = invite.hosts.filter((host) => host !== 'preview');
+        const probed = await this.probeQrHost(invite.sid);
+        const directHosts = probed ? [probed, ...legacyHosts.filter((host) => host !== probed)] : legacyHosts;
         if (directHosts.length) {
           channel = await this.joinDirect(invite, directHosts);
           joined = channel !== null;
         }
       }
 
-      if (!channel && invite.brokers?.length) {
-        for (const key of invite.brokers) {
-          const broker = findMqttBroker(key);
-          if (!broker) continue;
+      if (!channel) {
+        for (const broker of MQTT_BROKERS) {
+          let candidate: MqttGuestChannel | null = null;
           try {
-            channel = await MqttGuestChannel.connect(
+            candidate = await MqttGuestChannel.connect(
               broker,
               invite.sid,
               this.tokenCipher as EnvelopeCipher,
               () => this.sessionCipher,
             );
+            await withTimeout(
+              candidate.call('t', 'join', {
+                device: this.device,
+                pub: this.keyPair.publicKey,
+                exp: invite.exp,
+              }),
+              BROKER_JOIN_TIMEOUT_MS,
+              'The relay did not answer in time.',
+            );
+            channel = candidate;
+            joined = true;
             break;
           } catch {
+            try {
+              candidate?.close();
+            } catch {
+              /* Already closed. */
+            }
             channel = null;
           }
         }
@@ -1551,6 +1697,10 @@ export class SyncService {
         throw new SyncRpcError(
           'Could not reach the other device. Keep Vault Trade open on both devices, check that both have internet, then start a new QR invite.',
         );
+      }
+      if (this.role !== 'guest' || !['connecting', 'awaiting-host'].includes(this.state.phase)) {
+        if (channel instanceof MqttGuestChannel) channel.close();
+        return;
       }
       this.guestChannel = channel;
       if (!joined) {

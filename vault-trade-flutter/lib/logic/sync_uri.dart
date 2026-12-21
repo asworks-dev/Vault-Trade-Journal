@@ -4,9 +4,6 @@
 // Made by AS Works.
 import 'sync_crypto.dart';
 
-/// Public MQTT relays built into the apps for QR sync across networks.
-const List<String> kSyncBrokerKeys = ['emqx', 'hivemq'];
-
 class PairInvite {
   const PairInvite({
     required this.sid,
@@ -15,15 +12,16 @@ class PairInvite {
     required this.hosts,
     required this.fp,
     this.relay,
-    this.brokers = const [],
   });
   final String sid;
   final String token;
   final int exp;
+
+  /// Legacy or browser-preview LAN hosts. New QR invites leave this empty and
+  /// use the UDP probe on port 47823 to find the host on the same network.
   final List<String> hosts;
   final String fp;
   final String? relay;
-  final List<String> brokers;
 }
 
 String buildPairUri(PairInvite invite) {
@@ -31,10 +29,9 @@ String buildPairUri(PairInvite invite) {
     'sid': invite.sid,
     'tok': invite.token,
     'exp': '${invite.exp}',
-    'h': invite.hosts.join(','),
     'fp': invite.fp,
+    if (invite.hosts.isNotEmpty) 'h': invite.hosts.join(','),
     if (invite.relay != null && invite.relay!.isNotEmpty) 'r': invite.relay!,
-    if (invite.brokers.isNotEmpty) 'm': invite.brokers.join(','),
   };
   final query = params.entries
       .map((e) => '${Uri.encodeQueryComponent(e.key)}=${Uri.encodeQueryComponent(e.value)}')
@@ -63,10 +60,12 @@ bool _validHostEntry(String host) {
   if (uri.scheme != 'vaulttrade' || uri.host != 'pair' || uri.userInfo.isNotEmpty || uri.port != 0 || uri.hasFragment) {
     return (invite: null, error: bad);
   }
-  final allowed = {'sid', 'tok', 'exp', 'h', 'fp', 'r', 'm'};
-  for (final key in uri.queryParametersAll.keys) {
-    if (!allowed.contains(key)) return (invite: null, error: 'That invite has unknown fields.');
-    if (uri.queryParametersAll[key]!.length != 1) return (invite: null, error: 'That invite has duplicate fields.');
+  // Unknown query fields are ignored on purpose: a newer app may add optional
+  // fields, and an older reader must still pair instead of failing the scan.
+  for (final key in const ['sid', 'tok', 'exp', 'fp', 'h', 'r']) {
+    if ((uri.queryParametersAll[key]?.length ?? 0) > 1) {
+      return (invite: null, error: 'That invite has duplicate fields.');
+    }
   }
   final sid = uri.queryParameters['sid'] ?? '';
   final token = uri.queryParameters['tok'] ?? '';
@@ -74,7 +73,6 @@ bool _validHostEntry(String host) {
   final hostText = uri.queryParameters['h'] ?? '';
   final fp = (uri.queryParameters['fp'] ?? '').toLowerCase();
   final relay = uri.queryParameters['r'];
-  final brokerText = uri.queryParameters['m'];
   if (!isBase64Url(sid, 16, 64) || !isBase64Url(token, 32, 128)) {
     return (invite: null, error: 'That invite is missing its session or token.');
   }
@@ -85,16 +83,6 @@ bool _validHostEntry(String host) {
   if (hosts.length > 8 || !hosts.every(_validHostEntry)) {
     return (invite: null, error: 'That invite has an invalid address.');
   }
-  final brokers = <String>[];
-  if (brokerText != null) {
-    for (final key in brokerText.split(',').where((k) => k.isNotEmpty)) {
-      if (!kSyncBrokerKeys.contains(key) || brokers.contains(key)) {
-        return (invite: null, error: 'That invite has an invalid relay.');
-      }
-      brokers.add(key);
-    }
-    if (brokers.isEmpty) return (invite: null, error: 'That invite has an invalid relay.');
-  }
   if (!RegExp(r'^[a-f0-9]{16,64}$').hasMatch(fp)) {
     return (invite: null, error: 'That invite has an invalid key fingerprint.');
   }
@@ -104,9 +92,6 @@ bool _validHostEntry(String host) {
       return (invite: null, error: 'That invite has an invalid relay address.');
     }
   }
-  if (hosts.isEmpty && brokers.isEmpty && relay == null) {
-    return (invite: null, error: 'That invite has an invalid address.');
-  }
   return (
     invite: PairInvite(
       sid: sid,
@@ -115,7 +100,6 @@ bool _validHostEntry(String host) {
       hosts: hosts,
       fp: fp,
       relay: relay?.replaceFirst(RegExp(r'/+$'), ''),
-      brokers: brokers,
     ),
     error: null,
   );
