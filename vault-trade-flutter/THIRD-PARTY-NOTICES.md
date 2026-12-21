@@ -6,7 +6,7 @@ component remains under its own licence; those licences do not change the
 GPL-3.0-only terms of Vault Trade Journal's own code.
 
 Version numbers are the resolved versions in `pubspec.lock` for mobile release
-3.1.5+9. The complete licence text of every Dart and Flutter package is shown
+3.1.6+10. The complete licence text of every Dart and Flutter package is shown
 in the app under **Settings → Licence & notices → Open-source package
 licences** and is distributed inside each package in the Flutter pub cache.
 

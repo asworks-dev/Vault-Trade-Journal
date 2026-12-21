@@ -29,7 +29,25 @@ String todayKey() => dateKey(DateTime.now());
 
 double round2(num value) => (value * 100).round() / 100;
 
-Settings defaultSettings() => const Settings(theme: 'light', currency: 'USD', watchlist: true);
+const int kSavedSymbolLimit = 60;
+final RegExp savedSymbolPattern = RegExp(r'^[A-Z0-9.-]{1,12}$');
+
+/// Uppercases, dedupes and sorts the saved-symbol list from settings.json.
+List<String> normalizeSavedSymbols(Object? input) {
+  if (input is! List) return const [];
+  final out = <String>[];
+  for (final value in input) {
+    if (out.length >= kSavedSymbolLimit) break;
+    if (value is! String) continue;
+    final symbol = value.trim().toUpperCase();
+    if (!savedSymbolPattern.hasMatch(symbol) || out.contains(symbol)) continue;
+    out.add(symbol);
+  }
+  out.sort();
+  return out;
+}
+
+Settings defaultSettings() => const Settings(theme: 'light', currency: 'USD', watchlist: true, savedSymbols: []);
 
 final RegExp _timeRe = RegExp(r'^([01]\d|2[0-3]):[0-5]\d$');
 final RegExp _dateRe = RegExp(r'^\d{4}-\d{2}-\d{2}$');
@@ -174,6 +192,7 @@ Settings? safeSettings(Object? input) {
     theme: theme as String,
     currency: (currency as String).toUpperCase(),
     watchlist: input['watchlist'] != false,
+    savedSymbols: normalizeSavedSymbols(input['savedSymbols']),
   );
 }
 

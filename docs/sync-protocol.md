@@ -20,7 +20,7 @@ compatible with each other.
   rendering or importing.
 - Consistency and All-Time Analysis are derived from `journal.json`, so they are
   not synced separately.
-- `settings.json` is restricted to `{ theme, currency, watchlist }`. Anything else
+- `settings.json` is restricted to `{ theme, currency, watchlist, savedSymbols }`. Anything else
   (API keys, tokens, paths, hardware ids) is rejected by `normalizeSettingsValue`
   before it can be written.
 
@@ -283,7 +283,7 @@ Both modes use the same encrypted RPC layer:
   commit.
 - [x] JSON documents limited per type, parsed and schema-validated before atomic
   swap; invalid payloads abort the commit.
-- [x] `settings.json` restricted to `{ theme, currency, watchlist }` via
+- [x] `settings.json` restricted to `{ theme, currency, watchlist, savedSymbols }` via
   `normalizeSettingsValue`; no API keys, auth tokens, paths or hardware ids.
 - [x] Browser preview limits stated in the UI; preview tabs only pair with
   preview tabs.

@@ -14,7 +14,7 @@ import { buildDemoRows } from '../../shared/demoData';
 
 export interface PreviewDemoState {
   journal: unknown;
-  settings: { theme: 'dark' | 'light'; currency: string; watchlist: boolean };
+  settings: { theme: 'dark' | 'light'; currency: string; watchlist: boolean; savedSymbols: string[] };
   strategies: unknown;
   watchlist: unknown;
 }
@@ -23,7 +23,7 @@ const rows = buildDemoRows(new Date());
 
 export const PREVIEW_DEMO_STATE: PreviewDemoState = {
   journal: { trades: rows.trades, updatedAt: new Date().toISOString() },
-  settings: { theme: 'dark', currency: 'USD', watchlist: true },
+  settings: { theme: 'dark', currency: 'USD', watchlist: true, savedSymbols: ['AAPL', 'MSFT', 'NVDA'] },
   strategies: rows.strategies,
   watchlist: rows.watchlist,
 };

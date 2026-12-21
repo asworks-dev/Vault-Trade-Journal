@@ -489,7 +489,7 @@ async function main() {
     await sleep(600);
     await wheel(900);
     await waitForText('Local-first · No account · No cloud', 10000);
-    assert((await pageHas('v3.1.5')) && (await pageHas('App version')), 'settings ends with the colophon and app version');
+    assert((await pageHas('v3.1.6')) && (await pageHas('App version')), 'settings ends with the colophon and app version');
     report.push(await shot('27-settings-about.png'));
     await clickButton('Back');
     await waitForText('Marked', 10000);

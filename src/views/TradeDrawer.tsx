@@ -17,6 +17,7 @@ import {
 } from 'react';
 import {
   AlertTriangle,
+  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -30,7 +31,7 @@ import {
   X,
 } from 'lucide-react';
 import type { PdfSaveResult, Trade } from '../../shared/types';
-import { uid } from '../../shared/defaults';
+import { SAVED_SYMBOL_LIMIT, uid } from '../../shared/defaults';
 import { calculateRr, formatRr } from '../../shared/rr';
 import { useVault } from '../store';
 import {
@@ -49,6 +50,7 @@ import { buildDayPdf, buildTradePdf, dayPdfFileName, tradePdfFileName } from '..
 import { loadPdfImages, loadPdfLogo } from '../services/pdf/pdfImages';
 import { prepareScreenshot } from '../services/screenshots';
 import { Drawer, Modal } from '../components/Overlay';
+import { Select } from '../components/Select';
 import { TimeField } from '../components/TimeField';
 
 interface TradeDrawerProps {
@@ -168,9 +170,10 @@ const TradeForm = forwardRef<TradeFormHandle, {
   onCancel: () => void;
   onSave: (trade: Trade) => void;
 }>(function TradeForm({ trade, date, onCancel, onSave }, ref) {
-  const { actions } = useVault();
+  const { actions, settings } = useVault();
   const [draft, setDraft] = useState<Draft>(() => draftFrom(trade));
   const [error, setError] = useState<string | null>(null);
+  const [symbolSaving, setSymbolSaving] = useState(false);
   const [newScreenshots, setNewScreenshots] = useState<string[]>([]);
   const [viewShot, setViewShot] = useState<number | null>(null);
   const [shotPulse, setShotPulse] = useState(0);
@@ -188,6 +191,28 @@ const TradeForm = forwardRef<TradeFormHandle, {
     ],
     [draft.screenshots, newScreenshots],
   );
+
+  // The desktop ticket takes 1–6 letters, so it only offers saved symbols it can use.
+  const pickableSymbols = useMemo(
+    () => settings.savedSymbols.filter((symbol) => /^[A-Z]{1,6}$/.test(symbol)),
+    [settings.savedSymbols],
+  );
+  const cleanSymbol = draft.symbol.trim().toUpperCase();
+  const canSaveSymbol = /^[A-Z]{1,6}$/.test(cleanSymbol);
+  const symbolIsSaved = canSaveSymbol && settings.savedSymbols.includes(cleanSymbol);
+
+  const saveSymbol = async () => {
+    if (!canSaveSymbol || symbolIsSaved || symbolSaving) return;
+    if (settings.savedSymbols.length >= SAVED_SYMBOL_LIMIT) {
+      actions.notify(`You can keep up to ${SAVED_SYMBOL_LIMIT} saved symbols.`, 'info');
+      return;
+    }
+    setSymbolSaving(true);
+    const next = [...settings.savedSymbols, cleanSymbol].sort();
+    const saved = await actions.updateSettings({ savedSymbols: next });
+    setSymbolSaving(false);
+    if (saved) actions.notify(`${cleanSymbol} saved to your symbols.`, 'success');
+  };
 
   const autoRr = useMemo(
     () =>
@@ -530,17 +555,57 @@ const TradeForm = forwardRef<TradeFormHandle, {
           <span className="form-section-title">Trade details</span>
         </div>
         <div className="form-grid">
-          <label className="field">
+          <div className="field symbol-field">
             <span className="field-label">Symbol</span>
-            <input
-              className="text-input mono"
-              value={draft.symbol}
-              maxLength={6}
-              placeholder="e.g. AAPL"
-              onChange={(event) => set({ symbol: event.target.value.toUpperCase().replace(/[^A-Z]/g, '') })}
-              aria-label="Trade symbol"
-            />
-          </label>
+            <div className="symbol-row">
+              <input
+                className="text-input mono"
+                value={draft.symbol}
+                maxLength={6}
+                placeholder="e.g. AAPL"
+                onChange={(event) => set({ symbol: event.target.value.toUpperCase().replace(/[^A-Z]/g, '') })}
+                aria-label="Trade symbol"
+              />
+              <Select<string>
+                className="symbol-select"
+                size="md"
+                value={draft.symbol}
+                options={pickableSymbols.map((symbol) => ({ value: symbol, label: symbol }))}
+                onChange={(symbol) => set({ symbol })}
+                placeholder={draft.symbol || 'Saved'}
+                ariaLabel="Saved symbols"
+                title={
+                  pickableSymbols.length
+                    ? 'Pick a saved symbol'
+                    : 'Save a symbol first, then pick it here'
+                }
+                disabled={!pickableSymbols.length}
+              />
+            </div>
+            <div className="symbol-actions">
+              <button
+                type="button"
+                className={`symbol-save${symbolIsSaved ? ' is-saved' : ''}`}
+                onClick={() => void saveSymbol()}
+                disabled={!canSaveSymbol || symbolIsSaved || symbolSaving}
+                title={
+                  !canSaveSymbol
+                    ? 'Type a symbol (1–6 letters) to save it.'
+                    : symbolIsSaved
+                      ? `${cleanSymbol} is already in your list.`
+                      : `Save ${cleanSymbol} for quick reuse.`
+                }
+              >
+                {symbolIsSaved ? <Check size={11} /> : <Plus size={11} />}
+                {symbolSaving ? 'Saving…' : symbolIsSaved ? 'Saved' : 'Save'}
+              </button>
+              <span className="symbol-save-hint">
+                {pickableSymbols.length
+                  ? `${pickableSymbols.length} saved`
+                  : 'Save a symbol to pick it from the list next time.'}
+              </span>
+            </div>
+          </div>
           <label className="field">
             <span className="field-label">
               Percentage <em className="field-optional">optional</em>

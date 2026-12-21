@@ -152,17 +152,29 @@ class JournalData {
 }
 
 class Settings {
-  const Settings({this.theme = 'light', this.currency = 'USD', this.watchlist = true});
+  const Settings({this.theme = 'light', this.currency = 'USD', this.watchlist = true, this.savedSymbols = const []});
   final String theme;
   final String currency;
   final bool watchlist;
 
+  /// Stock symbols saved in the trade ticket for one-tap reuse.
+  final List<String> savedSymbols;
+
   bool get isDark => theme == 'dark';
 
-  Map<String, dynamic> toJson() => {'theme': theme, 'currency': currency, 'watchlist': watchlist};
+  Map<String, dynamic> toJson() => {
+        'theme': theme,
+        'currency': currency,
+        'watchlist': watchlist,
+        'savedSymbols': savedSymbols,
+      };
 
-  Settings copyWith({String? theme, String? currency, bool? watchlist}) =>
-      Settings(theme: theme ?? this.theme, currency: currency ?? this.currency, watchlist: watchlist ?? this.watchlist);
+  Settings copyWith({String? theme, String? currency, bool? watchlist, List<String>? savedSymbols}) => Settings(
+        theme: theme ?? this.theme,
+        currency: currency ?? this.currency,
+        watchlist: watchlist ?? this.watchlist,
+        savedSymbols: savedSymbols ?? this.savedSymbols,
+      );
 }
 
 class StrategyProfileRow {

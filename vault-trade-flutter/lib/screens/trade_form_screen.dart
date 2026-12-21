@@ -252,6 +252,104 @@ class _TradeFormScreenState extends State<TradeFormScreen> {
     });
   }
 
+  String get _cleanSymbol => _symbol.text.trim().toUpperCase();
+
+  bool get _symbolSaved {
+    final symbol = _cleanSymbol;
+    return symbol.isNotEmpty && widget.controller.settings.savedSymbols.contains(symbol);
+  }
+
+  Future<void> _saveSymbol() async {
+    final symbol = _cleanSymbol;
+    if (_symbolSaved || !savedSymbolPattern.hasMatch(symbol)) return;
+    await widget.controller.saveSymbol(symbol);
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _pickSavedSymbol() async {
+    // A save toast sits at the bottom, right where the sheet opens.
+    widget.controller.dismissToast();
+    final saved = widget.controller.settings.savedSymbols;
+    final current = _cleanSymbol;
+    await showVaultSheet<void>(
+      context: context,
+      builder: (ctx) {
+        final p = ctx.vp;
+        return VaultSheet(
+          title: 'Saved symbols',
+          scrollable: false,
+          padding: const EdgeInsets.fromLTRB(18, 0, 18, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(bottom: 10, top: 2),
+                child: Text(
+                  saved.isEmpty
+                      ? 'No saved symbols yet. Type a symbol and tap Save under the Symbol field.'
+                      : 'Tap a symbol to put it in the ticket.',
+                  style: ctx.sans(size: 11.5, weight: FontWeight.w500, color: p.muted, height: 1.4),
+                ),
+              ),
+              if (saved.length > 7)
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxHeight: MediaQuery.sizeOf(ctx).height * 0.46),
+                  child: SingleChildScrollView(child: _savedSymbolList(ctx, saved, current)),
+                )
+              else
+                _savedSymbolList(ctx, saved, current),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _savedSymbolList(BuildContext ctx, List<String> saved, String current) {
+    final p = ctx.vp;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final symbol in saved)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 7),
+            child: Pressable(
+              onTap: () {
+                _symbol.text = symbol;
+                _symbol.selection = TextSelection.collapsed(offset: symbol.length);
+                setState(() {});
+                Navigator.of(ctx).pop();
+              },
+              semanticLabel: 'Use saved symbol $symbol',
+              excludeSemantics: true,
+              pressedScale: 0.98,
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
+                decoration: BoxDecoration(
+                  color: symbol == current ? p.accentSoft : p.surface,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: symbol == current ? p.accent : p.border),
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(symbol, style: ctx.mono(size: 13.5, weight: FontWeight.w700, letterSpacing: 0.6)),
+                    ),
+                    Icon(
+                      symbol == current ? Icons.check_rounded : Icons.chevron_right_rounded,
+                      size: 16,
+                      color: symbol == current ? p.accent : p.faint,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Future<void> _pickDate() async {
     final initial = dateFromKey(_date);
     final picked = await showDatePicker(
@@ -426,18 +524,42 @@ class _TradeFormScreenState extends State<TradeFormScreen> {
                     const SectionHeader('The setup'),
                     const SizedBox(height: 10),
                     Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           flex: 5,
-                          child: VaultField(
-                            label: 'Symbol',
-                            controller: _symbol,
-                            hint: 'NVDA',
-                            textCapitalization: TextCapitalization.characters,
-                            textInputAction: TextInputAction.next,
-                            maxLength: 12,
-                            onChanged: (_) => setState(() {}),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.end,
+                                children: [
+                                  Expanded(
+                                    child: VaultField(
+                                      label: 'Symbol',
+                                      controller: _symbol,
+                                      hint: 'NVDA',
+                                      textCapitalization: TextCapitalization.characters,
+                                      textInputAction: TextInputAction.next,
+                                      maxLength: 12,
+                                      style: context.mono(size: 14, weight: FontWeight.w700, letterSpacing: 0.4),
+                                      onChanged: (_) => setState(() {}),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  _SymbolPickerButton(
+                                    savedCount: widget.controller.settings.savedSymbols.length,
+                                    onTap: _pickSavedSymbol,
+                                  ),
+                                ],
+                              ),
+                              const SizedBox(height: 5),
+                              _SaveSymbolButton(
+                                saved: _symbolSaved,
+                                enabled: savedSymbolPattern.hasMatch(_cleanSymbol) && !_symbolSaved,
+                                onTap: _saveSymbol,
+                              ),
+                            ],
                           ),
                         ),
                         const SizedBox(width: 10),
@@ -913,6 +1035,85 @@ class _LiveChip extends StatelessWidget {
           Text('$label  ', style: context.sans(size: 10, weight: FontWeight.w500, color: p.muted)),
           Text(value, style: context.mono(size: 10.8, weight: FontWeight.w700, color: p.ink)),
         ],
+      ),
+    );
+  }
+}
+
+class _SymbolPickerButton extends StatelessWidget {
+  const _SymbolPickerButton({required this.savedCount, required this.onTap});
+  final int savedCount;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    final hasSaved = savedCount > 0;
+    return Pressable(
+      onTap: onTap,
+      semanticLabel: hasSaved ? 'Pick a saved symbol, $savedCount saved' : 'Saved symbols, none saved yet',
+      excludeSemantics: true,
+      child: Container(
+        width: 44,
+        height: 50,
+        decoration: BoxDecoration(
+          color: hasSaved ? p.accentSoft : (p.isDark ? p.surfaceAlt.withValues(alpha: 0.65) : p.surface),
+          borderRadius: BorderRadius.circular(15),
+          border: Border.all(color: hasSaved ? p.accent.withValues(alpha: 0.4) : p.border),
+        ),
+        child: hasSaved
+            ? Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text('$savedCount', style: context.mono(size: 10.5, weight: FontWeight.w800, color: p.accent)),
+                  Icon(Icons.expand_more_rounded, size: 17, color: p.accent),
+                ],
+              )
+            : Icon(Icons.expand_more_rounded, size: 20, color: p.muted),
+      ),
+    );
+  }
+}
+
+class _SaveSymbolButton extends StatelessWidget {
+  const _SaveSymbolButton({required this.saved, required this.enabled, required this.onTap});
+  final bool saved;
+  final bool enabled;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = context.vp;
+    final color = saved ? p.green : (enabled ? p.accent : p.faint);
+    return Align(
+      alignment: Alignment.centerLeft,
+      child: Pressable(
+        onTap: enabled ? onTap : null,
+        semanticLabel: saved ? 'Symbol saved' : 'Save symbol',
+        excludeSemantics: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutCubic,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: saved ? p.greenSoft : (enabled ? p.accentSoft : Colors.transparent),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(
+                color: saved ? p.green.withValues(alpha: 0.35) : (enabled ? p.accent.withValues(alpha: 0.35) : p.border),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(saved ? Icons.check_rounded : Icons.add_rounded, size: 13, color: color),
+                const SizedBox(width: 3),
+                Text(saved ? 'Saved' : 'Save', style: context.sans(size: 10.5, weight: FontWeight.w700, color: color, letterSpacing: 0.2)),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

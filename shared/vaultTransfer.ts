@@ -6,7 +6,7 @@
  */
 import { base64ToBytes } from './base64';
 import { isCurrencyCode } from './currencies';
-import { normalizeJournal, normalizeTrade } from './defaults';
+import { normalizeJournal, normalizeSavedSymbols, normalizeTrade } from './defaults';
 import { normalizeStrategies } from './playbook';
 import type { Strategy } from './playbook';
 import { mergeReminderFields } from './reminders';
@@ -22,7 +22,7 @@ import { buildZip, readZip, type InflateRaw } from './zip';
  *   journal.json      every trade, screenshots as screenshots/<name>
  *   strategies.json   every playbook strategy, screenshots as screenshots/<name>
  *   watchlist.json    every watched stock, screenshots as screenshots/<name>
- *   settings.json     theme, display currency and the Watchlist toggle
+ *   settings.json     theme, display currency, Watchlist toggle and saved symbols
  *   screenshots/      every image used by the three documents above
  *
  * Consistency and All-Time Analysis have no documents of their own: they are
@@ -177,6 +177,7 @@ export function normalizeSettingsValue(input: unknown): Settings | null {
     theme: raw.theme,
     currency: String(raw.currency).toUpperCase(),
     watchlist: raw.watchlist !== false,
+    savedSymbols: normalizeSavedSymbols(raw.savedSymbols),
   };
 }
 
@@ -291,6 +292,7 @@ export function buildVaultArchive(input: VaultBuildInput): VaultBuildResult {
     theme: 'light' as const,
     currency: 'USD',
     watchlist: true,
+    savedSymbols: [],
   };
 
   const journalDoc = {

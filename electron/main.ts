@@ -20,7 +20,7 @@ import {
   Tray,
 } from 'electron';
 import { isCurrencyCode } from '../shared/currencies';
-import { normalizeJournal } from '../shared/defaults';
+import { normalizeJournal, normalizeSavedSymbols } from '../shared/defaults';
 import {
   emptyVaultResult,
   vaultArchiveFileName,
@@ -370,6 +370,7 @@ function registerIpc(): void {
       theme: raw.theme,
       currency: String(raw.currency).toUpperCase(),
       watchlist: raw.watchlist !== false,
+      savedSymbols: normalizeSavedSymbols(raw.savedSymbols),
     });
   });
 

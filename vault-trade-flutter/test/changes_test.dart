@@ -344,4 +344,44 @@ void main() {
     expect(notifications.scheduled, isNotEmpty);
     expect(find.textContaining('Reminder set for'), findsOneWidget);
   });
+
+  testWidgets('saving a symbol keeps it in settings and the saved-symbol picker fills the ticket', (tester) async {
+    final backend = await pumpVault(tester);
+    await tester.tap(find.bySemanticsLabel('Log new trade'));
+    await tester.pumpAndSettle();
+
+    // Empty symbol: the Save button is present but does nothing yet.
+    expect(find.bySemanticsLabel('Save symbol'), findsOneWidget);
+
+    await tester.enterText(fieldFor('SYMBOL'), 'nvda');
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Save symbol'));
+    await tester.pumpAndSettle();
+    expect(backend.settings.savedSymbols, ['NVDA']);
+    expect(find.bySemanticsLabel('Symbol saved'), findsOneWidget);
+    expect(find.text('NVDA saved.'), findsOneWidget);
+    await tester.tap(find.text('NVDA saved.'));
+    await tester.pumpAndSettle();
+
+    // Save a second symbol, then pick the first one from the dropdown sheet.
+    await tester.enterText(fieldFor('SYMBOL'), 'aapl');
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Save symbol'));
+    await tester.pumpAndSettle();
+    expect(backend.settings.savedSymbols, ['AAPL', 'NVDA']);
+    await tester.tap(find.text('AAPL saved.'));
+    await tester.pumpAndSettle();
+
+    await tester.enterText(fieldFor('SYMBOL'), '');
+    await tester.pumpAndSettle();
+    await tester.tap(find.bySemanticsLabel('Pick a saved symbol, 2 saved'));
+    await tester.pumpAndSettle();
+    expect(find.text('Saved symbols'), findsOneWidget);
+    expect(find.bySemanticsLabel('Use saved symbol AAPL'), findsOneWidget);
+    await tester.tap(find.bySemanticsLabel('Use saved symbol NVDA'));
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextField>(fieldFor('SYMBOL')).controller?.text, 'NVDA');
+    expect(find.bySemanticsLabel('Symbol saved'), findsOneWidget);
+    expect(find.text('Saved symbols'), findsNothing);
+  });
 }

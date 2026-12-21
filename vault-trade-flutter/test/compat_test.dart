@@ -345,6 +345,7 @@ void main() {
         'theme': 'light',
         'currency': 'USD',
         'watchlist': true,
+        'savedSymbols': [],
       });
       expect(snapshot.media.keys, ['shot.png']);
       expect(snapshot.media['shot.png']!.sha256, sha256Hex(mediaBytes));

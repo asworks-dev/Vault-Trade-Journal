@@ -273,6 +273,7 @@ export async function buildSyncSnapshot(input: SyncSnapshotInput): Promise<SyncS
     theme: 'light',
     currency: 'USD',
     watchlist: true,
+    savedSymbols: [],
   };
 
   const journalDoc = {
