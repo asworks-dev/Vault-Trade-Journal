@@ -48,7 +48,7 @@ their respective npm packages.
 | --- | --- | --- |
 | [Vite](https://vite.dev/) | 6.4.6 | MIT |
 | [TypeScript](https://www.typescriptlang.org/) | 5.9.3 | Apache-2.0 |
-| [electron-builder](https://www.electron.build/) | 26.18.1 | MIT |
+| [electron-builder](https://www.electron.build/) | 26.18.0 | MIT |
 | [@vitejs/plugin-react](https://www.npmjs.com/package/@vitejs/plugin-react) | 4.7.0 | MIT |
 | [concurrently](https://www.npmjs.com/package/concurrently) | 9.2.5 | MIT |
 | [cross-env](https://www.npmjs.com/package/cross-env) | 7.0.3 | MIT |
@@ -60,7 +60,7 @@ their respective npm packages.
 The TypeScript license text is included at
 [`licenses/TypeScript-Apache-2.0.txt`](licenses/TypeScript-Apache-2.0.txt).
 
-Versions match `package-lock.json` for release 2.3.7.
+Versions match `package-lock.json` for release 2.3.7. electron-builder's transitive build tools are held at patched versions through npm `overrides` in `package.json` (tar 8.1.12, minimatch 11.0.22, plist 6.0.2, @electron/asar 4.3.4, @electron/universal 3.0.6, semver 7.8.6).
 
 ## Images, icons and fonts
 

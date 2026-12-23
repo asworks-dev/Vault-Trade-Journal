@@ -350,7 +350,7 @@ The desktop app keeps everything under `%APPDATA%\vault-trade-journal\vault\`:
 
 ## Build from source
 
-**Requirements:** Node.js 20 or newer, npm 10 or newer, and Windows 10/11 x64 for the Windows release build. The release was verified with Node.js 24 and npm 11.
+**Requirements:** Node.js 22.12 or newer (Electron 45 needs it), npm 10 or newer, and Windows 10/11 x64 for the Windows release build. The release was verified with Node.js 24 and npm 11.
 
 ```bash
 npm ci
