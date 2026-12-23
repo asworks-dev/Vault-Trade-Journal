@@ -404,7 +404,7 @@ docs/                 README photos, the sync protocol document and the reminder
 
 ## Tech stack
 
-Electron 33, React 18, TypeScript 5, Vite 6, lucide-react, jsQR and qrcode-generator, with no UI framework and no cloud backend. Data is stored atomically as JSON files on disk. Exported PDFs embed Roboto and Roboto Mono so every viewer draws the same characters. Notification sounds are a small bundled MP3 played by the renderer on desktop and by an Android raw resource on the phone. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled components and licenses.
+Electron 45, React 18, TypeScript 5, Vite 6, lucide-react, jsQR and qrcode-generator, with no UI framework and no cloud backend. Data is stored atomically as JSON files on disk. Exported PDFs embed Roboto and Roboto Mono so every viewer draws the same characters. Notification sounds are a small bundled MP3 played by the renderer on desktop and by an Android raw resource on the phone. See [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md) for bundled components and licenses.
 
 ## License
 

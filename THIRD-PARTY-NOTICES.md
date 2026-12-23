@@ -12,7 +12,7 @@ Windows build under `resources/licenses/`.
 
 | Component | Version | License | Copyright |
 | --- | --- | --- | --- |
-| [Electron](https://www.electronjs.org/) | 33.4.11 | MIT | Copyright (c) Electron contributors; Copyright (c) 2013-2020 GitHub Inc. |
+| [Electron](https://www.electronjs.org/) | 45.8.2 | MIT | Copyright (c) Electron contributors; Copyright (c) 2013-2020 GitHub Inc. |
 | [React](https://react.dev/) | 18.3.1 | MIT | Copyright (c) Facebook, Inc. and its affiliates. |
 | [React DOM](https://react.dev/) | 18.3.1 | MIT | Copyright (c) Facebook, Inc. and its affiliates. |
 | [scheduler](https://www.npmjs.com/package/scheduler) | 0.23.2 | MIT | Copyright (c) Facebook, Inc. and its affiliates. |
@@ -48,7 +48,7 @@ their respective npm packages.
 | --- | --- | --- |
 | [Vite](https://vite.dev/) | 6.4.6 | MIT |
 | [TypeScript](https://www.typescriptlang.org/) | 5.9.3 | Apache-2.0 |
-| [electron-builder](https://www.electron.build/) | 25.1.8 | MIT |
+| [electron-builder](https://www.electron.build/) | 26.18.1 | MIT |
 | [@vitejs/plugin-react](https://www.npmjs.com/package/@vitejs/plugin-react) | 4.7.0 | MIT |
 | [concurrently](https://www.npmjs.com/package/concurrently) | 9.2.5 | MIT |
 | [cross-env](https://www.npmjs.com/package/cross-env) | 7.0.3 | MIT |
