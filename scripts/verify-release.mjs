@@ -250,8 +250,8 @@ function verifySource() {
 
   const settings = read('src/views/SettingsView.tsx');
   check(settings.includes('GPL-3.0-only'), 'SettingsView must show the GPL-3.0-only license fact');
-  check(settings.includes('Private on GitHub'), 'SettingsView must show the private source fact');
-  check(!settings.includes('Public on GitHub'), 'SettingsView must not claim the repository is public');
+  check(settings.includes('Open source on GitHub'), 'SettingsView must show the open source fact');
+  check(!settings.includes('Private on GitHub'), 'SettingsView must not claim the repository is private');
   check(read('index.html').includes('<title>Vault Trade Journal</title>'), 'index.html title must be Vault Trade Journal');
 
   const repoFiles = repositoryFiles();
@@ -1180,7 +1180,7 @@ async function verifyRuntime() {
         return { text, licenseNodes };
       })()`);
       check(settingsInfo.text.includes('GPL-3.0-only'), 'Settings does not show the GPL-3.0-only license fact');
-      check(settingsInfo.text.includes('Private on GitHub'), 'Settings does not show the private source fact');
+      check(settingsInfo.text.includes('Open source on GitHub'), 'Settings does not show the open source fact');
       check(settingsInfo.text.includes(VERSION), `Settings does not show version ${VERSION}`);
       check(
         !/gumroad|licen[cs]e key|activation|deactivate|licence/i.test(settingsInfo.text),
@@ -1628,7 +1628,7 @@ async function verifyRuntime() {
     check(stray.length === 0, `Unexpected license file in data folder: ${stray.join(', ')}`);
 
     notes.push(`Packaged app: ${rel(exePath)} · version ${boot.appVersion} · dataDir ${dataDir}`);
-    notes.push('First launch: empty journal, no activation screen; Settings: GPL-3.0-only, private source, no license card; Playbook, All-Time Analysis, Watchlist, Consistency and QR sync screens render; QR invite starts and draws a live QR with countdown.');
+    notes.push('First launch: empty journal, no activation screen; Settings: GPL-3.0-only, open source on GitHub, no license card; Playbook, All-Time Analysis, Watchlist, Consistency and QR sync screens render; QR invite starts and draws a live QR with countdown.');
     notes.push('Saved symbols: icon-only trigger, hold-to-select removal of two symbols, ZIP import restores saved symbols in the ticket and settings.json.');
   } catch (error) {
     const tail = stderr.trim().split(/\r?\n/).slice(-3).join(' | ');

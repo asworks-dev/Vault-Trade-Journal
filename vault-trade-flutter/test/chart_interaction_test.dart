@@ -1,3 +1,8 @@
+// Vault Trade Journal — local-first trading journal.
+// Copyright (c) 2026 AS Works.
+// Licensed under the GNU General Public License v3.0 only. See LICENSE.
+// Made by AS Works.
+//
 // Regression tests for chart dot selection (period and all-time charts) and
 // for the responsive app frame.
 import 'package:flutter/semantics.dart';

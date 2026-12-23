@@ -8,6 +8,7 @@ release/
 .env
 .env.*
 release-tmp/
+junk/
 
 # Journal data, logs and editor files
 vault/

@@ -579,7 +579,7 @@ export function SettingsView() {
             </div>
             <div>
               <dt>Source</dt>
-              <dd>Private on GitHub</dd>
+              <dd>Open source on GitHub</dd>
             </div>
           </dl>
         </section>

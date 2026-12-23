@@ -60,7 +60,7 @@ their respective npm packages.
 The TypeScript license text is included at
 [`licenses/TypeScript-Apache-2.0.txt`](licenses/TypeScript-Apache-2.0.txt).
 
-Versions match `package-lock.json` for release 2.2.0.
+Versions match `package-lock.json` for release 2.3.7.
 
 ## Images, icons and fonts
 
@@ -71,6 +71,12 @@ fonts for the UI. Exported PDFs embed unmodified copies of Roboto and Roboto
 Mono (stored as base64 in `src/services/pdf/fontData.ts`) under the Apache-2.0
 and SIL OFL 1.1 licenses listed above. Icons rendered through `lucide-react`
 are covered by Lucide's license above.
+
+## Audio
+
+The notification sound (`public/sounds/notification.mp3`, and the matching
+`res/raw/notification.mp3` resource in the Android app) was made for Vault
+Trade Journal and is licensed with the project under GPL-3.0-only.
 
 ## No warranty
 
