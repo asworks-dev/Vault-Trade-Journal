@@ -1,3 +1,8 @@
+// Vault Trade Journal — local-first trading journal.
+// Copyright (c) 2026 AS Works.
+// Licensed under the GNU General Public License v3.0 only. See LICENSE.
+// Made by AS Works.
+//
 // Demo data used only for the browser preview review and the end-to-end
 // check. It never ships inside the app and is never written to a real device.
 //

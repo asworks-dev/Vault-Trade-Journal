@@ -36,7 +36,12 @@ licences** and is distributed inside each package in the Flutter pub cache.
 | [pdf](https://pub.dev/packages/pdf) | 3.14.0 | Apache-2.0 | See package `LICENSE` |
 
 Transitive Dart and Flutter packages are under their own licences and appear
-in the same in-app licence page.
+in the same in-app licence page. Of the 94 transitive packages resolved in
+`pubspec.lock`, all are under BSD-2-Clause, BSD-3-Clause, MIT or Apache-2.0,
+except `dbus` (MPL-2.0). `dbus` is pulled in only by the Linux implementation
+of `flutter_local_notifications` and is not compiled into the Android app.
+The Flutter and Dart SDK packages ship under the BSD-3-Clause licence of the
+Flutter and Dart projects.
 
 ## Build and development tools
 
@@ -66,6 +71,12 @@ assets.
 The Vault Trade monogram, application icon and favicon are original artwork
 made for Vault Trade Journal and are licensed with the project under
 GPL-3.0-only. The home-screen icon and the splash logo come from these files.
+
+## Audio
+
+The notification sound (`res/raw/notification.mp3` on Android and the same
+clip in the desktop app) was made for Vault Trade Journal and is licensed
+with the project under GPL-3.0-only.
 
 ## No warranty
 

@@ -193,7 +193,7 @@ You can also copy the `vault` folder itself to move everything by hand.
 - **Local data vault** — see the vault folder path and open it in File Explorer.
 - **Backup & restore** — Export ZIP, Import ZIP and Load sample data.
 - **Start fresh** — **Delete all data** asks for confirmation and lists what will go, then deletes every trade, strategy, watchlist stock, reminder, screenshot, `.bak` copy and scratch export, cancels scheduled reminders and resets theme, currency, the Watchlist toggle and saved symbols. Any running sync is stopped first, and the action cannot be undone.
-- **About** — the app version, runtime, scope, storage facts and license: **GPL-3.0-only**, private source on GitHub. There is no license card, license key or activation state anywhere in the app.
+- **About** — the app version, runtime, scope, storage facts and license: **GPL-3.0-only**, open source on GitHub ([github.com/asworks-dev/Vault-Trade-Journal](https://github.com/asworks-dev/Vault-Trade-Journal)). There is no license card, license key or activation state anywhere in the app.
 
 ### Privacy, files and keyboard
 
@@ -419,3 +419,5 @@ Third-party components keep their own licenses; see [THIRD-PARTY-NOTICES.md](THI
 ## Credits
 
 Designed and built by **AS Works** ([github.com/asworks-dev](https://github.com/asworks-dev)). Made with Electron, React, Vite, lucide-react, jsQR, qrcode-generator, Roboto, Roboto Mono and Flutter. Vault Trade Journal is an independent project and is not affiliated with any broker, exchange or market-data provider.
+
+Copyright (C) 2026 AS Works. "Vault Trade Journal", "Vault Trade" and the VT monogram identify this project; modified versions should use a different name and logo.

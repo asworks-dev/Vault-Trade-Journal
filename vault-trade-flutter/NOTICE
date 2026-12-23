@@ -15,12 +15,18 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 The full license text is in LICENSE. Third-party components and their
 license texts are listed in THIRD-PARTY-NOTICES.md and the licenses/
-folder. Copies of the license documents are also shipped with every
-packaged Windows build under resources/.
+folder. Copies of the license documents are also bundled with the app
+as assets.
 
 Vault Trade Journal is an independent, local-first trading journal.
 It is not affiliated with, endorsed by, or sponsored by any broker,
 exchange, or market-data provider, and it does not provide financial
 advice.
+
+Trademarks and brand names: "Vault Trade Journal", "Vault Trade", the VT
+monogram and the application icon identify this project. The GPL-3.0-only
+license covers the code and artwork in this repository. It does not grant
+permission to use these names or logos as the name or branding of a modified
+version, or in any way that suggests endorsement by AS Works.
 
 Made by AS Works.
